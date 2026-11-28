@@ -178,6 +178,34 @@ class WebAccessChartTests(unittest.TestCase):
             "example-app-oidc-provisioner",
         )
 
+    def test_proxy_credentials_renders_vso_and_openbao_rbac(self) -> None:
+        values = base_full_stack()
+        values["proxy"]["credentials"] = True
+        docs = render_docs(values)
+        self.assertEqual(len(by_kind(docs, "VaultAuth")), 1)
+        (vss,) = by_kind(docs, "VaultStaticSecret")
+        self.assertEqual(vss["spec"]["path"], "example-app/oidc-proxy")
+        self.assertEqual(
+            vss["spec"]["destination"]["transformation"]["templates"]["client-id"][
+                "text"
+            ],
+            '{{- template "requiredValue" (dict "key" "client-id" "value" (get .Secrets "client-id")) -}}',
+        )
+        policies = {p["metadata"]["name"]: p for p in by_kind(docs, "Policy")}
+        roles = {r["metadata"]["name"]: r for r in by_kind(docs, "AuthBackendRole")}
+        self.assertEqual(
+            set(policies),
+            {"example-app-oidc-proxy-read", "example-app-oidc-provisioner"},
+        )
+        self.assertEqual(
+            set(roles),
+            {"example-app-oidc-proxy", "example-app-oidc-provisioner"},
+        )
+        self.assertEqual(
+            roles["example-app-oidc-provisioner"]["spec"]["forProvider"]["audience"],
+            "vault://example-app-oidc-provisioner",
+        )
+
     def test_credential_custody_matches_adapter_byte_for_byte(self) -> None:
         docs = render_docs(base_full_stack())
         configmaps = {cm["metadata"]["name"]: cm for cm in by_kind(docs, "ConfigMap")}

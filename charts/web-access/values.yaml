@@ -50,6 +50,7 @@ oidc:
 
 proxy:
   enabled: false
+  credentials: false # renders proxy ServiceAccount, VSO VaultAuth/VaultStaticSecret, and OpenBao Policies/Roles
   name: "" # defaults to "<name>-oidc-proxy"
   upstream: ""
   scope: "" # defaults to "openid <name>"

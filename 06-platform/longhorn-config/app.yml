@@ -33,6 +33,7 @@ spec:
             syncWave: '-1'
         proxy:
           enabled: true
+          credentials: true
           upstream: http://longhorn-frontend.longhorn.svc:80
           passBasicAuth: true
           provisioner:

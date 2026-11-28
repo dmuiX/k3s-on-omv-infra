@@ -254,6 +254,7 @@
       "additionalProperties": false,
       "properties": {
         "enabled": { "type": "boolean" },
+        "credentials": { "type": "boolean" },
         "name": {
           "oneOf": [
             { "const": "" },

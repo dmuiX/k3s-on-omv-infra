@@ -103,6 +103,7 @@ spec:
                 syncWave: '-1'
           proxy:
             enabled: true
+            credentials: true
             upstream: http://policy-reporter-ui.kyverno.svc:8080
             provisioner:
               enabled: true

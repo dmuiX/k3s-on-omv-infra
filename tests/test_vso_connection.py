@@ -34,6 +34,27 @@ class SharedConnectionTests(unittest.TestCase):
                     self.assertNotIn(doc['kind'], ('VaultConnection', 'VaultAuthGlobal'), str(path))
                     if doc['kind'] == 'VaultAuth':
                         auths.append(doc)
+            for app_path in (ROOT / directory).glob('**/app.yml'):
+                app = yaml.safe_load(app_path.read_text())
+                for source in app.get('spec', {}).get('sources', []):
+                    if source.get('path') != 'charts/web-access':
+                        continue
+                    helm_cfg = source.get('helm', {})
+                    values_obj = helm_cfg.get('valuesObject', {})
+                    if not values_obj.get('proxy', {}).get('credentials'):
+                        continue
+                    cmd = ['helm', 'template', helm_cfg['releaseName'], str(ROOT / 'charts/web-access')]
+                    for vf in helm_cfg.get('valueFiles', []):
+                        cmd += ['-f', str(ROOT / 'tests/fixtures/public-values' / vf.removeprefix('$live/'))]
+                    cmd += ['-f', '-']
+                    rendered = subprocess.run(cmd, input=yaml.safe_dump(values_obj),
+                                              text=True, capture_output=True, check=True, timeout=30)
+                    for doc in yaml.safe_load_all(rendered.stdout):
+                        if not doc:
+                            continue
+                        self.assertNotIn(doc['kind'], ('VaultConnection', 'VaultAuthGlobal'), str(app_path))
+                        if doc['kind'] == 'VaultAuth':
+                            auths.append(doc)
         self.assertEqual({a['spec']['kubernetes']['role'] for a in auths}, expected)
         self.assertEqual(len(auths), len(expected))
         for auth in auths:
