@@ -614,8 +614,8 @@ class PlatformContractTest < Minitest::Test
     assert_includes runbook, "reason=Succeeded"
     assert_includes runbook, "keepDaily: 7"
     assert_includes runbook, "keepWeekly: 4"
-    assert_equal %w[credential-custody openbao-snapshot postgresql-size-retention], (INFRA / "adapters").children.select(&:directory?).map { |path| path.basename.to_s }.sort
-    assert_equal 2, (INFRA / "adapters").glob("**/*.py").length
+    assert_equal %w[credential-custody k8up-restore], (INFRA / "adapters").children.select(&:directory?).map { |path| path.basename.to_s }.sort
+    assert_equal 1, (INFRA / "adapters").glob("**/*.py").length
   end
 
   def test_native_chart_routes_are_preferred_over_duplicate_live_manifests
@@ -783,7 +783,7 @@ class PlatformContractTest < Minitest::Test
     assert_equal INFRA / "07-k3s-postgres/resources/objectstore.yaml", manifest
     sources = application(INFRA / "07-k3s-postgres/app.yml").dig("spec", "sources")
     assert_equal ["07-k3s-postgres/resources", "adapters/credential-custody",
-                  "adapters/postgresql-size-retention", "infra/k3s-postgres"], sources.map { |s| s.fetch("path") }
+                  "07-k3s-postgres/retention", "infra/k3s-postgres"], sources.map { |s| s.fetch("path") }
     refute sources.any? { |source| source.key?("helm") || source.key?("ref") }
     assert_equal "barmancloud.cnpg.io/v1", store["apiVersion"]
     assert_equal "k3s-postgres-backups", store.dig("metadata", "name")
@@ -851,6 +851,6 @@ class PlatformContractTest < Minitest::Test
     assert_equal ["postgresql-restore-status"], rule.fetch("resourceNames")
     assert_equal ["get"], rule.fetch("verbs")
     refute_match(/aws\s+.*s3.*delete|delete-object/, retention)
-    assert_includes (INFRA / "adapters/postgresql-size-retention/retention.py").read, "--minimum-redundancy"
+    assert_includes (INFRA / "07-k3s-postgres/retention/retention.py").read, "--minimum-redundancy"
   end
 end

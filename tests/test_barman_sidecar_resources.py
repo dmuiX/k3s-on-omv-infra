@@ -31,7 +31,7 @@ class BarmanSidecarResourcesTest(unittest.TestCase):
                 for repo, path in (
                     (OWN_REPO, "07-k3s-postgres/resources"),
                     (OWN_REPO, "adapters/credential-custody"),
-                    (OWN_REPO, "adapters/postgresql-size-retention"),
+                    (OWN_REPO, "07-k3s-postgres/retention"),
                     (LIVE_REPO, "infra/k3s-postgres"),
                 )
             ],
