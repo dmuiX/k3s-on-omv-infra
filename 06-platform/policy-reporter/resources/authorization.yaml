@@ -44,16 +44,32 @@ spec:
 apiVersion: security.istio.io/v1
 kind: AuthorizationPolicy
 metadata:
-  name: policy-reporter-plugins
+  name: policy-reporter-kyverno-plugin
   namespace: kyverno
 spec:
   selector:
-    matchExpressions:
-      - key: app.kubernetes.io/name
-        operator: In
-        values:
-          - policy-reporter-kyverno-plugin
-          - policy-reporter-trivy-plugin
+    matchLabels:
+      app.kubernetes.io/name: policy-reporter-kyverno-plugin
+  action: DENY
+  rules:
+    - from:
+        - source:
+            notPrincipals:
+              - cluster.local/ns/kyverno/sa/policy-reporter-ui
+      to:
+        - operation:
+            ports:
+              - '8080'
+---
+apiVersion: security.istio.io/v1
+kind: AuthorizationPolicy
+metadata:
+  name: policy-reporter-trivy-plugin
+  namespace: kyverno
+spec:
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: policy-reporter-trivy-plugin
   action: DENY
   rules:
     - from:
