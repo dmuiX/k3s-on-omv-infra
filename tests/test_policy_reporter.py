@@ -72,8 +72,17 @@ class PolicyReporterContractTest(unittest.TestCase):
         }
         self.assertEqual(
             set(authz),
-            {"policy-reporter-ui", "policy-reporter-api", "policy-reporter-plugins"},
+            {
+                "policy-reporter-ui",
+                "policy-reporter-api",
+                "policy-reporter-kyverno-plugin",
+                "policy-reporter-trivy-plugin",
+            },
         )
+        for policy_name, policy in authz.items():
+            selector = policy["spec"]["selector"]
+            self.assertIn("matchLabels", selector, policy_name)
+            self.assertNotIn("matchExpressions", selector, policy_name)
         self.assertEqual(
             authz["policy-reporter-ui"]["spec"]["rules"][0]["from"][0]["source"][
                 "notPrincipals"
@@ -92,12 +101,16 @@ class PolicyReporterContractTest(unittest.TestCase):
                 "sa/kube-prometheus-stack-prometheus",
             },
         )
-        self.assertEqual(
-            authz["policy-reporter-plugins"]["spec"]["rules"][0]["from"][0]["source"][
-                "notPrincipals"
-            ],
-            ["cluster.local/ns/kyverno/sa/policy-reporter-ui"],
-        )
+        for plugin_policy in (
+            "policy-reporter-kyverno-plugin",
+            "policy-reporter-trivy-plugin",
+        ):
+            self.assertEqual(
+                authz[plugin_policy]["spec"]["rules"][0]["from"][0]["source"][
+                    "notPrincipals"
+                ],
+                ["cluster.local/ns/kyverno/sa/policy-reporter-ui"],
+            )
 
         netpols = {
             d["metadata"]["name"]: d for d in docs if d["kind"] == "NetworkPolicy"
