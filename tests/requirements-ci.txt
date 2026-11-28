@@ -1,5 +1,5 @@
-PyYAML==6.0.3
+PyYAML==6.0.4
 black==26.10.1
-mypy==1.15.0
-ruff==0.11.0
-types-PyYAML==6.0.12.20241230
+mypy==2.4.1
+ruff==0.17.6
+types-PyYAML==6.0.12.20261122
