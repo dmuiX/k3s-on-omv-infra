@@ -83,10 +83,6 @@
       "LonghornUIOverride.test_only_ui_deployment_overrides_helm",
       "NativeChartMigrations.test_native_pdbs_preserve_replica_counts_and_protect_one_replica"
     ],
-    "test_oidc_proxy": [
-      "OIDCProxy.test_urls_required_independently",
-      "OIDCProxy.test_credentials_remain_outside_chart"
-    ],
     "test_openbao_metrics": [
       "OpenBaoMetricsTests.test_separate_native_listeners_and_ha_preserved",
       "OpenBaoMetricsTests.test_pinned_monitor_and_active_service_have_named_metrics_port",
@@ -122,11 +118,6 @@
       "RotationGrantTests.test_foreign_namespace_static_role_cannot_pair_with_ordinary_database",
       "RotationGrantTests.test_list_wrapper_cannot_hide_an_overlapping_database",
       "RotationGrantTests.test_keyword_login_is_quoted_in_rotation_and_migration"
-    ],
-    "test_service_route": [
-      "ServiceRoute.test_native_openbao_route_disabled",
-      "ServiceRoute.test_optional_typed_fields_preserved",
-      "ServiceRoute.test_invalid_fields_rejected"
     ],
     "test_timezone_defaults": [
       "TimezoneContractTest.test_native_mutation_and_deny_bindings_fail_closed",
