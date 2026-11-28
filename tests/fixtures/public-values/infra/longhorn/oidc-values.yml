@@ -1,7 +1,0 @@
-# SYNTHETIC CI ONLY: no private configuration or real credentials.
-openbaoOIDC:
-  client:
-    redirectUris:
-      - https://longhorn.example.invalid:9443/oauth2/callback
-  provider:
-    issuerURL: https://openbao.example.invalid:9443/v1/identity/oidc/provider/longhorn

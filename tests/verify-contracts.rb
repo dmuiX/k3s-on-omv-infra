@@ -152,7 +152,7 @@ class RepositoryContractTest < Minitest::Test
     refute application_files(INFRA).any? { |path| application(path).dig("metadata", "name") == "radar" }
     refute (INFRA / "06-platform/radar-config").exist?
     radar = application(APPS / "radar/app.yml")
-    assert radar.dig("spec", "sources").any? { |source| source["path"] == "charts/openbao-oidc" }
+    assert radar.dig("spec", "sources").any? { |source| source["path"] == "charts/web-access" }
     assert radar.dig("spec", "sources").any? { |source| source["path"] == "charts/postgres-consumer" }
     assert radar.dig("spec", "sources").any? { |source| source["path"] == "radar/resources" }
     refute (LIVE / "apps/radar/oidc.yaml").exist?
@@ -645,9 +645,9 @@ class PlatformContractTest < Minitest::Test
     refute_includes (INFRA / "02-controllers/longhorn/app.yml").read, "path: infra/longhorn"
     assert_includes (INFRA / "06-platform/longhorn-config/app.yml").read, "path: charts/web-access"
     refute_includes (INFRA / "06-platform/openbao-config/app.yml").read, "infra/longhorn"
-    route = YAML.load_file(LIVE / "infra/longhorn/route-values.yml")
-    assert_equal "longhorn-oidc-proxy", route.dig("rules", 0, "backend", "name")
-    assert_equal 80, route.dig("rules", 0, "backend", "port")
+    web_access = YAML.load_file(LIVE / "infra/longhorn/web-access-values.yml")
+    refute_empty web_access.dig("route", "hostnames")
+    refute_empty web_access.dig("oidc", "issuerURL")
   end
 
   def test_vso_transformations_fail_closed_on_missing_required_keys

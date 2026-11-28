@@ -1,2 +1,0 @@
-issuerURL: https://openbao.example.invalid:9443/v1/identity/oidc/provider/policy-reporter
-redirectURL: https://kyverno.example.invalid:9443/oauth2/callback
