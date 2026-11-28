@@ -1,8 +1,9 @@
-# Baseline supply-chain audit policies. All policies start in Audit mode so
-# PolicyReports surface findings in Radar and Prometheus without blocking
-# rollouts before exceptions are reviewed.
-apiVersion: kyverno.io/v1
-kind: ClusterPolicy
+# Baseline supply-chain audit policies using Kyverno v1.20 CEL policy types
+# (policies.kyverno.io/v1). All policies start in Audit mode so PolicyReports
+# surface findings in Policy Reporter and Prometheus without blocking rollouts
+# before exceptions are reviewed.
+apiVersion: policies.kyverno.io/v1
+kind: ValidatingPolicy
 metadata:
   name: require-image-digest
   annotations:
@@ -14,35 +15,34 @@ metadata:
       Audit that all container images are pinned by immutable sha256 digest
       rather than mutable tags alone.
 spec:
-  validationFailureAction: Audit
-  background: true
-  rules:
-  - name: require-container-digest
-    match:
-      any:
-      - resources:
-          kinds:
-          - Pod
-    exclude:
-      any:
-      - resources:
-          namespaces:
-          - kube-system
-          - kube-public
-          - kube-node-lease
-    validate:
+  validationActions:
+    - Audit
+  evaluation:
+    background:
+      enabled: true
+  matchConstraints:
+    namespaceSelector:
+      matchExpressions:
+        - key: kubernetes.io/metadata.name
+          operator: NotIn
+          values:
+            - kube-system
+            - kube-public
+            - kube-node-lease
+    resourceRules:
+      - apiGroups: ['']
+        apiVersions: [v1]
+        operations: [CREATE, UPDATE]
+        resources: [pods]
+  validations:
+    - expression: >-
+        object.spec.containers.all(c, c.image.contains('@sha256:')) &&
+        (!has(object.spec.initContainers) || object.spec.initContainers.all(c, c.image.contains('@sha256:'))) &&
+        (!has(object.spec.ephemeralContainers) || object.spec.ephemeralContainers.all(c, c.image.contains('@sha256:')))
       message: Container images should be pinned with an immutable @sha256 digest.
-      pattern:
-        spec:
-          containers:
-          - image: '*@sha256:*'
-          =(initContainers):
-          - image: '*@sha256:*'
-          =(ephemeralContainers):
-          - image: '*@sha256:*'
 ---
-apiVersion: kyverno.io/v1
-kind: ClusterPolicy
+apiVersion: policies.kyverno.io/v1
+kind: ValidatingPolicy
 metadata:
   name: restrict-image-registries
   annotations:
@@ -53,47 +53,39 @@ metadata:
     policies.kyverno.io/description: >-
       Audit that container images are pulled only from approved registries.
 spec:
-  validationFailureAction: Audit
-  background: true
-  rules:
-  - name: validate-approved-registries
-    match:
-      any:
-      - resources:
-          kinds:
-          - Pod
-    exclude:
-      any:
-      - resources:
-          namespaces:
-          - kube-system
-          - kube-public
-          - kube-node-lease
-    validate:
+  validationActions:
+    - Audit
+  evaluation:
+    background:
+      enabled: true
+  matchConstraints:
+    namespaceSelector:
+      matchExpressions:
+        - key: kubernetes.io/metadata.name
+          operator: NotIn
+          values:
+            - kube-system
+            - kube-public
+            - kube-node-lease
+    resourceRules:
+      - apiGroups: ['']
+        apiVersions: [v1]
+        operations: [CREATE, UPDATE]
+        resources: [pods]
+  variables:
+    - name: approvedRegistries
+      expression: >-
+        ['docker.io/', 'ghcr.io/', 'quay.io/', 'registry.k8s.io/', 'mirror.gcr.io/',
+        'xpkg.crossplane.io/', 'xpkg.upbound.io/', 'ecr-public.aws.com/', 'public.ecr.aws/']
+  validations:
+    - expression: >-
+        object.spec.containers.all(c,
+          !c.image.contains('/') ||
+          variables.approvedRegistries.exists(r, c.image.startsWith(r)))
       message: Container images must come from an approved registry.
-      foreach:
-      - list: request.object.spec.containers
-        deny:
-          conditions:
-            all:
-            - key: '{{ element.image }}'
-              operator: AllNotIn
-              value:
-              - 'docker.io/*'
-              - 'ghcr.io/*'
-              - 'quay.io/*'
-              - 'registry.k8s.io/*'
-              - 'mirror.gcr.io/*'
-              - 'xpkg.crossplane.io/*'
-              - 'xpkg.upbound.io/*'
-              - 'ecr-public.aws.com/*'
-              - 'public.ecr.aws/*'
-            - key: "{{ contains(element.image, '/') }}"
-              operator: Equals
-              value: true
 ---
-apiVersion: kyverno.io/v1
-kind: ClusterPolicy
+apiVersion: policies.kyverno.io/v1
+kind: ImageValidatingPolicy
 metadata:
   name: verify-kyverno-image-signatures
   annotations:
@@ -105,27 +97,36 @@ metadata:
       Audit Cosign keyless Sigstore signatures on Kyverno images built by
       official GitHub Actions workflows.
 spec:
-  validationFailureAction: Audit
-  background: false
-  webhookTimeoutSeconds: 15
+  validationActions:
+    - Audit
+  evaluation:
+    background:
+      enabled: false
   failurePolicy: Ignore
-  rules:
-  - name: verify-kyverno-cosign
-    match:
-      any:
-      - resources:
-          kinds:
-          - Pod
-    verifyImages:
-    - imageReferences:
-      - 'ghcr.io/kyverno/*'
-      mutateDigest: false
-      verifyDigest: false
-      attestors:
-      - count: 1
-        entries:
-        - keyless:
-            subject: 'https://github.com/kyverno/kyverno/.github/workflows/*'
-            issuer: 'https://token.actions.githubusercontent.com'
-            rekor:
-              url: https://rekor.sigstore.dev
+  webhookConfiguration:
+    timeoutSeconds: 15
+  matchConstraints:
+    resourceRules:
+      - apiGroups: ['']
+        apiVersions: [v1]
+        operations: [CREATE, UPDATE]
+        resources: [pods]
+  matchImageReferences:
+    - glob: 'ghcr.io/kyverno/*'
+  validationConfigurations:
+    mutateDigest: false
+    verifyDigest: false
+  attestors:
+    - name: kyverno-cosign
+      cosign:
+        keyless:
+          identities:
+            - subjectRegExp: '^https://github\.com/kyverno/kyverno/\.github/workflows/.*$'
+              issuer: 'https://token.actions.githubusercontent.com'
+        ctlog:
+          url: https://rekor.sigstore.dev
+  validations:
+    - expression: >-
+        images.containers.map(image,
+          verifyImageSignatures(image, [attestors['kyverno-cosign']])).all(e, e > 0)
+      message: Kyverno container images must carry a valid keyless Sigstore signature.
