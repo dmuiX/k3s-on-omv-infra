@@ -108,6 +108,7 @@ class PolicyReporterContractTest(unittest.TestCase):
                 "policy-reporter-ui",
                 "policy-reporter-backends",
                 "policy-reporter-oidc-proxy",
+                "policy-reporter-oidc-provisioner",
                 "policy-reporter-openbao-clients",
                 "allow-policy-reporter-openbao-clients",
             },

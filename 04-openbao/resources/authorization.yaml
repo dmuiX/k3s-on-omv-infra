@@ -36,9 +36,9 @@ spec:
               # Credential-custody provisioner and configurator Jobs
               - cluster.local/ns/cloudnative-pg/sa/k3s-postgres-manager-provisioner
               - cluster.local/ns/kube-prometheus-stack/sa/grafana-admin-provisioner
-              - cluster.local/ns/longhorn/sa/longhorn-proxy-provisioner
-              - cluster.local/ns/tekton-pipelines/sa/tekton-dashboard-provisioner
-              - cluster.local/ns/kyverno/sa/policy-reporter-provisioner
+              - cluster.local/ns/longhorn/sa/longhorn-oidc-provisioner
+              - cluster.local/ns/tekton-pipelines/sa/tekton-dashboard-oidc-provisioner
+              - cluster.local/ns/kyverno/sa/policy-reporter-oidc-provisioner
               - cluster.local/ns/radar/sa/radar-auth-provisioner
               - cluster.local/ns/opencost/sa/opencost-oidc-provisioner
               - cluster.local/ns/project-bot/sa/project-bot-oidc-provisioner

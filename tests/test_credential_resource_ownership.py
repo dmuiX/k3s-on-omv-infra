@@ -39,10 +39,9 @@ class CredentialResourceOwnership(unittest.TestCase):
                                 d.get('spec', {}).get('forProvider', {}).get('tokenPolicies', [])
                                 for d in documents(path)))
         for owner, old, name in (
-            ('06-platform/longhorn-config', 'longhorn-credentials', 'longhorn-proxy-provisioner'),
+            ('06-platform/longhorn-config', 'longhorn-credentials', 'longhorn-oidc-provisioner'),
             ('07-k3s-postgres', 'k3s-postgres-credentials', 'k3s-postgres-manager-provisioner'),
         ):
-            docs = documents(owner + '/resources/provision-credentials.yaml')
             if owner == '06-platform/longhorn-config':
                 app = yaml.safe_load((ROOT / owner / 'app.yml').read_text())
                 web_access = next(s for s in app['spec']['sources'] if s.get('path') == 'charts/web-access')
@@ -54,8 +53,10 @@ class CredentialResourceOwnership(unittest.TestCase):
                     input=yaml.safe_dump(web_access['helm']['valuesObject']),
                     text=True, capture_output=True, check=True, timeout=30,
                 )
-                docs += [d for d in yaml.safe_load_all(rendered.stdout)
-                         if d and d.get('metadata', {}).get('name') == name]
+                docs = [d for d in yaml.safe_load_all(rendered.stdout)
+                        if d and d.get('metadata', {}).get('name') == name]
+            else:
+                docs = documents(owner + '/resources/provision-credentials.yaml')
             job, = [d for d in docs if d['kind'] == 'Job']
             account, = [d for d in docs if d['kind'] == 'ServiceAccount']
             role, = [d for d in docs if d['kind'] == 'AuthBackendRole']

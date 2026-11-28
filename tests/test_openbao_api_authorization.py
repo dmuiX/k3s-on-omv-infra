@@ -56,7 +56,7 @@ class OpenBaoAPIAuthorizationTest(unittest.TestCase):
             "cluster.local/ns/longhorn/sa/longhorn-oidc-proxy",
             "cluster.local/ns/tekton-pipelines/sa/tekton-dashboard-oidc-proxy",
             "cluster.local/ns/kyverno/sa/policy-reporter-oidc-proxy",
-            "cluster.local/ns/kyverno/sa/policy-reporter-provisioner",
+            "cluster.local/ns/kyverno/sa/policy-reporter-oidc-provisioner",
             "cluster.local/ns/opencost/sa/opencost-oidc-proxy",
             "cluster.local/ns/project-bot/sa/project-bot-oidc-proxy",
             "cluster.local/ns/radar/sa/radar-auth-provisioner",
@@ -70,7 +70,6 @@ class OpenBaoAPIAuthorizationTest(unittest.TestCase):
         # must be present in notPrincipals so rollouts cannot lock themselves out.
         for manifest in (
             "06-platform/openbao-backups/resources/snapshot.yaml",
-            "06-platform/longhorn-config/resources/provision-credentials.yaml",
             "07-k3s-postgres/resources/provision-credentials.yaml",
             "09-kube-prometheus-stack/resources/provision-credentials.yaml",
         ):

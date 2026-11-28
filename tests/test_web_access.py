@@ -126,6 +126,7 @@ class WebAccessChartTests(unittest.TestCase):
                 "ServiceAccount",
                 "ConfigMap",
                 "Job",
+                "NetworkPolicy",
             ],
         )
 

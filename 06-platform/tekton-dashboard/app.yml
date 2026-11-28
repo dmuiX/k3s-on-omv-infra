@@ -51,7 +51,6 @@ spec:
             upstream: http://tekton-dashboard.tekton-pipelines.svc:9097
             provisioner:
               enabled: true
-              name: tekton-dashboard-provisioner
     - repoURL: https://github.com/dmuiX/k3s-on-omv-live.git
       targetRevision: main
       ref: live
