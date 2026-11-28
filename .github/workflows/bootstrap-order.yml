@@ -17,7 +17,7 @@ jobs:
       contents: read
       security-events: write
       actions: read
-    uses: ./.github/workflows/workflow-security.yml
+    uses: $/.github/workflows/workflow-security.yml
 
   repository:
     needs: [security-gate]
