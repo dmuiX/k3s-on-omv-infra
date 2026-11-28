@@ -45,7 +45,24 @@ jobs:
       actions: read
     uses: google/osv-scanner-action/.github/workflows/osv-scanner-reusable.yml@32d3cd482bdadfb38b186c0ad1b031902d55d932 # v2.7.1
     with:
+      runs-on: ubuntu-24.04
       scan-args: |-
         -r
         .
       fail-on-vuln: true
+
+  guarddog:
+    name: Supply-Chain Malware Heuristics (GuardDog)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up uv
+        uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+
+      - name: Scan CI Python dependencies with GuardDog
+        run: uvx --python 3.12 --from guarddog guarddog pypi verify tests/requirements-ci.txt
