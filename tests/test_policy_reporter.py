@@ -97,6 +97,7 @@ class PolicyReporterContractTest(unittest.TestCase):
             ),
             {
                 "cluster.local/ns/kyverno/sa/policy-reporter-ui",
+                "cluster.local/ns/kyverno/sa/policy-reporter-trivy-plugin",
                 "cluster.local/ns/kube-prometheus-stack/"
                 "sa/kube-prometheus-stack-prometheus",
             },

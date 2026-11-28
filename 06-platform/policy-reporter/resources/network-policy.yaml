@@ -48,6 +48,9 @@ spec:
         - podSelector:
             matchLabels:
               app.kubernetes.io/name: policy-reporter-ui
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: policy-reporter-trivy-plugin
       ports:
         - protocol: TCP
           port: 8080
