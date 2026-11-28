@@ -33,7 +33,7 @@ spec:
         defaultSettings:
           defaultReplicaCount: '{"v1":"3","v2":"3"}'
           defaultDataLocality: disabled
-          storageOverProvisioningPercentage: 100
+          storageOverProvisioningPercentage: 150
           replicaAutoBalance: best-effort
           taintToleration: CriticalAddonsOnly=true:NoSchedule
           # Requests only: preserve the current unbounded CSI burst limits.
