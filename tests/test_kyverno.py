@@ -133,6 +133,7 @@ class KyvernoContractTest(unittest.TestCase):
         self.assertEqual(
             set(policies),
             {
+                "disallow-latest-tag",
                 "require-image-digest",
                 "restrict-image-registries",
                 "verify-kyverno-image-signatures",
@@ -150,13 +151,28 @@ class KyvernoContractTest(unittest.TestCase):
                 name,
             )
 
+        self.assertEqual(policies["disallow-latest-tag"]["kind"], "ValidatingPolicy")
         self.assertEqual(policies["require-image-digest"]["kind"], "ValidatingPolicy")
         self.assertEqual(
+            policies["require-image-digest"]["spec"]["matchConstraints"][
+                "namespaceSelector"
+            ]["matchLabels"],
+            {"policies.kyverno.io/require-image-digest": "true"},
+        )
+        self.assertEqual(
             policies["restrict-image-registries"]["kind"], "ValidatingPolicy"
+        )
+        self.assertIn(
+            "reg.kyverno.io/",
+            policies["restrict-image-registries"]["spec"]["variables"][0]["expression"],
         )
         verify_policy = policies["verify-kyverno-image-signatures"]
         self.assertEqual(verify_policy["kind"], "ImageValidatingPolicy")
         self.assertEqual(verify_policy["spec"]["failurePolicy"], "Ignore")
+        self.assertIn(
+            {"glob": "reg.kyverno.io/kyverno/*"},
+            verify_policy["spec"]["matchImageReferences"],
+        )
         validation_cfg = verify_policy["spec"]["validationConfigurations"]
         self.assertIs(validation_cfg["mutateDigest"], False)
         self.assertIs(validation_cfg["verifyDigest"], False)
