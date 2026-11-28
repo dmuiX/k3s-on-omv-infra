@@ -60,7 +60,7 @@ class TrivyOperatorContractTest(unittest.TestCase):
         self.assertEqual(config["OPERATOR_LEADER_ELECTION_ENABLED"], "true")
         self.assertEqual(config["OPERATOR_VULNERABILITY_SCANNER_ENABLED"], "true")
         self.assertEqual(config["OPERATOR_EXPOSED_SECRET_SCANNER_ENABLED"], "true")
-        self.assertEqual(config["OPERATOR_SBOM_GENERATION_ENABLED"], "true")
+        self.assertEqual(config["OPERATOR_SBOM_GENERATION_ENABLED"], "false")
         self.assertEqual(config["OPERATOR_BUILT_IN_TRIVY_SERVER"], "true")
         self.assertEqual(config["OPERATOR_INFRA_ASSESSMENT_SCANNER_ENABLED"], "false")
         self.assertEqual(config["OPERATOR_CLUSTER_COMPLIANCE_ENABLED"], "false")

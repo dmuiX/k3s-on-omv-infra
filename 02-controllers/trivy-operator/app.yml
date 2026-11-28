@@ -21,7 +21,7 @@ spec:
           scanJobsConcurrentLimit: 2
           scanJobTimeout: 10m
           builtInTrivyServer: true
-          sbomGenerationEnabled: true
+          sbomGenerationEnabled: false
           infraAssessmentScannerEnabled: false
           clusterComplianceEnabled: false
         serviceMonitor:

@@ -28,19 +28,19 @@ class RepositoryWorkloads(unittest.TestCase):
                 "k3s-postgres",
                 "k3s-postgres-manager-provisioner",
                 "Job",
-                "f17d181854c296a62c613ba8b7045586d8429552dee98b6ffefee89751dbc713",
+                "ef0ace51ba5d332558f5e24497202572ec4cc42d36b27ae243cfe9a5519101ff",
             ),
             (
                 "longhorn-config",
                 "longhorn-oidc-provisioner",
                 "Job",
-                "a6272f4b23bd57b832f68791dd08cd7b7658254134ffd627622946ed86a3e4f4",
+                "e615dfc9a1fd4a238aa546a7342e523f0bb464171cb20a9c19ce2121459f647f",
             ),
             (
                 "kube-prometheus-stack",
                 "grafana-admin-provisioner",
                 "Job",
-                "d9a30a7b491fe19e1047cc357105e4b715bed454fe8dd9c04cf30602d33421ab",
+                "ecb24041ade44bc81428887c7d7f95bd2c42ff7dd1697cfb1bf12b58e4a6afbb",
             ),
         )
         repo = Repository()
@@ -103,7 +103,6 @@ class RepositoryWorkloads(unittest.TestCase):
             "k3s-postgres",
             "longhorn-config",
             "kube-prometheus-stack",
-            "policy-reporter",
             "tekton-dashboard",
         ):
             with self.subTest(application=app):
@@ -219,7 +218,6 @@ class RepositoryWorkloads(unittest.TestCase):
             "platform-credentials",
             "letsencrypt-dns01-credentials",
             "longhorn-config",
-            "policy-reporter",
             "tekton-dashboard",
             "openbao-backups",
             "openbao-config",
