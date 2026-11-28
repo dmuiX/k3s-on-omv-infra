@@ -32,9 +32,9 @@ class RepositoryWorkloads(unittest.TestCase):
             ),
             (
                 "longhorn-config",
-                "longhorn-proxy-provisioner",
+                "longhorn-oidc-provisioner",
                 "Job",
-                "2d24ee14d775eb1bdc6be672d954771ade49945b0ad5c2b43e04519619c613a4",
+                "a6272f4b23bd57b832f68791dd08cd7b7658254134ffd627622946ed86a3e4f4",
             ),
             (
                 "kube-prometheus-stack",
@@ -69,7 +69,7 @@ class RepositoryWorkloads(unittest.TestCase):
                     self.assertNotIn("ttlSecondsAfterFinished", native)
                     expected_backoff = {
                         "grafana-admin-provisioner": 10,
-                        "longhorn-proxy-provisioner": 6,
+                        "longhorn-oidc-provisioner": 6,
                     }.get(name, 2)
                     self.assertEqual(native["backoffLimit"], expected_backoff)
                     native["backoffLimit"] = 2

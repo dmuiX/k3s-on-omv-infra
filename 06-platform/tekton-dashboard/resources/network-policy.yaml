@@ -68,7 +68,7 @@ spec:
     matchExpressions:
       - key: app.kubernetes.io/name
         operator: In
-        values: [tekton-dashboard-oidc-proxy, tekton-dashboard-provisioner]
+        values: [tekton-dashboard-oidc-proxy, tekton-dashboard-oidc-provisioner]
   policyTypes: [Ingress, Egress]
   ingress: []
   egress:
@@ -120,7 +120,7 @@ spec:
             matchExpressions:
               - key: app.kubernetes.io/name
                 operator: In
-                values: [tekton-dashboard-oidc-proxy, tekton-dashboard-provisioner]
+                values: [tekton-dashboard-oidc-proxy, tekton-dashboard-oidc-provisioner]
       ports:
         - protocol: TCP
           port: 8200

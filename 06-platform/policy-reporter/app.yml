@@ -107,7 +107,6 @@ spec:
             upstream: http://policy-reporter-ui.kyverno.svc:8080
             provisioner:
               enabled: true
-              name: policy-reporter-provisioner
     - repoURL: https://github.com/dmuiX/k3s-on-omv-live.git
       targetRevision: main
       ref: live

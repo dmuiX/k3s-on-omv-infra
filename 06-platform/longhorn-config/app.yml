@@ -38,7 +38,6 @@ spec:
           passBasicAuth: true
           provisioner:
             enabled: true
-            name: longhorn-proxy-provisioner
   - repoURL: https://github.com/dmuiX/k3s-on-omv-live.git
     targetRevision: main
     ref: live

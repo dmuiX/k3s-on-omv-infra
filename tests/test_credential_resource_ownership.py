@@ -39,7 +39,7 @@ class CredentialResourceOwnership(unittest.TestCase):
                                 d.get('spec', {}).get('forProvider', {}).get('tokenPolicies', [])
                                 for d in documents(path)))
         for owner, old, name in (
-            ('06-platform/longhorn-config', 'longhorn-credentials', 'longhorn-proxy-provisioner'),
+            ('06-platform/longhorn-config', 'longhorn-credentials', 'longhorn-oidc-provisioner'),
             ('07-k3s-postgres', 'k3s-postgres-credentials', 'k3s-postgres-manager-provisioner'),
         ):
             docs = documents(owner + '/resources/provision-credentials.yaml')

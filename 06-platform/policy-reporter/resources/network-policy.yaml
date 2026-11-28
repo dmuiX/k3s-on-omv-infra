@@ -127,7 +127,7 @@ spec:
         operator: In
         values:
           - policy-reporter-oidc-proxy
-          - policy-reporter-provisioner
+          - policy-reporter-oidc-provisioner
   policyTypes:
     - Ingress
     - Egress
@@ -184,7 +184,7 @@ spec:
                 operator: In
                 values:
                   - policy-reporter-oidc-proxy
-                  - policy-reporter-provisioner
+                  - policy-reporter-oidc-provisioner
       ports:
         - protocol: TCP
           port: 8200
