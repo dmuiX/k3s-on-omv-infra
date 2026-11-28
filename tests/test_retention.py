@@ -15,7 +15,7 @@ from uuid import UUID
 
 import yaml
 
-PATH = Path(__file__).parents[1] / "adapters/postgresql-size-retention/retention.py"
+PATH = Path(__file__).parents[1] / "07-k3s-postgres/retention/retention.py"
 VALIDATOR = PATH.parents[2] / "08-backup-validation/resources/postgresql_restore_test.py"
 LEASE_PATH = "/apis/coordination.k8s.io/v1/namespaces/backup-validation/leases"
 LEASE_NAME = "postgresql-restore-status"

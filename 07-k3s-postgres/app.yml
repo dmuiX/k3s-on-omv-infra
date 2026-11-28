@@ -20,7 +20,7 @@ spec:
       path: adapters/credential-custody
     - repoURL: 'https://github.com/dmuiX/k3s-on-omv-infra.git'
       targetRevision: main
-      path: adapters/postgresql-size-retention
+      path: 07-k3s-postgres/retention
     - repoURL: 'https://github.com/dmuiX/k3s-on-omv-live.git'
       targetRevision: main
       path: infra/k3s-postgres
