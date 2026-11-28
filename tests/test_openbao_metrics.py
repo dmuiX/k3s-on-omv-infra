@@ -89,7 +89,7 @@ class OpenBaoMetricsTests(unittest.TestCase):
                       sts['spec']['template']['spec']['containers'][0]['ports'])
         self.assertFalse(native.kind(self.docs, 'HTTPRoute'))
         route = self.app['spec']['sources'][2]['helm']['valuesObject']
-        self.assertEqual([r['backend']['port'] for r in route['rules']], [8200])
+        self.assertEqual(route['route']['backend']['port'], 8200)
 
     def test_l4_deny_is_port_scoped_and_persistent_before_workload_sync(self):
         self.assertEqual(self.policy['apiVersion'], 'security.istio.io/v1')
