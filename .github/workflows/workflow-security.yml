@@ -13,6 +13,9 @@ on:
     paths:
       - ".github/workflows/**"
       - "tests/requirements-ci.txt"
+  schedule:
+    - cron: "17 3 * * *"
+  workflow_dispatch:
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}

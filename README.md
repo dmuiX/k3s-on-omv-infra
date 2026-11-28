@@ -112,3 +112,16 @@ See [tests/README.md](tests/README.md) for commands, prerequisites and the exact
 - [Prometheus snapshot-first backup runbook](docs/prometheus-tsdb-backup-runbook.md).
 - [Small-node placement](docs/small-node-placement.md) and [resource request profile](docs/resource-request-profile.md).
 - [Compatibility and remaining runtime gates](COMPATIBILITY.md).
+
+
+## Supply-Chain Security & CI Scanning
+
+| Check | Trigger | Scope | Blocks CI? |
+| --- | --- | --- | --- |
+| **Dependabot Cooldown** | Automated PRs | 3-day cooldown (`cooldown.default-days: 3`) before opening PRs for new GitHub Actions releases | Preventive |
+| **zizmor** | PR & `push` to `main` (on workflows / `tests/requirements-ci.txt`), daily `03:17 UTC`, manual | `.github/workflows/**` (SHA pinning, template injection, permissions) + SARIF | Yes |
+| **osv-scanner** | PR & `push` to `main` (on workflows / `tests/requirements-ci.txt`), daily `03:17 UTC`, manual | `tests/requirements-ci.txt` and `.github/workflows/*.yml` against OSV.dev + OpenSSF `MAL-*` + SARIF | Yes (`fail-on-vuln: true`) |
+| **GuardDog** | PR & `push` to `main` (on workflows / `tests/requirements-ci.txt`), daily `03:17 UTC`, manual | Heuristic malware analysis on PyPI dependencies in `tests/requirements-ci.txt` | Yes |
+| **Socket Security & GitGuardian** | Every PR & `push` to `main` | Supply-chain risk signals & secret leak detection | PR status check |
+
+> **Why `trivy fs` is not used here:** `tests/requirements-ci.txt` is the only package manifest in this repository and is already scanned by `osv-scanner` (`fail-on-vuln: true`, including OpenSSF `MAL-*` malware advisories) and `guarddog`; adding `trivy fs --vuln-type library` would duplicate the same lockfile CVE check. There are no npm lockfiles in this repository.
