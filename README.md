@@ -125,3 +125,5 @@ See [tests/README.md](tests/README.md) for commands, prerequisites and the exact
 | **Socket Security & GitGuardian** | Every PR & `push` to `main` | Supply-chain risk signals & secret leak detection | PR status check |
 
 > **Why `trivy fs` is not used here:** `tests/requirements-ci.txt` is the only package manifest in this repository and is already scanned by `osv-scanner` (`fail-on-vuln: true`, including OpenSSF `MAL-*` malware advisories) and `guarddog`; adding `trivy fs --vuln-type library` would duplicate the same lockfile CVE check. There are no npm lockfiles in this repository.
+
+See [docs/supply-chain-security.md](docs/supply-chain-security.md) for the full lifecycle and scanner rationale.
