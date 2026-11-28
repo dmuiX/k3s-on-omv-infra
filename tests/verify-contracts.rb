@@ -641,7 +641,7 @@ class PlatformContractTest < Minitest::Test
     proxy = YAML.dump_stream(*proxy_resources)
     assert_includes proxy, "quay.io/oauth2-proxy/oauth2-proxy:v7.15.6@sha256:c3415e8660af553f5e18f5d90db050614c02493c0ac6260ac59442f6d9b12048"
     assert_includes proxy, "upstream=http://longhorn-frontend.longhorn.svc:80"
-    assert_includes (INFRA / "06-platform/longhorn-config/resources/oidc-proxy.yaml").read, "rolloutRestartTargets"
+    assert_includes (INFRA / "charts/web-access/templates/proxy-credentials.yaml").read, "rolloutRestartTargets"
     refute_includes (INFRA / "02-controllers/longhorn/app.yml").read, "path: infra/longhorn"
     assert_includes (INFRA / "06-platform/longhorn-config/app.yml").read, "path: charts/web-access"
     refute_includes (INFRA / "06-platform/openbao-config/app.yml").read, "infra/longhorn"
@@ -654,7 +654,6 @@ class PlatformContractTest < Minitest::Test
     files = [
       "06-platform/backup-credentials/resources/credentials.yaml",
       "06-platform/openbao-backups/resources/snapshot.yaml",
-      "06-platform/longhorn-config/resources/oidc-proxy.yaml",
       "07-k3s-postgres/resources/credentials.yaml",
       "08-backup-validation/resources/credentials.yaml",
       "09-kube-prometheus-stack/resources/alertmanager-email.yaml",

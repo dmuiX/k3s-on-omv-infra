@@ -47,6 +47,7 @@ spec:
                 syncWave: '-1'
           proxy:
             enabled: true
+            credentials: true
             upstream: http://tekton-dashboard.tekton-pipelines.svc:9097
             provisioner:
               enabled: true
