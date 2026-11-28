@@ -16,46 +16,31 @@ spec:
     path: 06-platform/longhorn-config/resources
   - repoURL: https://github.com/dmuiX/k3s-on-omv-infra.git
     targetRevision: main
-    path: adapters/credential-custody
-  - repoURL: https://github.com/dmuiX/k3s-on-omv-infra.git
-    targetRevision: main
-    path: charts/openbao-oidc
+    path: charts/web-access
     helm:
-      releaseName: longhorn-oidc
+      releaseName: longhorn-web-access
       valueFiles:
-      - $live/infra/longhorn/oidc-values.yml
+      - $live/infra/longhorn/web-access-values.yml
       valuesObject:
-        openbaoOIDC:
-          assignments:
-          - name: longhorn-admin
+        name: longhorn
+        namespace: longhorn
+        oidc:
+          enabled: true
           key:
             syncWave: '-1'
           scopes:
           - name: longhorn
             syncWave: '-1'
-          client:
-            name: longhorn
-            assignments: [longhorn-admin]
+        proxy:
+          enabled: true
+          upstream: http://longhorn-frontend.longhorn.svc:80
+          passBasicAuth: true
+          provisioner:
+            enabled: true
+            name: longhorn-proxy-provisioner
   - repoURL: https://github.com/dmuiX/k3s-on-omv-live.git
     targetRevision: main
     ref: live
-  - repoURL: https://github.com/dmuiX/k3s-on-omv-infra.git
-    targetRevision: main
-    path: charts/service-route
-    helm:
-      releaseName: longhorn-route
-      valueFiles:
-      - $live/infra/longhorn/route-values.yml
-  - repoURL: https://github.com/dmuiX/k3s-on-omv-infra.git
-    targetRevision: main
-    path: charts/oidc-proxy
-    helm:
-      releaseName: longhorn-oidc-proxy
-      valueFiles:
-      - $live/infra/longhorn/proxy-values.yml
-      valuesObject:
-        ambient: true
-        openbaoBackchannelURL: http://openbao-active.openbao.svc.cluster.local:8200/v1/identity/oidc/provider/longhorn
   syncPolicy:
     automated:
       enabled: true

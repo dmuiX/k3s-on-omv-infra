@@ -16,56 +16,41 @@ spec:
       path: 06-platform/tekton-dashboard/resources
     - repoURL: https://github.com/dmuiX/k3s-on-omv-infra.git
       targetRevision: main
-      path: adapters/credential-custody
-    - repoURL: https://github.com/dmuiX/k3s-on-omv-infra.git
-      targetRevision: main
-      path: charts/openbao-oidc
+      path: charts/web-access
       helm:
-        releaseName: tekton-dashboard-oidc
+        releaseName: tekton-dashboard-web-access
         valueFiles:
-          - $live/infra/tekton-dashboard/oidc-values.yml
+          - $live/infra/tekton-dashboard/web-access-values.yml
         valuesObject:
-          openbaoOIDC:
-            assignments:
-              - name: tekton-dashboard-admin
+          name: tekton-dashboard
+          namespace: tekton-pipelines
+          route:
+            filters:
+              - type: RequestHeaderModifier
+                requestHeaderModifier:
+                  # Dashboard proxies the Kubernetes API, including WebSocket upgrades.
+                  # Always use its scoped service account, not a browser-supplied identity.
+                  remove:
+                    - Authorization
+                    - Impersonate-User
+                    - Impersonate-Group
+                    - Impersonate-Uid
+                    - Sec-WebSocket-Protocol
+            timeouts:
+              request: 0s
+          oidc:
+            enabled: true
             key:
               syncWave: '-1'
             scopes:
               - name: tekton-dashboard
                 syncWave: '-1'
-            client:
-              name: tekton-dashboard
-              assignments: [tekton-dashboard-admin]
-    - repoURL: https://github.com/dmuiX/k3s-on-omv-infra.git
-      targetRevision: main
-      path: charts/oidc-proxy
-      helm:
-        releaseName: tekton-dashboard-oidc-proxy
-        valueFiles:
-          - $live/infra/tekton-dashboard/proxy-values.yml
-        valuesObject:
-          name: tekton-dashboard-oidc-proxy
-          namespace: tekton-pipelines
-          upstream: http://tekton-dashboard.tekton-pipelines.svc:9097
-          scope: openid tekton-dashboard
-          allowedGroup: platform:admin
-          passBasicAuth: false
-          ambient: true
-          podSecurityContext:
-            seccompProfile:
-              type: RuntimeDefault
-          openbaoBackchannelURL: http://openbao-active.openbao.svc.cluster.local:8200/v1/identity/oidc/provider/tekton-dashboard
-          provisioner:
+          proxy:
             enabled: true
-            name: tekton-dashboard-provisioner
-            client: tekton-dashboard
-    - repoURL: https://github.com/dmuiX/k3s-on-omv-infra.git
-      targetRevision: main
-      path: charts/service-route
-      helm:
-        releaseName: tekton-dashboard-route
-        valueFiles:
-          - $live/infra/tekton-dashboard/route-values.yml
+            upstream: http://tekton-dashboard.tekton-pipelines.svc:9097
+            provisioner:
+              enabled: true
+              name: tekton-dashboard-provisioner
     - repoURL: https://github.com/dmuiX/k3s-on-omv-live.git
       targetRevision: main
       ref: live

@@ -252,23 +252,18 @@ spec:
     path: 04-openbao/resources
   - repoURL: https://github.com/dmuiX/k3s-on-omv-infra.git
     targetRevision: main
-    path: charts/service-route
+    path: charts/web-access
     helm:
-      releaseName: openbao-route
+      releaseName: openbao-web-access
       valueFiles:
-      - $live/infra/openbao/route-values.yml
+      - $live/infra/openbao/web-access-values.yml
       valuesObject:
         name: openbao
         namespace: openbao
-        rules:
-        - backend:
+        route:
+          backend:
             name: openbao-active
             port: 8200
-            weight: 1
-          matches:
-          - path:
-              type: PathPrefix
-              value: /
   - repoURL: https://github.com/dmuiX/k3s-on-omv-live.git
     targetRevision: main
     ref: live

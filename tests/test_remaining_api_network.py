@@ -153,8 +153,8 @@ class RemainingAPINetwork(unittest.TestCase):
         self.assertCountEqual(rendered, [
             'api-network-policy.yaml', 'server-api-network-policy.yaml',
             'external-https-network-policy.yaml'])
-        route, = [s for s in app['spec']['sources'] if s.get('path') == 'charts/service-route']
-        self.assertEqual(route['helm']['valueFiles'], ['$live/infra/openbao/route-values.yml'])
+        route, = [s for s in app['spec']['sources'] if s.get('path') == 'charts/web-access']
+        self.assertEqual(route['helm']['valueFiles'], ['$live/infra/openbao/web-access-values.yml'])
         for name in rendered:
             self.assertEqual(load(directory / name)['kind'], 'NetworkPolicy')
 

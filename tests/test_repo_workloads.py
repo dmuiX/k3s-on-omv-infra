@@ -34,7 +34,7 @@ class RepositoryWorkloads(unittest.TestCase):
                 "longhorn-config",
                 "longhorn-proxy-provisioner",
                 "Job",
-                "43ace5516cd2fbdfc5c6db315915aec3f51212c42a648a1c27ec41b107e79354",
+                "2d24ee14d775eb1bdc6be672d954771ade49945b0ad5c2b43e04519619c613a4",
             ),
             (
                 "kube-prometheus-stack",
@@ -67,10 +67,11 @@ class RepositoryWorkloads(unittest.TestCase):
                     )
                     native = spec
                     self.assertNotIn("ttlSecondsAfterFinished", native)
-                    self.assertEqual(
-                        native["backoffLimit"],
-                        10 if name == "grafana-admin-provisioner" else 2,
-                    )
+                    expected_backoff = {
+                        "grafana-admin-provisioner": 10,
+                        "longhorn-proxy-provisioner": 6,
+                    }.get(name, 2)
+                    self.assertEqual(native["backoffLimit"], expected_backoff)
                     native["backoffLimit"] = 2
                 pod = native["template"]["spec"]
                 self.assertEqual(pod["restartPolicy"], "OnFailure")

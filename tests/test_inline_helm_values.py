@@ -86,9 +86,9 @@ class InlineHelmValuesTest(unittest.TestCase):
                 self.assertTrue(value)
                 if name == 'openbao':
                     route, = [s for s in rendered['spec']['sources']
-                              if s.get('path') == 'charts/service-route']
+                              if s.get('path') == 'charts/web-access']
                     self.assertEqual(route['helm']['valueFiles'],
-                                     ['$live/infra/openbao/route-values.yml'])
+                                     ['$live/infra/openbao/web-access-values.yml'])
                 else:
                     self.assertEqual(rendered['spec']['sources'][0]['helm']['valueFiles'],
                                      [f'$live/infra/{name}/values.yml'])

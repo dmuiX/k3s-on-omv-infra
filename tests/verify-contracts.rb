@@ -643,7 +643,7 @@ class PlatformContractTest < Minitest::Test
     assert_includes proxy, "upstream=http://longhorn-frontend.longhorn.svc:80"
     assert_includes (INFRA / "06-platform/longhorn-config/resources/oidc-proxy.yaml").read, "rolloutRestartTargets"
     refute_includes (INFRA / "02-controllers/longhorn/app.yml").read, "path: infra/longhorn"
-    assert_includes (INFRA / "06-platform/longhorn-config/app.yml").read, "path: charts/oidc-proxy"
+    assert_includes (INFRA / "06-platform/longhorn-config/app.yml").read, "path: charts/web-access"
     refute_includes (INFRA / "06-platform/openbao-config/app.yml").read, "infra/longhorn"
     route = YAML.load_file(LIVE / "infra/longhorn/route-values.yml")
     assert_equal "longhorn-oidc-proxy", route.dig("rules", 0, "backend", "name")

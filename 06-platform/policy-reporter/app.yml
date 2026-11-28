@@ -76,57 +76,37 @@ spec:
       path: 06-platform/policy-reporter/resources
     - repoURL: https://github.com/dmuiX/k3s-on-omv-infra.git
       targetRevision: main
-      path: adapters/credential-custody
-    - repoURL: https://github.com/dmuiX/k3s-on-omv-infra.git
-      targetRevision: main
-      path: charts/openbao-oidc
+      path: charts/web-access
       helm:
-        releaseName: policy-reporter-oidc
+        releaseName: policy-reporter-web-access
         valueFiles:
-          - $live/infra/policy-reporter/oidc-values.yml
+          - $live/infra/policy-reporter/web-access-values.yml
         valuesObject:
-          openbaoOIDC:
-            assignments:
-              - name: policy-reporter-admin
+          name: policy-reporter
+          namespace: kyverno
+          route:
+            filters:
+              - type: RequestHeaderModifier
+                requestHeaderModifier:
+                  remove:
+                    - Authorization
+                    - Impersonate-User
+                    - Impersonate-Group
+                    - Impersonate-Uid
+                    - Sec-WebSocket-Protocol
+          oidc:
+            enabled: true
             key:
               syncWave: '-1'
             scopes:
               - name: policy-reporter
                 syncWave: '-1'
-            client:
-              name: policy-reporter
-              assignments:
-                - policy-reporter-admin
-    - repoURL: https://github.com/dmuiX/k3s-on-omv-infra.git
-      targetRevision: main
-      path: charts/oidc-proxy
-      helm:
-        releaseName: policy-reporter-oidc-proxy
-        valueFiles:
-          - $live/infra/policy-reporter/proxy-values.yml
-        valuesObject:
-          name: policy-reporter-oidc-proxy
-          namespace: kyverno
-          upstream: http://policy-reporter-ui.kyverno.svc:8080
-          scope: openid policy-reporter
-          allowedGroup: platform:admin
-          passBasicAuth: false
-          ambient: true
-          podSecurityContext:
-            seccompProfile:
-              type: RuntimeDefault
-          openbaoBackchannelURL: http://openbao-active.openbao.svc.cluster.local:8200/v1/identity/oidc/provider/policy-reporter
-          provisioner:
+          proxy:
             enabled: true
-            name: policy-reporter-provisioner
-            client: policy-reporter
-    - repoURL: https://github.com/dmuiX/k3s-on-omv-infra.git
-      targetRevision: main
-      path: charts/service-route
-      helm:
-        releaseName: policy-reporter-route
-        valueFiles:
-          - $live/infra/policy-reporter/route-values.yml
+            upstream: http://policy-reporter-ui.kyverno.svc:8080
+            provisioner:
+              enabled: true
+              name: policy-reporter-provisioner
     - repoURL: https://github.com/dmuiX/k3s-on-omv-live.git
       targetRevision: main
       ref: live
