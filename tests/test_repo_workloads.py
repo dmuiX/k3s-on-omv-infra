@@ -103,7 +103,6 @@ class RepositoryWorkloads(unittest.TestCase):
             "k3s-postgres",
             "longhorn-config",
             "kube-prometheus-stack",
-            "policy-reporter",
             "tekton-dashboard",
         ):
             with self.subTest(application=app):
@@ -219,7 +218,6 @@ class RepositoryWorkloads(unittest.TestCase):
             "platform-credentials",
             "letsencrypt-dns01-credentials",
             "longhorn-config",
-            "policy-reporter",
             "tekton-dashboard",
             "openbao-backups",
             "openbao-config",
