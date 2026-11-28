@@ -2,6 +2,7 @@
 import hashlib
 import json
 from pathlib import Path
+import subprocess
 import unittest
 
 import yaml
@@ -42,6 +43,19 @@ class CredentialResourceOwnership(unittest.TestCase):
             ('07-k3s-postgres', 'k3s-postgres-credentials', 'k3s-postgres-manager-provisioner'),
         ):
             docs = documents(owner + '/resources/provision-credentials.yaml')
+            if owner == '06-platform/longhorn-config':
+                app = yaml.safe_load((ROOT / owner / 'app.yml').read_text())
+                web_access = next(s for s in app['spec']['sources'] if s.get('path') == 'charts/web-access')
+                rendered = subprocess.run(
+                    ['helm', 'template', web_access['helm']['releaseName'],
+                     str(ROOT / 'charts/web-access'),
+                     '-f', str(ROOT / 'tests/fixtures/public-values/infra/longhorn/web-access-values.yml'),
+                     '-f', '-'],
+                    input=yaml.safe_dump(web_access['helm']['valuesObject']),
+                    text=True, capture_output=True, check=True, timeout=30,
+                )
+                docs += [d for d in yaml.safe_load_all(rendered.stdout)
+                         if d and d.get('metadata', {}).get('name') == name]
             job, = [d for d in docs if d['kind'] == 'Job']
             account, = [d for d in docs if d['kind'] == 'ServiceAccount']
             role, = [d for d in docs if d['kind'] == 'AuthBackendRole']

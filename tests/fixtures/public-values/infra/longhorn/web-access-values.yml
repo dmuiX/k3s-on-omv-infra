@@ -1,0 +1,8 @@
+# +argocd:skip-file-rendering
+route:
+  hostnames:
+    - longhorn.example.invalid
+oidc:
+  issuerURL: https://openbao.example.invalid:9443/v1/identity/oidc/provider/longhorn
+  redirectURLs:
+    - https://longhorn.example.invalid:9443/oauth2/callback

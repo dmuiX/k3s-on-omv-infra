@@ -173,8 +173,8 @@ class OpenBaoNetworkTests(unittest.TestCase):
 
     def test_live_values_are_only_used_by_route_chart(self):
         route, = [s for s in self.app['spec']['sources']
-                  if s.get('path') == 'charts/service-route']
-        self.assertEqual(route['helm']['valueFiles'], ['$live/infra/openbao/route-values.yml'])
+                  if s.get('path') == 'charts/web-access']
+        self.assertEqual(route['helm']['valueFiles'], ['$live/infra/openbao/web-access-values.yml'])
         # The server network policy has no private Helm overlay; Live plain
         # policies are additive and must not change the native chart contract.
         self.assertNotIn('valueFiles', self.app['spec']['sources'][0]['helm'])

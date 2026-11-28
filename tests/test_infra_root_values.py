@@ -73,8 +73,8 @@ class InfraRootValuesTest(unittest.TestCase):
                 self.assertEqual(len(refs), 1)
                 self.assertEqual(refs[0]['repoURL'], 'https://github.com/dmuiX/k3s-on-omv-live.git')
                 if name == 'openbao':
-                    route, = [s for s in app['spec']['sources'] if s.get('path') == 'charts/service-route']
-                    self.assertEqual(route['helm']['valueFiles'], ['$live/infra/openbao/route-values.yml'])
+                    route, = [s for s in app['spec']['sources'] if s.get('path') == 'charts/web-access']
+                    self.assertEqual(route['helm']['valueFiles'], ['$live/infra/openbao/web-access-values.yml'])
                     self.assertFalse(source['helm']['valuesObject']['server']['gateway']['httpRoute']['enabled'])
                 else:
                     self.assertEqual(source['helm']['valueFiles'], [f'$live/infra/{name}/values.yml'])

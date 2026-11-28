@@ -1,0 +1,4 @@
+# +argocd:skip-file-rendering
+route:
+  hostnames:
+    - openbao.example.invalid

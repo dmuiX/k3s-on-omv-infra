@@ -225,11 +225,12 @@ class TektonDashboardTest(unittest.TestCase):
         source = next(
             s
             for s in self.repo.apps[APP]["spec"]["sources"]
-            if s.get("path") == "charts/oidc-proxy"
+            if s.get("path") == "charts/web-access"
         )
         values = self.repo.values(source)
-        values["openbaoBackchannelURL"] = (
-            values["openbaoBackchannelURL"].removesuffix(APP) + "longhorn"
+        values["proxy"]["openbaoBackchannelURL"] = (
+            "http://openbao-active.openbao.svc.cluster.local:8200"
+            "/v1/identity/oidc/provider/longhorn"
         )
         result = subprocess.run(
             [

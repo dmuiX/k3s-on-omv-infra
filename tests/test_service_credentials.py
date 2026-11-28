@@ -50,16 +50,25 @@ def oidc_fixture_documents():
     for name, app_path in (('radar', APPS / 'radar/app.yml'),
                            ('longhorn', INFRA / '06-platform/longhorn-config/app.yml')):
         app = yaml.safe_load(app_path.read_text())
-        source, = [s for s in app['spec']['sources'] if s.get('path') == 'charts/openbao-oidc']
+        source, = [s for s in app['spec']['sources']
+                   if s.get('path') in ('charts/openbao-oidc', 'charts/web-access')]
         if source['repoURL'] != 'https://github.com/dmuiX/k3s-on-omv-infra.git':
             raise AssertionError('OIDC source must resolve to the Infra shared chart')
         chart = INFRA / source['path']
-        fixture = chart / 'tests/fixtures' / (name + '-values.yaml')
-        if not (chart / 'Chart.yaml').is_file() or not fixture.is_file():
-            raise AssertionError('Shared OIDC chart and synthetic fixture must exist')
-        rendered = subprocess.run(['helm', 'template', name + '-oidc', str(chart),
-                                   '--values', str(fixture)],
-                                  check=True, capture_output=True, text=True, timeout=30)
+        if source['path'] == 'charts/web-access':
+            fixture = INFRA / 'tests/fixtures/public-values/infra' / name / 'web-access-values.yml'
+            rendered = subprocess.run(
+                ['helm', 'template', name + '-web-access', str(chart),
+                 '--values', str(fixture), '--values', '-'],
+                input=yaml.safe_dump(source['helm']['valuesObject']),
+                check=True, capture_output=True, text=True, timeout=30)
+        else:
+            fixture = chart / 'tests/fixtures' / (name + '-values.yaml')
+            if not (chart / 'Chart.yaml').is_file() or not fixture.is_file():
+                raise AssertionError('Shared OIDC chart and synthetic fixture must exist')
+            rendered = subprocess.run(['helm', 'template', name + '-oidc', str(chart),
+                                       '--values', str(fixture)],
+                                      check=True, capture_output=True, text=True, timeout=30)
         result[name] = [d for d in yaml.safe_load_all(rendered.stdout) if d]
     return result
 
