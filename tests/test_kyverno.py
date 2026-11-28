@@ -125,7 +125,10 @@ class KyvernoContractTest(unittest.TestCase):
         docs = repo.render("kyverno")
 
         policies = {
-            d["metadata"]["name"]: d for d in docs if d["kind"] == "ClusterPolicy"
+            d["metadata"]["name"]: d
+            for d in docs
+            if d["apiVersion"] == "policies.kyverno.io/v1"
+            and d["kind"] in {"ValidatingPolicy", "ImageValidatingPolicy"}
         }
         self.assertEqual(
             set(policies),
@@ -142,13 +145,18 @@ class KyvernoContractTest(unittest.TestCase):
                 name,
             )
             self.assertEqual(
-                policy["spec"]["validationFailureAction"],
-                "Audit",
+                policy["spec"]["validationActions"],
+                ["Audit"],
                 name,
             )
 
+        self.assertEqual(policies["require-image-digest"]["kind"], "ValidatingPolicy")
+        self.assertEqual(
+            policies["restrict-image-registries"]["kind"], "ValidatingPolicy"
+        )
         verify_policy = policies["verify-kyverno-image-signatures"]
+        self.assertEqual(verify_policy["kind"], "ImageValidatingPolicy")
         self.assertEqual(verify_policy["spec"]["failurePolicy"], "Ignore")
-        verify_rule = verify_policy["spec"]["rules"][0]["verifyImages"][0]
-        self.assertIs(verify_rule["mutateDigest"], False)
-        self.assertIs(verify_rule["verifyDigest"], False)
+        validation_cfg = verify_policy["spec"]["validationConfigurations"]
+        self.assertIs(validation_cfg["mutateDigest"], False)
+        self.assertIs(validation_cfg["verifyDigest"], False)
