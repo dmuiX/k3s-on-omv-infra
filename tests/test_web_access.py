@@ -4,10 +4,15 @@ from __future__ import annotations
 
 from collections.abc import Callable
 import copy
+import http.client
+import io
 from pathlib import Path
 import subprocess
+import types
 from typing import Any
 import unittest
+from unittest.mock import patch
+import urllib.error
 
 import yaml
 
@@ -218,6 +223,84 @@ class WebAccessChartTests(unittest.TestCase):
         )
         self.assertEqual(rendered["metadata"]["namespace"], "example-ns")
         self.assertEqual(rendered["data"], adapter["data"])
+
+    def test_credential_helpers_retries_transient_transport_errors(self) -> None:
+        adapter = yaml.safe_load(CUSTODY_ADAPTER.read_text(encoding="utf-8"))
+        helper = types.ModuleType("credential_helpers")
+        exec(
+            compile(
+                adapter["data"]["credential_helpers.py"],
+                "credential_helpers.py",
+                "exec",
+            ),
+            helper.__dict__,
+        )
+
+        class FakeResponse:
+            def __init__(self, body: bytes) -> None:
+                self._body = body
+
+            def read(self) -> bytes:
+                return self._body
+
+            def __enter__(self) -> FakeResponse:
+                return self
+
+            def __exit__(self, *_args: object) -> None:
+                return None
+
+        attempts: list[int] = []
+
+        def flaky_urlopen(
+            _req: Any, context: Any = None, timeout: int | None = None
+        ) -> FakeResponse:
+            attempts.append(1)
+            if len(attempts) == 1:
+                raise ConnectionResetError("connection reset by peer")
+            if len(attempts) == 2:
+                raise http.client.RemoteDisconnected("remote closed")
+            return FakeResponse(b'{"ok": true}')
+
+        sleeps: list[int] = []
+        with (
+            patch.object(helper.urllib.request, "urlopen", side_effect=flaky_urlopen),
+            patch.object(helper.time, "sleep", side_effect=sleeps.append),
+        ):
+            result = helper.request(helper.BAO, "sys/health", "tok")
+        self.assertEqual(result, {"ok": True})
+        self.assertEqual(len(attempts), 3)
+        self.assertEqual(sleeps, [1, 2])
+
+        sleeps.clear()
+        with (
+            patch.object(
+                helper.urllib.request,
+                "urlopen",
+                side_effect=ConnectionResetError("still reset"),
+            ),
+            patch.object(helper.time, "sleep", side_effect=sleeps.append),
+            self.assertRaises(helper.Failure),
+        ):
+            helper.request(helper.BAO, "sys/health", "tok")
+        self.assertEqual(sleeps, [1, 2])
+
+        http_calls: list[int] = []
+
+        def fail_404(
+            req: Any, context: Any = None, timeout: int | None = None
+        ) -> FakeResponse:
+            http_calls.append(1)
+            raise urllib.error.HTTPError(
+                req.full_url, 404, "Not Found", http.client.HTTPMessage(), io.BytesIO()
+            )
+
+        with (
+            patch.object(helper.urllib.request, "urlopen", side_effect=fail_404),
+            self.assertRaises(helper.APIError) as exc_info,
+        ):
+            helper.request(helper.BAO, "kv/data/missing", "tok")
+        self.assertEqual(exc_info.exception.status, 404)
+        self.assertEqual(len(http_calls), 1)
 
     def test_oidc_credential_helper_can_be_disabled(self) -> None:
         values = base_full_stack()
