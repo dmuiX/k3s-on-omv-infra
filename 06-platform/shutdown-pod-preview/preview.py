@@ -42,23 +42,25 @@ def owner_uid(resource: Document, kind: str) -> str | None:
 def recovered(deployment: Document) -> bool:
     """Require the current Deployment generation fully updated and available."""
     meta, spec = deployment["metadata"], deployment["spec"]
-    status = deployment.get("status", {})
-    desired = spec.get("replicas", 1)
+    status = deployment.get("status") or {}
+    desired = spec.get("replicas")
+    if desired is None:
+        desired = 1
     return bool(
         desired > 0
         and not meta.get("deletionTimestamp")
         and not spec.get("paused")
-        and status.get("observedGeneration", 0) >= meta["generation"]
+        and (status.get("observedGeneration") or 0) >= meta["generation"]
         # Avoid counting an old available replica during a surge rollout.
-        and status.get("replicas", 0) == desired
-        and status.get("updatedReplicas", 0) == desired
-        and status.get("availableReplicas", 0) == desired
+        and (status.get("replicas") or 0) == desired
+        and (status.get("updatedReplicas") or 0) == desired
+        and (status.get("availableReplicas") or 0) == desired
     )
 
 
 def old_shutdown(pod: Document, cutoff: datetime) -> bool:
     """Match only explicit node shutdowns whose containers ended before cutoff."""
-    status = pod.get("status", {})
+    status = pod.get("status") or {}
     if (
         status.get("phase") != "Failed"
         or status.get("reason") != "Terminated"
@@ -66,14 +68,13 @@ def old_shutdown(pod: Document, cutoff: datetime) -> bool:
         or pod["metadata"].get("deletionTimestamp")
     ):
         return False
-    statuses = status.get("containerStatuses", [])
+    statuses = (
+        (status.get("containerStatuses") or [])
+        + (status.get("initContainerStatuses") or [])
+        + (status.get("ephemeralContainerStatuses") or [])
+    )
     if not statuses:
         return False
-    statuses = (
-        statuses
-        + status.get("initContainerStatuses", [])
-        + status.get("ephemeralContainerStatuses", [])
-    )
     for item in statuses:
         finished = item.get("state", {}).get("terminated", {}).get("finishedAt")
         if not isinstance(finished, str):
