@@ -152,7 +152,7 @@ spec:
   {{- include "web-access.oidcCommon" $oidc | nindent 2 }}
   forProvider:
     name: {{ $clientName | quote }}
-    clientType: confidential
+    clientType: {{ default "confidential" $clientConfig.clientType | quote }}
     key: {{ $clientKey | quote }}
     assignments:
       {{- toYaml $clientAssignments | nindent 6 }}
