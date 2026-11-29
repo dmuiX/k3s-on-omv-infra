@@ -19,6 +19,12 @@ rules:
   - apiGroups: ['batch']
     resources: ['jobs']
     verbs: ['create', 'get', 'list']
+  - apiGroups: ['']
+    resources: ['pods']
+    verbs: ['get', 'list']
+  - apiGroups: ['']
+    resources: ['pods/log']
+    verbs: ['get']
 ---
 apiVersion: rbac.authorization.k8s.io/v1
 kind: RoleBinding
@@ -155,6 +161,31 @@ data:
         }
 
 
+    def dump_k8up_failure_logs(name: str) -> None:
+        """Emit tail logs from failed K8up pods before K8up/GC removes them."""
+        try:
+            pods = api(f"/api/v1/namespaces/{NAMESPACE}/pods").get("items", [])
+            for pod in pods:
+                pname = pod.get("metadata", {}).get("name", "")
+                if name not in pname:
+                    continue
+                try:
+                    raw = _request_text(
+                        f"/api/v1/namespaces/{NAMESPACE}/pods/{pname}/log?tailLines=40"
+                    )
+                    print(f"--- k8up pod log ({pname}) ---\n{raw}", flush=True)
+                except Exception as exc:
+                    print(f"could not read logs for {pname}: {exc}", flush=True)
+        except Exception as exc:
+            print(f"could not list pods for {name}: {exc}", flush=True)
+
+
+    def _request_text(path: str, timeout: int = 30) -> str:
+        base, headers, tls = api_settings()
+        with urlopen(Request(base + path, method="GET", headers=headers), context=tls, timeout=timeout) as resp:
+            return resp.read().decode(errors="replace")
+
+
     def wait_k8up(plural: str, name: str, timeout: int = 3600) -> None:
         deadline = time.monotonic() + timeout
         path = f"/apis/k8up.io/v1/namespaces/{NAMESPACE}/{plural}/{name}"
@@ -165,8 +196,10 @@ data:
                 if ctype == "Completed" and status == "True":
                     if reason == "Succeeded":
                         return
+                    dump_k8up_failure_logs(name)
                     raise RuntimeError(f"{plural}/{name} completed with reason={reason!r}")
                 if ctype == "Failed" and status == "True":
+                    dump_k8up_failure_logs(name)
                     raise RuntimeError(f"{plural}/{name} failed with reason={reason!r}")
             time.sleep(POLL_SECONDS)
         raise RuntimeError(f"Timed out waiting for {plural}/{name}")
