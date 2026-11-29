@@ -84,7 +84,7 @@ spec:
                 defaultMode: 0444
             - name: openbao-token
               projected:
-                defaultMode: 0400
+                defaultMode: 0444
                 sources:
                   - serviceAccountToken:
                       path: token
