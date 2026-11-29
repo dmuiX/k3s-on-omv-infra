@@ -11,7 +11,16 @@ concurrency:
   group: repo-contracts-${{ github.ref }}
   cancel-in-progress: true
 jobs:
+  security-gate:
+    name: Security Gate
+    permissions:
+      contents: read
+      security-events: write
+      actions: read
+    uses: $/.github/workflows/workflow-security.yml
+
   repository:
+    needs: [security-gate]
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     env:
@@ -82,6 +91,7 @@ jobs:
           See `tests/suites.json` and `tests/README.md`; a green check is not deployment acceptance.
           SUMMARY
   timezone-admission:
+    needs: [security-gate]
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     env:
