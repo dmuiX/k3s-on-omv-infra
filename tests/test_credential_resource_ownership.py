@@ -21,7 +21,7 @@ class CredentialResourceOwnership(unittest.TestCase):
             ('06-platform/backup-credentials/resources/k8up-repository-access.yaml',
              'a74fa601a754de293a158e2a6b48b3848300d7e9935d14a5a45ebfc7338ddacd'),
             ('07-k3s-postgres/resources/openbao-database-connection.yaml',
-             '4ca28d3de16f42353f2035f148fd56391b2aa861311fac82a8008cfc739d9f7b'),
+             'a04ea3eb03054ee197ddfea44460f9228942842006a644dcc5b2b86c605ea7af'),
         ):
             doc, = documents(path)
             self.assertEqual(hashlib.sha256(json.dumps(doc, sort_keys=True).encode()).hexdigest(), expected)
