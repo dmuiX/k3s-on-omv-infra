@@ -504,13 +504,20 @@ class WebAccessChartTests(unittest.TestCase):
                 "rules": [
                     {
                         "matches": [
-                            {"path": {"type": "PathPrefix", "value": "/v1/identity/oidc/provider/spa-app"}}
+                            {
+                                "path": {
+                                    "type": "PathPrefix",
+                                    "value": "/v1/identity/oidc/provider/spa-app",
+                                }
+                            }
                         ],
                         "filters": [
                             {
                                 "type": "CORS",
                                 "cors": {
-                                    "allowOrigins": ["https://spa.example.invalid:9443"],
+                                    "allowOrigins": [
+                                        "https://spa.example.invalid:9443"
+                                    ],
                                     "allowMethods": ["GET", "POST", "OPTIONS"],
                                     "allowHeaders": ["Authorization", "Content-Type"],
                                 },
