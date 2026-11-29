@@ -61,6 +61,8 @@ spec:
               env:
                 - name: OPENBAO_ADDR
                   value: "http://openbao-active.openbao.svc.cluster.local:8200"
+                - name: KUBERNETES_TOKEN_FILE
+                  value: "/var/run/secrets/openbao/token"
                 - name: PYTHONDONTWRITEBYTECODE
                   value: "1"
               volumeMounts:
@@ -68,6 +70,9 @@ spec:
                   mountPath: /work
                 - name: adapter
                   mountPath: /adapter
+                  readOnly: true
+                - name: openbao-token
+                  mountPath: /var/run/secrets/openbao
                   readOnly: true
           volumes:
             - name: work
@@ -77,6 +82,13 @@ spec:
               configMap:
                 name: openbao-snapshot-adapter
                 defaultMode: 0444
+            - name: openbao-token
+              projected:
+                defaultMode: 0400
+                sources:
+                  - serviceAccountToken:
+                      path: token
+                      expirationSeconds: 900
 ---
 apiVersion: secrets.hashicorp.com/v1beta1
 kind: VaultAuth
