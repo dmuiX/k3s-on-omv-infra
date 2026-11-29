@@ -3,6 +3,7 @@ kind: ServiceAccount
 metadata:
   name: openbao-snapshot
   namespace: openbao
+automountServiceAccountToken: false
 ---
 apiVersion: batch/v1
 kind: CronJob
@@ -25,6 +26,7 @@ spec:
             app.kubernetes.io/name: openbao-snapshot
         spec:
           serviceAccountName: openbao-snapshot
+          automountServiceAccountToken: false
           restartPolicy: OnFailure
           securityContext:
             runAsNonRoot: true

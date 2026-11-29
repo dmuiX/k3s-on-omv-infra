@@ -22,7 +22,7 @@ class RepositoryWorkloads(unittest.TestCase):
                 "openbao-backups",
                 "openbao-snapshot",
                 "CronJob",
-                "74d86463d99482c8e1d8961ef9a925f3e11b9d2e141c17e2b4cb93a0a1b820f4",
+                "878a910ae8b32023c91dc4109dcb1e021f9b67752f6b0331cb72fdd2f9e0b907",
             ),
             (
                 "k3s-postgres",

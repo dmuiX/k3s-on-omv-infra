@@ -132,6 +132,24 @@ class WebAccessChartTests(unittest.TestCase):
                 "ConfigMap",
                 "Job",
                 "NetworkPolicy",
+                "AuthorizationPolicy",
+            ],
+        )
+
+        (authz_policy,) = by_kind(docs, "AuthorizationPolicy")
+        self.assertEqual(
+            authz_policy["metadata"]["name"],
+            "example-app-oidc-proxy-gateway-only",
+        )
+        self.assertEqual(authz_policy["spec"]["action"], "DENY")
+        gateway_principal = "cluster.local/ns/istio-gateway/sa/istio-gateway-istio"
+        self.assertEqual(
+            authz_policy["spec"]["rules"],
+            [
+                {
+                    "from": [{"source": {"notPrincipals": [gateway_principal]}}],
+                    "to": [{"operation": {"ports": ["4180"]}}],
+                }
             ],
         )
 
