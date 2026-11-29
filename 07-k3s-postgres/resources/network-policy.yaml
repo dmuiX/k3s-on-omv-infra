@@ -42,6 +42,7 @@ spec:
                   - openbao
                   - kube-prometheus-stack
                   - radar
+                  - secobserve
                   - backup-validation
       ports:
         - protocol: TCP
