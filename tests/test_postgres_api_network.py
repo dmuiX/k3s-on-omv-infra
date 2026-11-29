@@ -28,7 +28,7 @@ class PostgresAPINetwork(unittest.TestCase):
             {'protocol': 'TCP', 'port': 443}, {'protocol': 'TCP', 'port': 6443}]})
         digest = hashlib.sha256(json.dumps(docs, sort_keys=True).encode()).hexdigest()
         self.assertEqual(digest,
-                         '32dbecea5dc2df129cc3c8000da1766bac66ba0727691aa737f55d8fab9530e4')
+                         '4628d1bf57b31e502fc60e674c73f882ef33a2dd5a02510e6e0389e817f657db')
 
     def test_infra_has_no_unrestricted_api_egress(self):
         docs = yaml.safe_load_all(
@@ -50,8 +50,26 @@ class PostgresAPINetwork(unittest.TestCase):
         self.assertEqual(policy['spec']['policyTypes'], ['Egress'])
         rules = policy['spec']['egress']
         self.assertEqual(len(rules), 3)
-        # Existing Barman/R2 exception: HTTPS to any destination, never broad 6443.
-        self.assertEqual(rules[2], {'ports': [{'protocol': 'TCP', 'port': 443}]})
+        # Barman/R2 public HTTPS egress excludes RFC1918 and link-local CIDRs.
+        self.assertEqual(
+            rules[2],
+            {
+                'to': [
+                    {
+                        'ipBlock': {
+                            'cidr': '0.0.0.0/0',
+                            'except': [
+                                '10.0.0.0/8',
+                                '172.16.0.0/12',
+                                '192.168.0.0/16',
+                                '169.254.0.0/16',
+                            ],
+                        }
+                    }
+                ],
+                'ports': [{'protocol': 'TCP', 'port': 443}],
+            },
+        )
         for rule, port, addresses in zip(rules[:2], (443, 6443), (
                 ['10.43.0.1/32'],
                 ['192.168.1.2/32', '192.168.1.5/32', '192.168.1.7/32'])):

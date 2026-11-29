@@ -44,13 +44,30 @@ spec:
       to:
         - operation:
             ports: ['8200']
+---
+# Restrict OpenBao Raft/cluster port 8201 over HBONE to OpenBao server peers only.
+apiVersion: security.istio.io/v1
+kind: AuthorizationPolicy
+metadata:
+  name: openbao-raft
+  namespace: openbao
+  annotations:
+    argocd.argoproj.io/sync-wave: "-30"
+spec:
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: openbao
+      app.kubernetes.io/instance: openbao
+      component: server
+  action: DENY
+  rules:
     - from:
         - source:
             notPrincipals:
               - cluster.local/ns/openbao/sa/openbao
       to:
         - operation:
-            ports: ['8201']
+            ports: ["8201"]
 ---
 # HBONE ingress is shared with API clients: NetworkPolicy alone cannot protect 9101.
 # L4 DENY also matches a missing principal (plaintext), without affecting 8200/8201.
