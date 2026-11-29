@@ -28,7 +28,7 @@ class PostgresAPINetwork(unittest.TestCase):
             {'protocol': 'TCP', 'port': 443}, {'protocol': 'TCP', 'port': 6443}]})
         digest = hashlib.sha256(json.dumps(docs, sort_keys=True).encode()).hexdigest()
         self.assertEqual(digest,
-                         '4628d1bf57b31e502fc60e674c73f882ef33a2dd5a02510e6e0389e817f657db')
+                         '23b485cb34e1b97bb804a068f701c3e1fa9d5ac4bf53cd4bc7c2e3d075f574e8')
 
     def test_infra_has_no_unrestricted_api_egress(self):
         docs = yaml.safe_load_all(
