@@ -44,6 +44,13 @@ spec:
       to:
         - operation:
             ports: ['8200']
+    - from:
+        - source:
+            notPrincipals:
+              - cluster.local/ns/openbao/sa/openbao
+      to:
+        - operation:
+            ports: ['8201']
 ---
 # HBONE ingress is shared with API clients: NetworkPolicy alone cannot protect 9101.
 # L4 DENY also matches a missing principal (plaintext), without affecting 8200/8201.

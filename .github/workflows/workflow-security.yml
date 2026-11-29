@@ -90,14 +90,14 @@ jobs:
           summary_path = Path(os.environ["GITHUB_STEP_SUMMARY"])
 
           diff = subprocess.check_output(
-              ["git", "diff", "--unified=5", f"{base}...{head}", "--", "*.yml", "*.yaml"],
+              ["git", "diff", "--unified=5", f"{base}...{head}", "--", "*.yml", "*.yaml", "*.py"],
               text=True,
           )
           images: set[str] = set()
           last_repo: str | None = None
-          full_re = re.compile(r"([a-z0-9.-]+(?:\.[a-z0-9.-]+|:\d+)/[a-z0-9._/-]+(?:[:@][^\s'\",}]+)?@sha256:[a-f0-9]{64})")
-          repo_re = re.compile(r"repository:\s*['\"]?([a-z0-9.-]+(?:\.[a-z0-9.-]+|:\d+)?/[a-z0-9._/-]+)['\"]?")
-          tag_re = re.compile(r"(?:tag|digest):\s*['\"]?([^\s'\"]*@sha256:[a-f0-9]{64})['\"]?")
+          full_re = re.compile(r"([a-z0-9][a-z0-9._-]*(?:(?:\.[a-z0-9.-]+|:\d+)/[a-z0-9._/-]+|/[a-z0-9._/-]+)?(?:[:@][^\s'\",}]+)?@sha256:[a-f0-9]{64})")
+          repo_re = re.compile(r"repository:\s*['\"]?([a-z0-9][a-z0-9.-]*(?:\.[a-z0-9.-]+|:\d+)?/[a-z0-9._/-]+|[a-z0-9][a-z0-9._-]+)['\"]?")
+          tag_re = re.compile(r"(?:tag|digest):\s*['\"]?([^\s'\"]*@?sha256:[a-f0-9]{64})['\"]?")
 
           for line in diff.splitlines():
               if line.startswith("+++") or line.startswith("---"):
@@ -113,7 +113,12 @@ jobs:
               m_tag = tag_re.search(line)
               if m_tag and last_repo:
                   ref = m_tag.group(1)
-                  sep = "" if ref.startswith("@") else ":"
+                  if ref.startswith("sha256:"):
+                      sep = "@"
+                  elif ref.startswith("@"):
+                      sep = ""
+                  else:
+                      sep = ":"
                   images.add(f"{last_repo}{sep}{ref}")
 
           if not images:
@@ -126,6 +131,8 @@ jobs:
           rows: list[str] = []
 
           for idx, img in enumerate(sorted(images)):
+              if img.startswith("-"):
+                  raise ValueError(f"Refusing invalid image reference: {img}")
               print(f"=== Scanning image SBOM: {img} ===")
               sbom_file = f"sbom-{idx}.cdx.json"
               subprocess.run(
@@ -135,6 +142,7 @@ jobs:
                       trivy_img,
                       "image", "--format", "cyclonedx",
                       "--output", f"/sboms/{sbom_file}",
+                      "--",
                       img,
                   ],
                   check=True,
