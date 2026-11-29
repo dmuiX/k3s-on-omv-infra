@@ -44,6 +44,7 @@ oidc:
     verificationTtl: 172800
   scopes: null # defaults to [{name: "<name>", template: defaultScopeTemplate}]
   client:
+    clientType: confidential
     idTokenTtl: 3600
     accessTokenTtl: 3600
   provider: {}

@@ -494,6 +494,53 @@ class WebAccessChartTests(unittest.TestCase):
                     f"Expected failure for {label}, got success",
                 )
 
+    def test_public_oidc_client_and_cors_route_filter(self) -> None:
+        values: dict[str, Any] = {
+            "name": "spa-app",
+            "namespace": "spa-app",
+            "route": {
+                "enabled": True,
+                "hostnames": ["spa.example.invalid"],
+                "rules": [
+                    {
+                        "matches": [
+                            {"path": {"type": "PathPrefix", "value": "/v1/identity/oidc/provider/spa-app"}}
+                        ],
+                        "filters": [
+                            {
+                                "type": "CORS",
+                                "cors": {
+                                    "allowOrigins": ["https://spa.example.invalid:9443"],
+                                    "allowMethods": ["GET", "POST", "OPTIONS"],
+                                    "allowHeaders": ["Authorization", "Content-Type"],
+                                },
+                            }
+                        ],
+                        "backend": {"name": "spa-svc", "port": 8200, "weight": 1},
+                    },
+                    {
+                        "matches": [{"path": {"type": "PathPrefix", "value": "/"}}],
+                        "backend": {"name": "spa-svc", "port": 8200, "weight": 1},
+                    },
+                ],
+            },
+            "oidc": {
+                "enabled": True,
+                "issuerURL": f"{ISSUER_BASE}/spa-app",
+                "redirectURLs": ["https://spa.example.invalid:9443/login"],
+                "client": {"clientType": "public"},
+            },
+        }
+        docs = render_docs(values)
+        (client,) = by_kind(docs, "OidcClient")
+        self.assertEqual(client["spec"]["forProvider"]["clientType"], "public")
+        (route,) = by_kind(docs, "HTTPRoute")
+        self.assertEqual(route["spec"]["rules"][0]["filters"][0]["type"], "CORS")
+        self.assertEqual(
+            route["spec"]["rules"][0]["filters"][0]["cors"]["allowOrigins"],
+            ["https://spa.example.invalid:9443"],
+        )
+
 
 if __name__ == "__main__":
     unittest.main()
