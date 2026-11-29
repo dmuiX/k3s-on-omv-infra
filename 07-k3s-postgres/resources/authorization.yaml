@@ -32,3 +32,11 @@ spec:
       to:
         - operation:
             ports: ['9187']
+    - from:
+        - source:
+            notPrincipals:
+              - cluster.local/ns/cloudnative-pg/sa/cloudnative-pg
+              - cluster.local/ns/cloudnative-pg/sa/k3s-postgres
+      to:
+        - operation:
+            ports: ['8000']
