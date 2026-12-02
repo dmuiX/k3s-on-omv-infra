@@ -211,7 +211,10 @@ class InlineHelmValuesTest(unittest.TestCase):
                 'radarhq.io/ignore-checks': 'readinessProbeMissing,automountServiceAccountToken',
             },
             'kyverno': {
-                'radarhq.io/ignore-checks': 'automountServiceAccountToken',
+                'radarhq.io/ignore-checks': (
+                    'livenessProbeMissing,readinessProbeMissing,'
+                    'automountServiceAccountToken'
+                ),
             },
             'longhorn': {
                 'radarhq.io/ignore-checks': (
