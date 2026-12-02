@@ -191,6 +191,22 @@ class WorkflowSecurityContractTest(unittest.TestCase):
         ]
         self.assertEqual(len(upload_steps), 1)
         self.assertEqual(upload_steps[0]["with"].get("name"), "zizmor-sarif")
+        prepare_step = next(
+            step
+            for step in zizmor_steps
+            if step.get("name") == "Prepare zizmor SARIF artifact"
+        )
+        self.assertIn(
+            "zizmor-wheel/unpacked/zizmor-*.data/scripts/zizmor",
+            str(prepare_step.get("run", "")),
+        )
+        concurrency_group = str(workflow.get("concurrency", {}).get("group", ""))
+        self.assertNotEqual(
+            concurrency_group,
+            "${{ github.workflow }}-${{ github.ref }}",
+            "Reusable workflow must isolate its concurrency group from callers",
+        )
+        self.assertTrue(concurrency_group.startswith("reusable-workflow-security-"))
         actionlint_step = workflow["jobs"]["actionlint"]["steps"][1]
         self.assertNotIn("files", actionlint_step.get("with", {}))
         guarddog_run = str(workflow["jobs"]["guarddog"]["steps"][2]["run"])

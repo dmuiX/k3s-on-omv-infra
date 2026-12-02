@@ -44,7 +44,7 @@ on:
   workflow_dispatch:
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+  group: reusable-workflow-security-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
 permissions:
@@ -82,9 +82,9 @@ jobs:
             cp "$SARIF_SRC" "$RUNNER_TEMP/zizmor.sarif"
           else
             shopt -s nullglob
-            bins=("$RUNNER_TEMP"/zizmor-wheel.*/zizmor)
+            bins=("$RUNNER_TEMP"/zizmor-wheel/unpacked/zizmor-*.data/scripts/zizmor)
             if (( ${#bins[@]} > 0 )); then
-              "${bins[0]}" --format=sarif .github/workflows > "$RUNNER_TEMP/zizmor.sarif" || true
+              "${bins[0]}" --format=sarif -- .github/workflows > "$RUNNER_TEMP/zizmor.sarif" || true
             fi
           fi
 
