@@ -16,6 +16,8 @@ spec:
     targetRevision: 1.8.0
     helm:
       valuesObject:
+        nodeSelector:
+          compute-class: standard
         crds:
           installMethod: helm
         tetragon:

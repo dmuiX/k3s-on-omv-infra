@@ -13,6 +13,7 @@ class TetragonContractTest(unittest.TestCase):
         (daemonset,) = [d for d in docs if d["kind"] == "DaemonSet"]
         self.assertEqual(daemonset["metadata"]["name"], "tetragon")
         ds_spec = daemonset["spec"]["template"]["spec"]
+        self.assertEqual(ds_spec["nodeSelector"], {"compute-class": "standard"})
         self.assertIs(ds_spec["hostNetwork"], True)
         ds_containers = {c["name"]: c for c in ds_spec["containers"]}
         self.assertEqual(
