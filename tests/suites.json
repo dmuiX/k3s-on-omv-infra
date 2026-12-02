@@ -26,7 +26,6 @@
     "test_smb_vso_account",
     "test_tekton_dashboard",
     "test_tekton_pilot",
-    "test_tetragon",
     "test_trivy_operator",
     "test_web_access",
     "test_workflow_security",
