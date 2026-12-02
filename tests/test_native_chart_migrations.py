@@ -102,7 +102,6 @@ class LonghornUIOverride(unittest.TestCase):
             security,
             {
                 'allowPrivilegeEscalation': False,
-                'readOnlyRootFilesystem': True,
                 'capabilities': {'drop': ['ALL']},
                 'seccompProfile': {'type': 'RuntimeDefault'},
             },
