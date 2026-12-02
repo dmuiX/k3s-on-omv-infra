@@ -1,0 +1,97 @@
+{{- $proxyNetPol := default (dict) .Values.proxy.networkPolicy -}}
+{{- if and .Values.proxy.enabled $proxyNetPol.enabled }}
+  {{- /* --- 1. Resolve proxy identity, ports, and ambient constants --- */ -}}
+  {{- $proxyName        := include "web-access.proxyName" . -}}
+  {{- $namespace        := include "web-access.namespace" . -}}
+  {{- $upstreamSelector := required "proxy.networkPolicy.upstreamPodSelector is required when proxy.networkPolicy.enabled is true" $proxyNetPol.upstreamPodSelector -}}
+  {{- $upstreamPort     := required "proxy.networkPolicy.upstreamPort is required when proxy.networkPolicy.enabled is true" $proxyNetPol.upstreamPort -}}
+  {{- $dnsServiceCIDR   := default "" $proxyNetPol.dnsServiceCIDR -}}
+  {{- $ambientEnabled   := .Values.proxy.ambient -}}
+  {{- $proxyPort        := 4180 -}}
+  {{- $openbaoPort      := 8200 -}}
+  {{- $hbonePort        := 15008 -}}
+  {{- $kubeletProbeCIDR := "169.254.7.127/32" -}}
+
+  {{- /* --- 2. Render proxy Ingress/Egress NetworkPolicy --- */ -}}
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ $proxyName }}
+  namespace: {{ $namespace }}
+  annotations:
+    argocd.argoproj.io/sync-wave: "-1"
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: {{ $proxyName }}
+  policyTypes:
+    - Ingress
+    - Egress
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: istio-gateway
+          podSelector:
+            matchLabels:
+              gateway.networking.k8s.io/gateway-name: istio-gateway
+      ports:
+        - protocol: TCP
+          port: {{ $proxyPort }}
+        {{- if $ambientEnabled }}
+        - protocol: TCP
+          port: {{ $hbonePort }}
+    # Istio Ambient SNATs kubelet HTTP health probes to this link-local address.
+    - from:
+        - ipBlock:
+            cidr: {{ $kubeletProbeCIDR }}
+      ports:
+        - protocol: TCP
+          port: {{ $proxyPort }}
+        {{- end }}
+  egress:
+    - to:
+        {{- if $dnsServiceCIDR }}
+        - ipBlock:
+            cidr: {{ $dnsServiceCIDR }}
+        {{- end }}
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: kube-system
+          podSelector:
+            matchLabels:
+              k8s-app: kube-dns
+      ports:
+        - protocol: UDP
+          port: 53
+        - protocol: TCP
+          port: 53
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: openbao
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: openbao
+              app.kubernetes.io/instance: openbao
+              component: server
+              openbao-active: "true"
+      ports:
+        - protocol: TCP
+          port: {{ $openbaoPort }}
+        {{- if $ambientEnabled }}
+        - protocol: TCP
+          port: {{ $hbonePort }}
+        {{- end }}
+    - to:
+        - podSelector:
+            matchLabels:
+              {{- toYaml $upstreamSelector | nindent 14 }}
+      ports:
+        - protocol: TCP
+          port: {{ $upstreamPort }}
+        {{- if $ambientEnabled }}
+        - protocol: TCP
+          port: {{ $hbonePort }}
+        {{- end }}
+{{- end }}

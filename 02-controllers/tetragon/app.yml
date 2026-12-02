@@ -26,6 +26,16 @@ spec:
           exportFileMaxBackups: 3
           exportFileCompress: true
           enablePolicyFilter: true
+          extraEnv:
+          - name: GOMEMLIMIT
+            value: 600MiB
+          startupProbe:
+            grpc:
+              port: 6789
+              service: startup
+            periodSeconds: 10
+            failureThreshold: 12
+            timeoutSeconds: 60
           prometheus:
             enabled: true
             metricsLabelFilter: namespace,workload,binary
@@ -34,9 +44,9 @@ spec:
           resources:
             requests:
               cpu: 25m
-              memory: 96Mi
+              memory: 256Mi
             limits:
-              memory: 384Mi
+              memory: 768Mi
         export:
           mode: stdout
           resources:
@@ -75,7 +85,7 @@ spec:
               cpu: 10m
               memory: 64Mi
             limits:
-              cpu: 500m
+              cpu: null
               memory: 192Mi
           prometheus:
             enabled: true

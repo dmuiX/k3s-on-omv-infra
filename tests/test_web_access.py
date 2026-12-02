@@ -563,6 +563,7 @@ class WebAccessChartTests(unittest.TestCase):
                 "upstream": "http://demo-ui.demo-ns.svc:80",
                 "networkPolicy": {
                     "enabled": True,
+                    "dnsServiceCIDR": "10.43.0.10/32",
                     "upstreamPodSelector": {"app": "demo-ui"},
                     "upstreamPort": 8000,
                 },
@@ -571,7 +572,20 @@ class WebAccessChartTests(unittest.TestCase):
         docs = render_docs(values)
         (netpol,) = by_kind(docs, "NetworkPolicy")
         self.assertEqual(netpol["metadata"]["name"], "demo-oidc-proxy")
+        self.assertEqual(
+            netpol["metadata"]["annotations"]["argocd.argoproj.io/sync-wave"], "-1"
+        )
         self.assertEqual(netpol["spec"]["policyTypes"], ["Ingress", "Egress"])
+        self.assertIn(
+            {"ipBlock": {"cidr": "10.43.0.10/32"}},
+            netpol["spec"]["egress"][0]["to"],
+        )
+        self.assertEqual(
+            netpol["spec"]["egress"][1]["to"][0]["podSelector"]["matchLabels"][
+                "openbao-active"
+            ],
+            "true",
+        )
         egress_ports = [
             {p["port"] for p in rule["ports"]} for rule in netpol["spec"]["egress"]
         ]
