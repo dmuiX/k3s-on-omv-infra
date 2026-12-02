@@ -2,6 +2,43 @@ name: Workflow Security
 
 on:
   workflow_call:
+    inputs:
+      allow-no-lockfiles:
+        description: Allow repositories without package lockfiles in osv-scanner
+        type: boolean
+        default: false
+      upload-sarif:
+        description: Upload SARIF results from osv-scanner to GitHub Code Scanning
+        type: boolean
+        default: false
+      zizmor-advanced-security:
+        description: Upload zizmor SARIF results to GitHub Code Scanning
+        type: boolean
+        default: false
+      enable-actionlint:
+        description: Validate GitHub Actions workflow syntax and expressions via actionlint
+        type: boolean
+        default: true
+      enable-guarddog:
+        description: Run GuardDog supply-chain malware heuristics on Python requirements
+        type: boolean
+        default: false
+      guarddog-requirements-file:
+        description: Path to requirements file for GuardDog
+        type: string
+        default: tests/requirements-ci.txt
+      enable-image-sbom-scan:
+        description: Generate CycloneDX SBOMs for changed container image digests on PRs
+        type: boolean
+        default: true
+      sbom-pathspecs:
+        description: Space-separated git diff pathspecs scanned for container image digests
+        type: string
+        default: "*.yml *.yaml"
+      scripts-ref:
+        description: Git ref of dmuiX/k3s-on-omv-infra to load .github/scripts from for external callers
+        type: string
+        default: main
   schedule:
     - cron: "17 3 * * *"
   workflow_dispatch:
@@ -31,6 +68,24 @@ jobs:
         uses: zizmorcore/zizmor-action@1b4550e929643b8b26a62303c6bd64814271a4f1 # v0.9.2
         with:
           inputs: .github/workflows
+          advanced-security: ${{ inputs.zizmor-advanced-security == true || github.event_name != 'workflow_call' }}
+
+  actionlint:
+    name: Workflow Lint (actionlint)
+    if: ${{ inputs.enable-actionlint != false }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Run actionlint on GitHub Actions workflows
+        uses: raven-actions/actionlint@3d39aea434753780c3b3d4a1a31c854b4dbf49d7 # v2.2.0
+        with:
+          version: "1.7.12"
+          files: .github/workflows/*.yml
 
   osv-scanner:
     name: OSV & Malicious Packages (osv-scanner)
@@ -43,11 +98,14 @@ jobs:
       runs-on: ubuntu-24.04
       scan-args: |-
         -r
+        --allow-no-lockfiles=${{ inputs.allow-no-lockfiles == true }}
         .
+      upload-sarif: ${{ inputs.upload-sarif == true || github.event_name != 'workflow_call' }}
       fail-on-vuln: true
 
   guarddog:
     name: Supply-Chain Malware Heuristics (GuardDog)
+    if: ${{ inputs.enable-guarddog == true || (github.event_name != 'workflow_call' && github.repository == 'dmuiX/k3s-on-omv-infra') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
@@ -60,12 +118,13 @@ jobs:
         uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
 
       - name: Scan CI Python dependencies with GuardDog
-        run: uvx --python 3.12 --from guarddog guarddog pypi verify tests/requirements-ci.txt
-
+        env:
+          REQ_FILE: ${{ inputs.guarddog-requirements-file || 'tests/requirements-ci.txt' }}
+        run: uvx --python 3.12 --from guarddog guarddog pypi verify "$REQ_FILE"
 
   image-sbom-scan:
     name: Container Image SBOM Scan (Trivy + OSV)
-    if: github.event_name == 'pull_request'
+    if: ${{ github.event_name == 'pull_request' && inputs.enable-image-sbom-scan != false }}
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
@@ -76,118 +135,22 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
 
+      - name: Checkout shared SBOM scan script
+        if: ${{ github.repository != 'dmuiX/k3s-on-omv-infra' }}
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: dmuiX/k3s-on-omv-infra
+          ref: ${{ inputs.scripts-ref || 'main' }}
+          sparse-checkout: .github/scripts
+          path: .infra-security-scripts
+          persist-credentials: false
+
       - name: Generate CycloneDX SBOM and scan changed container images
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          SBOM_PATHSPECS: ${{ inputs.sbom-pathspecs || '*.yml *.yaml' }}
           TRIVY_IMAGE: ghcr.io/aquasecurity/trivy@sha256:8f6bb947dbc528902e11f2f5be52f7b519f6a39d5d148f41166f2040499768fb
           OSV_IMAGE: ghcr.io/google/osv-scanner@sha256:a70ffffc2bfd33482953e5d6b64c6fcdb30239717a07b0f0d3ab2859ce3e4cde
-        run: |
-          python3 - <<'PY'
-          import json, os, re, subprocess, sys
-          from pathlib import Path
-
-          base = os.environ["BASE_SHA"]
-          head = os.environ["HEAD_SHA"]
-          trivy_img = os.environ["TRIVY_IMAGE"]
-          osv_img = os.environ["OSV_IMAGE"]
-          summary_path = Path(os.environ["GITHUB_STEP_SUMMARY"])
-
-          diff = subprocess.check_output(
-              ["git", "diff", "--unified=5", f"{base}...{head}", "--", "*.yml", "*.yaml", "*.py"],
-              text=True,
-          )
-          images: set[str] = set()
-          last_repo: str | None = None
-          full_re = re.compile(r"([a-z0-9][a-z0-9._-]*(?:(?:\.[a-z0-9.-]+|:\d+)/[a-z0-9._/-]+|/[a-z0-9._/-]+)?(?:[:@][^\s'\",}]+)?@sha256:[a-f0-9]{64})")
-          repo_re = re.compile(r"repository:\s*['\"]?([a-z0-9][a-z0-9.-]*(?:\.[a-z0-9.-]+|:\d+)?/[a-z0-9._/-]+|[a-z0-9][a-z0-9._-]+)['\"]?")
-          tag_re = re.compile(r"(?:tag|digest):\s*['\"]?([^\s'\"]*@?sha256:[a-f0-9]{64})['\"]?")
-
-          for line in diff.splitlines():
-              if line.startswith("+++") or line.startswith("---"):
-                  last_repo = None
-                  continue
-              m_repo = repo_re.search(line)
-              if m_repo and not line.startswith("-"):
-                  last_repo = m_repo.group(1)
-              if not line.startswith("+"):
-                  continue
-              for m in full_re.finditer(line):
-                  images.add(m.group(1))
-              m_tag = tag_re.search(line)
-              if m_tag and last_repo:
-                  ref = m_tag.group(1)
-                  if ref.startswith("sha256:"):
-                      sep = "@"
-                  elif ref.startswith("@"):
-                      sep = ""
-                  else:
-                      sep = ":"
-                  images.add(f"{last_repo}{sep}{ref}")
-
-          if not images:
-              print("No changed container image digests in PR diff; skipping SBOM scan.")
-              sys.exit(0)
-
-          sbom_dir = Path("/tmp/image-sboms")
-          sbom_dir.mkdir(parents=True, exist_ok=True)
-          mal_found: list[tuple[str, str, str]] = []
-          rows: list[str] = []
-
-          for idx, img in enumerate(sorted(images)):
-              if img.startswith("-"):
-                  raise ValueError(f"Refusing invalid image reference: {img}")
-              print(f"=== Scanning image SBOM: {img} ===")
-              sbom_file = f"sbom-{idx}.cdx.json"
-              subprocess.run(
-                  [
-                      "docker", "run", "--rm",
-                      "-v", f"{sbom_dir}:/sboms",
-                      trivy_img,
-                      "image", "--format", "cyclonedx",
-                      "--output", f"/sboms/{sbom_file}",
-                      "--",
-                      img,
-                  ],
-                  check=True,
-              )
-              res = subprocess.run(
-                  [
-                      "docker", "run", "--rm",
-                      "-v", f"{sbom_dir}:/sboms:ro",
-                      osv_img,
-                      "scan", "source",
-                      "--format", "json",
-                      f"--sbom=/sboms/{sbom_file}",
-                  ],
-                  capture_output=True,
-                  text=True,
-              )
-              if res.returncode not in (0, 1):
-                  print(res.stderr, file=sys.stderr)
-                  sys.exit(res.returncode)
-              report = json.loads(res.stdout) if res.stdout.strip() else {}
-              vulns: set[str] = set()
-              mal_ids: set[str] = set()
-              for r in report.get("results", []):
-                  for pkg in r.get("packages", []):
-                      pname = pkg.get("package", {}).get("name", "?")
-                      for v in pkg.get("vulnerabilities", []):
-                          vid = v.get("id", "")
-                          vulns.add(vid)
-                          if vid.startswith("MAL-"):
-                              mal_ids.add(vid)
-                              mal_found.append((img, pname, vid))
-              rows.append(f"| `{img}` | {len(vulns)} | {len(mal_ids)} |")
-              print(f"Result for {img}: {len(vulns)} OSV advisories, {len(mal_ids)} MAL-* malware findings")
-
-          with summary_path.open("a", encoding="utf-8") as fh:
-              fh.write("\n### Container Image SBOM Scan (Trivy CycloneDX + OSV)\n\n")
-              fh.write("| Image | OSV Advisories | Malicious (`MAL-*`) |\n| --- | ---: | ---: |\n")
-              for row in rows:
-                  fh.write(row + "\n")
-
-          if mal_found:
-              print("BLOCKED: OpenSSF Malicious Packages (MAL-*) detected in container image SBOM:", mal_found, file=sys.stderr)
-              sys.exit(1)
-          PY
+          SCRIPT_PATH: ${{ github.repository == 'dmuiX/k3s-on-omv-infra' && '.github/scripts/image_sbom_scan.py' || '.infra-security-scripts/.github/scripts/image_sbom_scan.py' }}
+        run: python3 "$SCRIPT_PATH"
