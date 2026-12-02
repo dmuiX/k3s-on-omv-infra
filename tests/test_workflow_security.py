@@ -150,9 +150,9 @@ class WorkflowSecurityContractTest(unittest.TestCase):
         assert isinstance(loaded, dict)
         return loaded
 
-    def test_image_sbom_scan_checks_out_pr_head_ref_with_full_history(self) -> None:
+    def test_manifest_image_scan_checks_out_pr_head_ref_with_full_history(self) -> None:
         workflow = self._load_workflow()
-        steps = workflow["jobs"]["image-sbom-scan"]["steps"]
+        steps = workflow["jobs"]["manifest-image-scan"]["steps"]
         checkout = steps[0]
         self.assertTrue(str(checkout["uses"]).startswith("actions/checkout@"))
         with_cfg = checkout["with"]
@@ -174,12 +174,13 @@ class WorkflowSecurityContractTest(unittest.TestCase):
             "zizmor-advanced-security",
             "enable-actionlint",
             "enable-guarddog",
-            "enable-image-sbom-scan",
+            "scan-changed-manifest-images",
             "sbom-pathspecs",
             "scripts-ref",
         ):
             self.assertIn(expected, inputs)
         self.assertIn("actionlint", workflow["jobs"])
+        self.assertIs(inputs["scan-changed-manifest-images"].get("default"), False)
         self.assertEqual(inputs["scripts-ref"].get("default"), "")
         zizmor_perms = workflow["jobs"]["zizmor"]["permissions"]
         self.assertEqual(zizmor_perms.get("actions"), "read")
