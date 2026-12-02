@@ -214,6 +214,13 @@ def scan_images(
             if res.returncode not in (0, 1):
                 print(res.stderr, file=sys.stderr)
                 return res.returncode
+            if res.returncode == 1 and not res.stdout.strip():
+                print(
+                    f"::error::osv-scanner exited 1 with empty output for "
+                    f"{validated_image}: {res.stderr}",
+                    file=sys.stderr,
+                )
+                return 1
             report: dict[str, Any] = (
                 json.loads(res.stdout) if res.stdout.strip() else {}
             )

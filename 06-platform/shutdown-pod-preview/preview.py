@@ -190,7 +190,7 @@ def cluster_delete(namespace: str, pod: str, uid: str) -> None:
             },
         )
         with connection.getresponse() as response:
-            if response.status not in (200, 202, 404):
+            if response.status not in (200, 202, 404, 409, 412):
                 raise HTTPException(f"unexpected API delete status {response.status}")
             response.read()
     finally:

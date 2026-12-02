@@ -48,10 +48,8 @@ spec:
       app.kubernetes.io/name: {{ $proxyName }}
   template:
     metadata:
-      {{- if $backchannelURL }}
       annotations:
         checksum/oidc-inputs: {{ include "web-access.proxyInputsConfigMap" . | sha256sum }}
-      {{- end }}
       labels:
         app.kubernetes.io/name: {{ $proxyName }}
         {{- with .Values.proxy.ambient }}
