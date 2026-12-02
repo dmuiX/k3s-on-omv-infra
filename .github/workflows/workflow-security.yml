@@ -66,10 +66,36 @@ jobs:
           persist-credentials: false
 
       - name: Run zizmor on GitHub Actions workflows
+        id: zizmor
         uses: zizmorcore/zizmor-action@1b4550e929643b8b26a62303c6bd64814271a4f1 # v0.9.2
         with:
           inputs: .github/workflows
           advanced-security: ${{ inputs.zizmor-advanced-security == true || ((github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && github.repository == 'dmuiX/k3s-on-omv-infra') }}
+
+      - name: Prepare zizmor SARIF artifact
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SARIF_SRC: ${{ steps.zizmor.outputs.output-file }}
+        run: |
+          if [[ -n "$SARIF_SRC" && -f "$SARIF_SRC" ]]; then
+            cp "$SARIF_SRC" "$RUNNER_TEMP/zizmor.sarif"
+          else
+            shopt -s nullglob
+            bins=("$RUNNER_TEMP"/zizmor-wheel.*/zizmor)
+            if (( ${#bins[@]} > 0 )); then
+              "${bins[0]}" --format=sarif .github/workflows > "$RUNNER_TEMP/zizmor.sarif" || true
+            fi
+          fi
+
+      - name: Upload zizmor SARIF artifact
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: zizmor-sarif
+          path: ${{ runner.temp }}/zizmor.sarif
+          if-no-files-found: ignore
+          retention-days: 7
 
   actionlint:
     name: Workflow Lint (actionlint)

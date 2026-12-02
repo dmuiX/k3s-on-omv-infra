@@ -183,6 +183,14 @@ class WorkflowSecurityContractTest(unittest.TestCase):
         self.assertEqual(inputs["scripts-ref"].get("default"), "")
         zizmor_perms = workflow["jobs"]["zizmor"]["permissions"]
         self.assertEqual(zizmor_perms.get("actions"), "read")
+        zizmor_steps = workflow["jobs"]["zizmor"]["steps"]
+        upload_steps = [
+            step
+            for step in zizmor_steps
+            if str(step.get("uses", "")).startswith("actions/upload-artifact@")
+        ]
+        self.assertEqual(len(upload_steps), 1)
+        self.assertEqual(upload_steps[0]["with"].get("name"), "zizmor-sarif")
         actionlint_step = workflow["jobs"]["actionlint"]["steps"][1]
         self.assertNotIn("files", actionlint_step.get("with", {}))
         guarddog_run = str(workflow["jobs"]["guarddog"]["steps"][2]["run"])
