@@ -227,8 +227,9 @@ class InlineHelmValuesTest(unittest.TestCase):
             },
             'tetragon': {
                 'radarhq.io/ignore-checks': (
-                    'hostNetwork,dangerousCapabilities,runAsRoot,sensitiveHostPath,'
-                    'readOnlyRootFs,livenessProbeMissing,readinessProbeMissing,'
+                    'privileged,privilegeEscalation,insecureCapabilities,hostNetwork,'
+                    'dangerousCapabilities,runAsRoot,sensitiveHostPath,readOnlyRootFs,'
+                    'livenessProbeMissing,readinessProbeMissing,'
                     'automountServiceAccountToken,missingPDB,podHARisk'
                 ),
             },
