@@ -68,7 +68,7 @@ jobs:
         uses: zizmorcore/zizmor-action@1b4550e929643b8b26a62303c6bd64814271a4f1 # v0.9.2
         with:
           inputs: .github/workflows
-          advanced-security: ${{ inputs.zizmor-advanced-security == true || github.event_name != 'workflow_call' }}
+          advanced-security: ${{ inputs.zizmor-advanced-security == true || ((github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && github.repository == 'dmuiX/k3s-on-omv-infra') }}
 
   actionlint:
     name: Workflow Lint (actionlint)
@@ -100,12 +100,12 @@ jobs:
         -r
         --allow-no-lockfiles=${{ inputs.allow-no-lockfiles == true }}
         .
-      upload-sarif: ${{ inputs.upload-sarif == true || github.event_name != 'workflow_call' }}
+      upload-sarif: ${{ inputs.upload-sarif == true || ((github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && github.repository == 'dmuiX/k3s-on-omv-infra') }}
       fail-on-vuln: true
 
   guarddog:
     name: Supply-Chain Malware Heuristics (GuardDog)
-    if: ${{ inputs.enable-guarddog == true || (github.event_name != 'workflow_call' && github.repository == 'dmuiX/k3s-on-omv-infra') }}
+    if: ${{ inputs.enable-guarddog == true || ((github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && github.repository == 'dmuiX/k3s-on-omv-infra') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:

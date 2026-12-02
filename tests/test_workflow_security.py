@@ -145,6 +145,10 @@ class WorkflowSecurityContractTest(unittest.TestCase):
         ):
             self.assertIn(expected, inputs)
         self.assertIn("actionlint", workflow["jobs"])
+        raw = WORKFLOW_PATH.read_text(encoding="utf-8")
+        # Under workflow_call triggered by a PR, github.event_name is 'pull_request',
+        # never 'workflow_call'. Guard against accidental SARIF uploads in callers.
+        self.assertNotIn("github.event_name != 'workflow_call'", raw)
 
 
 if __name__ == "__main__":
