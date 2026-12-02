@@ -227,10 +227,10 @@ class InlineHelmValuesTest(unittest.TestCase):
             },
             'tetragon': {
                 'radarhq.io/ignore-checks': (
-                    'privileged,privilegeEscalation,hostNetwork,dangerousCapabilities,'
-                    'runAsRoot,sensitiveHostPath,readOnlyRootFs,livenessProbeMissing,'
-                    'readinessProbeMissing,automountServiceAccountToken,missingPDB,'
-                    'podHARisk'
+                    'privileged,privilegeEscalation,insecureCapabilities,hostNetwork,'
+                    'dangerousCapabilities,runAsRoot,sensitiveHostPath,readOnlyRootFs,'
+                    'livenessProbeMissing,readinessProbeMissing,'
+                    'automountServiceAccountToken,missingPDB,podHARisk'
                 ),
             },
             'vault-secrets-operator': {
