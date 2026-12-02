@@ -1,8 +1,14 @@
 name: Repository workload contracts
 on:
   pull_request:
+    paths-ignore:
+      - '**.md'
+      - 'docs/**'
   push:
     branches: [main]
+    paths-ignore:
+      - '**.md'
+      - 'docs/**'
   workflow_dispatch:
 
 permissions:
@@ -24,8 +30,36 @@ jobs:
       enable-guarddog: true
       sbom-pathspecs: "*.yml *.yaml *.py"
 
+  changes:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      admission: ${{ steps.filter.outputs.admission }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: github.event_name == 'pull_request'
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Classify changed paths for disposable k3s admission tests
+        id: filter
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.sha }}
+        run: |
+          if [ "$EVENT_NAME" != "pull_request" ]; then
+            echo "admission=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          changed=$(git diff --name-only "$BASE_SHA...$HEAD_SHA")
+          if grep -E '^(\.github/workflows/bootstrap-order\.yml|01-bootstrap/(timezone-defaults|resource-defaults)/|tests/(test_timezone_defaults|test_resource_admission|test_memory_limits)\.py)' <<<"$changed" >/dev/null; then
+            echo "admission=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "admission=false" >> "$GITHUB_OUTPUT"
+          fi
+
   repository:
-    needs: [security-gate]
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     env:
@@ -98,7 +132,8 @@ jobs:
           See `tests/suites.json` and `tests/README.md`; a green check is not deployment acceptance.
           SUMMARY
   timezone-admission:
-    needs: [security-gate]
+    needs: [changes]
+    if: needs.changes.outputs.admission == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     env:
