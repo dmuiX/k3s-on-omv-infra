@@ -105,6 +105,7 @@ class TrivyOperatorContractTest(unittest.TestCase):
         )
         self.assertEqual(trivy_cm["trivy.mode"], "ClientServer")
         self.assertEqual(trivy_cm["trivy.severity"], "MEDIUM,HIGH,CRITICAL")
+        self.assertEqual(trivy_cm["trivy.ignoreUnfixed"], "true")
         self.assertEqual(trivy_cm["trivy.slow"], "true")
         self.assertEqual(trivy_cm["trivy.timeout"], "10m0s")
         self.assertEqual(

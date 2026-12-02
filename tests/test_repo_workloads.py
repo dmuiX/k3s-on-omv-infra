@@ -210,6 +210,7 @@ class RepositoryWorkloads(unittest.TestCase):
             "kyverno",
             "longhorn",
             "tekton-pipelines",
+            "tetragon",
             "trivy-operator",
             "vault-secrets-operator",
             "provider-vault",

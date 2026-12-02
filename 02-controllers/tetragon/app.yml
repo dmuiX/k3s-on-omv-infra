@@ -1,0 +1,101 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: tetragon
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: '2'
+spec:
+  project: default
+  destination:
+    name: in-cluster
+    namespace: tetragon
+  sources:
+  - repoURL: https://helm.cilium.io/
+    chart: tetragon
+    targetRevision: 1.8.0
+    helm:
+      valuesObject:
+        crds:
+          installMethod: helm
+        tetragon:
+          processCacheSize: 32768
+          exportFileMaxSizeMB: 10
+          exportFileMaxBackups: 3
+          exportFileCompress: true
+          enablePolicyFilter: true
+          prometheus:
+            enabled: true
+            metricsLabelFilter: namespace,workload,binary
+            serviceMonitor:
+              enabled: true
+          resources:
+            requests:
+              cpu: 25m
+              memory: 96Mi
+            limits:
+              memory: 384Mi
+        export:
+          mode: stdout
+          resources:
+            requests:
+              cpu: 5m
+              memory: 32Mi
+            limits:
+              memory: 128Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop:
+              - ALL
+            seccompProfile:
+              type: RuntimeDefault
+        tetragonOperator:
+          enabled: true
+          replicas: 1
+          nodeSelector:
+            compute-class: standard
+          podSecurityContext:
+            seccompProfile:
+              type: RuntimeDefault
+          containerSecurityContext:
+            runAsUser: 65532
+            runAsGroup: 65532
+            runAsNonRoot: true
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop:
+              - ALL
+          resources:
+            requests:
+              cpu: 10m
+              memory: 64Mi
+            limits:
+              cpu: 500m
+              memory: 192Mi
+          prometheus:
+            enabled: true
+            serviceMonitor:
+              enabled: true
+  - repoURL: https://github.com/dmuiX/k3s-on-omv-infra.git
+    targetRevision: main
+    path: 02-controllers/tetragon/resources
+  syncPolicy:
+    managedNamespaceMetadata:
+      annotations:
+        radarhq.io/ignore-checks: hostNetwork,dangerousCapabilities,runAsRoot,sensitiveHostPath,readOnlyRootFs,livenessProbeMissing,readinessProbeMissing,automountServiceAccountToken,missingPDB,podHARisk
+      labels:
+        pod-security.kubernetes.io/enforce: privileged
+        pod-security.kubernetes.io/warn: restricted
+        pod-security.kubernetes.io/audit: restricted
+    automated:
+      enabled: true
+      prune: false
+      selfHeal: true
+      allowEmpty: false
+    syncOptions:
+    - CreateNamespace=true
+    - ServerSideApply=true
+    - SkipDryRunOnMissingResource=true

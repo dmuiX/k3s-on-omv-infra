@@ -45,6 +45,7 @@ spec:
               - ALL
         trivy:
           severity: MEDIUM,HIGH,CRITICAL
+          ignoreUnfixed: true
           slow: true
           timeout: 10m0s
           additionalVulnerabilityReportFields: CVSS,Target,Class,PackagePath,PackageType
