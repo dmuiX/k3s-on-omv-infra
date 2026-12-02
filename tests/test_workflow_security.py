@@ -51,6 +51,15 @@ class ImageSbomScanUnitTest(unittest.TestCase):
                 "   registry: ghcr.io",
                 "   repository: org/split-app",
                 f"+  digest: sha256:{digest_b}",
+                "   repository: python",
+                f"+  digest: sha256:{digest_f}",
+                "   repository: https://charts.example.invalid",
+                f"+  image: ghcr.io/org/tag:v1@sha256:{digest_a}",
+                (
+                    f"+  evil: ghcr.io/org/app:v2@sha256:{digest_a}"
+                    f" # digest: sha256:{digest_old}"
+                ),
+                f"+  url: https://ghcr.io/org/not-an-image@sha256:{digest_old}",
                 "@@ -200,4 +202,4 @@",
                 f"+  digest: sha256:{digest_old}",
                 "--- a/other.yaml",
@@ -58,8 +67,6 @@ class ImageSbomScanUnitTest(unittest.TestCase):
                 "@@ -1,5 +1,5 @@",
                 "   repository: docker.io/library/nginx",
                 f"+  tag: 1.27@sha256:{digest_c}",
-                "   repository: python",
-                f"+  digest: sha256:{digest_f}",
             ]
         )
         found = SCAN.extract_images_from_diff(diff)
@@ -67,6 +74,7 @@ class ImageSbomScanUnitTest(unittest.TestCase):
             found,
             {
                 f"ghcr.io/org/app:v2@sha256:{digest_a}",
+                f"ghcr.io/org/tag:v1@sha256:{digest_a}",
                 f"python:3.15.2-slim-trixie@sha256:{digest_d}",
                 f"rancher/k3s:v1.37.2-k3s1@sha256:{digest_e}",
                 f"ghcr.io/org/split-app@sha256:{digest_b}",

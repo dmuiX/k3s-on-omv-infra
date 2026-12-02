@@ -4,32 +4,32 @@
 from __future__ import annotations
 
 import argparse
-from dataclasses import dataclass
 import json
 import os
-from pathlib import Path
 import re
 import subprocess
 import sys
 import tempfile
+from dataclasses import dataclass
+from pathlib import Path
 from typing import Any
 
+_REPO_PATTERN = r"[a-z0-9][a-z0-9._-]*(?:(?:\.[a-z0-9.-]+|:\d+)?/[a-z0-9._/-]+)?"
 FULL_IMAGE_RE = re.compile(
-    r"(?<![a-z0-9._/-])"
-    r"([a-z0-9][a-z0-9._-]*"
-    r"(?:(?:\.[a-z0-9.-]+|:\d+)?/[a-z0-9._/-]+)?"
-    r"(?::[^\s'\",}@]+)?"
+    rf"(?<![a-z0-9._/:-])({_REPO_PATTERN}"
+    r"(?::[A-Za-z0-9_.-]+)?"
     r"@sha256:[a-f0-9]{64})"
 )
 REGISTRY_RE = re.compile(
-    r"registry:\s*['\"]?([a-z0-9][a-z0-9.-]*(?:\.[a-z0-9.-]+|:\d+))['\"]?"
+    r"^[+ ]\s*(?:-\s*)?registry:\s+['\"]?"
+    r"([a-z0-9][a-z0-9.-]*(?:\.[a-z0-9.-]+|:\d+))['\"]?(?=\s|$|#)"
 )
 REPOSITORY_RE = re.compile(
-    r"repository:\s*['\"]?([a-z0-9][a-z0-9._-]*"
-    r"(?:(?:\.[a-z0-9.-]+|:\d+)?/[a-z0-9._/-]+)?)['\"]?"
+    rf"^[+ ]\s*(?:-\s*)?repository:\s+['\"]?({_REPO_PATTERN})['\"]?(?=\s|$|#)"
 )
 TAG_OR_DIGEST_RE = re.compile(
-    r"(?:tag|digest):\s*['\"]?([^\s'\"]*@?sha256:[a-f0-9]{64})['\"]?"
+    r"^\+\s*(?:-\s*)?(?:tag|digest):\s+['\"]?"
+    r"([A-Za-z0-9_.@-]*sha256:[a-f0-9]{64})['\"]?(?=\s|$|#)"
 )
 
 
@@ -87,10 +87,10 @@ def extract_images_from_diff(diff_text: str) -> set[str]:
             last_repo = None
             continue
         registry_match = REGISTRY_RE.search(line)
-        if registry_match and not line.startswith("-"):
+        if registry_match:
             last_registry = registry_match.group(1)
         repo_match = REPOSITORY_RE.search(line)
-        if repo_match and not line.startswith("-"):
+        if repo_match:
             repo_val = repo_match.group(1)
             first_segment = repo_val.split("/", 1)[0]
             has_registry = "/" in repo_val and (
@@ -100,7 +100,7 @@ def extract_images_from_diff(diff_text: str) -> set[str]:
                 last_repo = f"{last_registry}/{repo_val}"
             else:
                 last_repo = repo_val
-                last_registry = None
+            last_registry = None
         if not line.startswith("+"):
             continue
         tag_match = TAG_OR_DIGEST_RE.search(line)
@@ -262,6 +262,7 @@ def main(argv: list[str] | None = None) -> int:
         base_sha = validate_non_flag(args.base, "BASE_SHA")
         head_sha = validate_non_flag(args.head, "HEAD_SHA")
         verify_commits_present(base_sha, head_sha)
+        pathspecs = [p for p in args.pathspecs if p] or ["*.yml", "*.yaml"]
         diff = subprocess.check_output(
             [
                 "git",
@@ -269,7 +270,7 @@ def main(argv: list[str] | None = None) -> int:
                 "--unified=5",
                 f"{base_sha}...{head_sha}",
                 "--",
-                *args.pathspecs,
+                *pathspecs,
             ],
             text=True,
         )
