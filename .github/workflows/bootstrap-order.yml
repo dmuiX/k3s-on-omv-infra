@@ -142,7 +142,7 @@ jobs:
           trap 'exit 130' INT
           trap 'exit 143' TERM
           ready=false
-          for attempt in $(seq 1 45); do
+          for _ in $(seq 1 45); do
             state=$(docker inspect --format '{{.State.Status}}/{{.State.Health.Status}}' "$test_id")
             if [ "$state" = running/healthy ]; then ready=true; break; fi
             case "$state" in exited/*|dead/*|*/unhealthy) break ;; esac
