@@ -1,6 +1,6 @@
 # Audit-only baseline TracingPolicies (no Sigkill enforcement on initial rollout).
-# Both hooks use architecture-independent kernel functions so they work identically
-# across amd64 and arm64 nodes.
+# Both hooks use LSM/security kernel functions scoped to container mount namespaces
+# (Mnt != host_ns) on standard-class nodes.
 apiVersion: cilium.io/v1alpha1
 kind: TracingPolicy
 metadata:
@@ -13,13 +13,11 @@ spec:
         - index: 0
           type: file
       selectors:
-        - matchPIDs:
-            - operator: NotIn
-              followForks: true
-              isNamespacePID: false
+        - matchNamespaces:
+            - namespace: Mnt
+              operator: NotIn
               values:
-                - 0
-                - 1
+                - host_ns
           matchArgs:
             - index: 0
               operator: Prefix

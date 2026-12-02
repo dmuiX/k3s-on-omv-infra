@@ -68,6 +68,7 @@ proxy:
   redirectURL: "" # defaults to first entry of .Values.oidc.redirectURLs
   networkPolicy:
     enabled: false
+    dnsServiceCIDR: ""
     upstreamPodSelector: {}
     upstreamPort: null
   provisioner:

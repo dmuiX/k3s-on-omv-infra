@@ -19,9 +19,16 @@ class TetragonContractTest(unittest.TestCase):
         self.assertEqual(
             ds_containers["tetragon"]["resources"],
             {
-                "requests": {"cpu": "25m", "memory": "96Mi"},
-                "limits": {"memory": "384Mi"},
+                "requests": {"cpu": "25m", "memory": "256Mi"},
+                "limits": {"memory": "768Mi"},
             },
+        )
+        self.assertIn(
+            {"name": "GOMEMLIMIT", "value": "600MiB"},
+            ds_containers["tetragon"]["env"],
+        )
+        self.assertEqual(
+            ds_containers["tetragon"]["startupProbe"]["failureThreshold"], 12
         )
         self.assertEqual(
             ds_containers["export-stdout"]["resources"],
@@ -65,7 +72,7 @@ class TetragonContractTest(unittest.TestCase):
             op_container["resources"],
             {
                 "requests": {"cpu": "10m", "memory": "64Mi"},
-                "limits": {"cpu": "500m", "memory": "192Mi"},
+                "limits": {"memory": "192Mi"},
             },
         )
 
@@ -108,6 +115,17 @@ class TetragonContractTest(unittest.TestCase):
         for name, policy in policies.items():
             for kprobe in policy["spec"]["kprobes"]:
                 for selector in kprobe.get("selectors", []):
+                    self.assertEqual(
+                        selector.get("matchNamespaces"),
+                        [
+                            {
+                                "namespace": "Mnt",
+                                "operator": "NotIn",
+                                "values": ["host_ns"],
+                            }
+                        ],
+                        f"{name} must scope to container mount namespaces",
+                    )
                     actions = [
                         a.get("action") for a in selector.get("matchActions", [])
                     ]
