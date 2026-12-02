@@ -31,24 +31,35 @@ SCAN = _load_scan_module()
 
 
 class ImageSbomScanUnitTest(unittest.TestCase):
-    def test_extracts_full_and_split_digest_refs_ignoring_removed_lines(self) -> None:
+    def test_extracts_full_dockerhub_and_split_digest_refs(self) -> None:
         digest_a = "a" * 64
         digest_b = "b" * 64
         digest_c = "c" * 64
+        digest_d = "d" * 64
+        digest_e = "e" * 64
+        digest_f = "f" * 64
         digest_old = "0" * 64
         diff = "\n".join(
             [
                 "--- a/values.yaml",
                 "+++ b/values.yaml",
+                "@@ -1,10 +1,12 @@",
                 f"-  image: ghcr.io/org/old:v1@sha256:{digest_old}",
                 f"+  image: ghcr.io/org/app:v2@sha256:{digest_a}",
+                f"+  helper: python:3.15.2-slim-trixie@sha256:{digest_d}",
+                f"+  cluster: rancher/k3s:v1.37.2-k3s1@sha256:{digest_e}",
                 "   registry: ghcr.io",
                 "   repository: org/split-app",
                 f"+  digest: sha256:{digest_b}",
+                "@@ -200,4 +202,4 @@",
+                f"+  digest: sha256:{digest_old}",
                 "--- a/other.yaml",
                 "+++ b/other.yaml",
+                "@@ -1,5 +1,5 @@",
                 "   repository: docker.io/library/nginx",
                 f"+  tag: 1.27@sha256:{digest_c}",
+                "   repository: python",
+                f"+  digest: sha256:{digest_f}",
             ]
         )
         found = SCAN.extract_images_from_diff(diff)
@@ -56,10 +67,19 @@ class ImageSbomScanUnitTest(unittest.TestCase):
             found,
             {
                 f"ghcr.io/org/app:v2@sha256:{digest_a}",
+                f"python:3.15.2-slim-trixie@sha256:{digest_d}",
+                f"rancher/k3s:v1.37.2-k3s1@sha256:{digest_e}",
                 f"ghcr.io/org/split-app@sha256:{digest_b}",
                 f"docker.io/library/nginx:1.27@sha256:{digest_c}",
+                f"python@sha256:{digest_f}",
             },
         )
+
+    def test_validate_non_flag_rejects_empty_and_flag_values(self) -> None:
+        self.assertEqual(SCAN.validate_non_flag("abc123", "BASE_SHA"), "abc123")
+        for bad in ("", "   ", "--evil", "-v"):
+            with self.assertRaises(ValueError):
+                SCAN.validate_non_flag(bad, "TRIVY_IMAGE")
 
     def test_verify_commits_present_reports_missing_commit_clearly(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
@@ -87,6 +107,7 @@ class ImageSbomScanUnitTest(unittest.TestCase):
             self.assertIn("refs/pull/<number>/head", str(ctx.exception))
 
     def test_parse_osv_report_separates_advisories_and_malware(self) -> None:
+        image = "ghcr.io/org/app@sha256:" + "a" * 64
         report: dict[str, Any] = {
             "results": [
                 {
@@ -103,10 +124,16 @@ class ImageSbomScanUnitTest(unittest.TestCase):
                 }
             ]
         }
-        vulns, mal = SCAN.parse_osv_report(report, "ghcr.io/org/app@sha256:" + "a" * 64)
+        vulns, mal = SCAN.parse_osv_report(report, image)
         self.assertEqual(vulns, {"GHSA-1234-5678-9012", "MAL-2026-0001"})
-        self.assertEqual(len(mal), 1)
-        self.assertEqual(mal[0][1:], ("evil-pkg", "MAL-2026-0001"))
+        self.assertEqual(
+            mal,
+            [
+                SCAN.MalwareFinding(
+                    image=image, package="evil-pkg", advisory_id="MAL-2026-0001"
+                )
+            ],
+        )
 
 
 class WorkflowSecurityContractTest(unittest.TestCase):
