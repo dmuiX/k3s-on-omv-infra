@@ -1,0 +1,151 @@
+"""Focused unit and contract tests for the shared security workflow."""
+
+from __future__ import annotations
+
+import importlib.util
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+from types import ModuleType
+from typing import Any
+
+import yaml
+
+REPO_ROOT = Path(__file__).resolve().parent.parent
+SCRIPT_PATH = REPO_ROOT / ".github" / "scripts" / "image_sbom_scan.py"
+WORKFLOW_PATH = REPO_ROOT / ".github" / "workflows" / "workflow-security.yml"
+
+
+def _load_scan_module() -> ModuleType:
+    spec = importlib.util.spec_from_file_location("image_sbom_scan", SCRIPT_PATH)
+    assert spec is not None and spec.loader is not None
+    module = importlib.util.module_from_spec(spec)
+    sys.modules["image_sbom_scan"] = module
+    spec.loader.exec_module(module)
+    return module
+
+
+SCAN = _load_scan_module()
+
+
+class ImageSbomScanUnitTest(unittest.TestCase):
+    def test_extracts_full_and_split_digest_refs_ignoring_removed_lines(self) -> None:
+        digest_a = "a" * 64
+        digest_b = "b" * 64
+        digest_c = "c" * 64
+        digest_old = "0" * 64
+        diff = "\n".join(
+            [
+                "--- a/values.yaml",
+                "+++ b/values.yaml",
+                f"-  image: ghcr.io/org/old:v1@sha256:{digest_old}",
+                f"+  image: ghcr.io/org/app:v2@sha256:{digest_a}",
+                "   registry: ghcr.io",
+                "   repository: org/split-app",
+                f"+  digest: sha256:{digest_b}",
+                "--- a/other.yaml",
+                "+++ b/other.yaml",
+                "   repository: docker.io/library/nginx",
+                f"+  tag: 1.27@sha256:{digest_c}",
+            ]
+        )
+        found = SCAN.extract_images_from_diff(diff)
+        self.assertEqual(
+            found,
+            {
+                f"ghcr.io/org/app:v2@sha256:{digest_a}",
+                f"ghcr.io/org/split-app@sha256:{digest_b}",
+                f"docker.io/library/nginx:1.27@sha256:{digest_c}",
+            },
+        )
+
+    def test_verify_commits_present_reports_missing_commit_clearly(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            repo = Path(tmp)
+            subprocess.run(["git", "init", "-q"], cwd=repo, check=True)
+            subprocess.run(
+                ["git", "config", "user.email", "ci@example.invalid"],
+                cwd=repo,
+                check=True,
+            )
+            subprocess.run(["git", "config", "user.name", "CI"], cwd=repo, check=True)
+            (repo / "README.md").write_text("hi\n", encoding="utf-8")
+            subprocess.run(["git", "add", "README.md"], cwd=repo, check=True)
+            subprocess.run(["git", "commit", "-q", "-m", "init"], cwd=repo, check=True)
+            head = subprocess.check_output(
+                ["git", "rev-parse", "HEAD"], cwd=repo, text=True
+            ).strip()
+
+            SCAN.verify_commits_present(head, head, cwd=repo)
+
+            missing_sha = "f" * 40
+            with self.assertRaises(RuntimeError) as ctx:
+                SCAN.verify_commits_present(head, missing_sha, cwd=repo)
+            self.assertIn(f"head={missing_sha}", str(ctx.exception))
+            self.assertIn("refs/pull/<number>/head", str(ctx.exception))
+
+    def test_parse_osv_report_separates_advisories_and_malware(self) -> None:
+        report: dict[str, Any] = {
+            "results": [
+                {
+                    "packages": [
+                        {
+                            "package": {"name": "good-pkg"},
+                            "vulnerabilities": [{"id": "GHSA-1234-5678-9012"}],
+                        },
+                        {
+                            "package": {"name": "evil-pkg"},
+                            "vulnerabilities": [{"id": "MAL-2026-0001"}],
+                        },
+                    ]
+                }
+            ]
+        }
+        vulns, mal = SCAN.parse_osv_report(report, "ghcr.io/org/app@sha256:" + "a" * 64)
+        self.assertEqual(vulns, {"GHSA-1234-5678-9012", "MAL-2026-0001"})
+        self.assertEqual(len(mal), 1)
+        self.assertEqual(mal[0][1:], ("evil-pkg", "MAL-2026-0001"))
+
+
+class WorkflowSecurityContractTest(unittest.TestCase):
+    def _load_workflow(self) -> dict[Any, Any]:
+        loaded = yaml.safe_load(WORKFLOW_PATH.read_text(encoding="utf-8"))
+        assert isinstance(loaded, dict)
+        return loaded
+
+    def test_image_sbom_scan_checks_out_pr_head_ref_with_full_history(self) -> None:
+        workflow = self._load_workflow()
+        steps = workflow["jobs"]["image-sbom-scan"]["steps"]
+        checkout = steps[0]
+        self.assertTrue(str(checkout["uses"]).startswith("actions/checkout@"))
+        with_cfg = checkout["with"]
+        self.assertEqual(
+            with_cfg.get("ref"),
+            "refs/pull/${{ github.event.pull_request.number }}/head",
+        )
+        self.assertEqual(with_cfg.get("fetch-depth"), 0)
+        self.assertIs(with_cfg.get("persist-credentials"), False)
+
+    def test_reusable_workflow_exposes_expected_inputs_and_actionlint(self) -> None:
+        workflow = self._load_workflow()
+        # PyYAML parses unquoted "on:" as boolean True under YAML 1.1.
+        triggers = workflow.get("on", workflow.get(True, {}))
+        inputs = triggers["workflow_call"]["inputs"]
+        for expected in (
+            "allow-no-lockfiles",
+            "upload-sarif",
+            "zizmor-advanced-security",
+            "enable-actionlint",
+            "enable-guarddog",
+            "enable-image-sbom-scan",
+            "sbom-pathspecs",
+            "scripts-ref",
+        ):
+            self.assertIn(expected, inputs)
+        self.assertIn("actionlint", workflow["jobs"])
+
+
+if __name__ == "__main__":
+    unittest.main()
