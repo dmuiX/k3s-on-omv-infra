@@ -2,7 +2,7 @@
 
 [![Repository workload contracts](https://github.com/dmuiX/k3s-on-omv-infra/actions/workflows/bootstrap-order.yml/badge.svg?branch=main)](https://github.com/dmuiX/k3s-on-omv-infra/actions/workflows/bootstrap-order.yml)
 
-The public infrastructure layer of my **K3s homelab on Debian and OpenMediaVault**. Argo CD manages a platform built around Istio Ambient, OpenBao, Crossplane, Longhorn, CloudNativePG and Prometheus/Grafana.
+The public infrastructure layer of my **K3s homelab on Debian and OpenMediaVault**. Argo CD manages a platform built around Istio Ambient, OpenBao, Crossplane, Longhorn, CloudNativePG, Prometheus/Grafana, Kyverno and Trivy Operator.
 
 The goal is **as little imperative bootstrap as necessary, and as much platform state as possible in Kubernetes manifests**. Argo CD and Kubernetes controllers should own recurring configuration instead of an expanding collection of Ansible tasks and custom scripts.
 
@@ -10,7 +10,7 @@ Use supported upstream chart values first, then native Kubernetes resources and 
 
 > This repository is developed alongside **three private repositories** for bootstrap automation, site configuration and applications. It publishes the infrastructure definitions and public test fixtures, not a standalone installer or the complete live configuration.
 
-[🧱 Architecture](#-architecture) · [🧭 Design decisions](docs/architecture.md) · [📦 Components](#-platform-components) · [📂 Repository layout](#-repository-layout) · [🧪 Validation](#-validation) · [📚 Operational documentation](#-operational-documentation)
+[🧱 Architecture](#-architecture) · [🧭 Design decisions](docs/architecture.md) · [📦 Components](#-platform-components) · [📂 Repository layout](#-repository-layout) · [🧪 Validation](#-validation) · [🛡️ Security](#supply-chain-security--ci-scanning) · [📚 Operational documentation](#-operational-documentation)
 
 ## 🔗 Repository boundaries
 
