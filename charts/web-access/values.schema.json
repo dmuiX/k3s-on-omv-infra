@@ -273,6 +273,22 @@
         },
         "issuerURL": { "type": "string" },
         "redirectURL": { "type": "string" },
+        "networkPolicy": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "enabled": { "type": "boolean" },
+            "upstreamPodSelector": {
+              "type": "object",
+              "additionalProperties": { "type": "string" }
+            },
+            "upstreamPort": {
+              "type": ["integer", "null"],
+              "minimum": 1,
+              "maximum": 65535
+            }
+          }
+        },
         "provisioner": {
           "type": "object",
           "additionalProperties": false,
