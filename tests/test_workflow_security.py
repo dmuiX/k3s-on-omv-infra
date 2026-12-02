@@ -206,6 +206,7 @@ class WorkflowSecurityContractTest(unittest.TestCase):
         workflow = yaml.safe_load(tag_path.read_text(encoding="utf-8"))
         assert isinstance(workflow, dict)
         triggers = workflow.get("on", workflow.get(True, {}))
+        assert isinstance(triggers, dict)
         self.assertEqual(triggers["push"]["branches"], ["main"])
         self.assertIn(
             ".github/workflows/workflow-security.yml", triggers["push"]["paths"]
