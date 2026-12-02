@@ -189,6 +189,7 @@ class InlineHelmValuesTest(unittest.TestCase):
             'k8up': ('k8up', ambient),
             'kyverno': ('kyverno', ambient),
             'longhorn': ('longhorn', {**privileged, **warnings}),
+            'tetragon': ('tetragon', {**privileged, **warnings}),
             'trivy-operator': ('trivy-operator', ambient),
             'vault-secrets-operator': ('vault-secrets-operator', ambient),
             'openbao': ('openbao', ambient),
@@ -223,6 +224,13 @@ class InlineHelmValuesTest(unittest.TestCase):
             },
             'trivy-operator': {
                 'radarhq.io/ignore-checks': 'automountServiceAccountToken',
+            },
+            'tetragon': {
+                'radarhq.io/ignore-checks': (
+                    'hostNetwork,dangerousCapabilities,runAsRoot,sensitiveHostPath,'
+                    'readOnlyRootFs,livenessProbeMissing,readinessProbeMissing,'
+                    'automountServiceAccountToken,missingPDB,podHARisk'
+                ),
             },
             'vault-secrets-operator': {
                 'radarhq.io/ignore-checks': 'automountServiceAccountToken',
