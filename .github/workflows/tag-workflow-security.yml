@@ -1,0 +1,69 @@
+name: Tag Reusable Workflow Security
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - .github/workflows/workflow-security.yml
+      - .github/scripts/**
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  tag:
+    name: Create immutable SemVer tag
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - name: Create next vX.Y.Z tag for Dependabot consumers
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
+          TARGET_SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+
+          REFS_JSON=$(gh api --paginate "repos/${REPO}/git/matching-refs/tags/v" | jq -s 'add // []')
+
+          EXISTING_TAG=$(jq -r --arg sha "$TARGET_SHA" '
+            [ .[]
+              | select((.ref | test("^refs/tags/v[0-9]+\\.[0-9]+\\.[0-9]+$")) and (.object.sha == $sha))
+              | .ref | sub("^refs/tags/"; "")
+            ] | first // ""
+          ' <<<"$REFS_JSON")
+
+          if [[ -n "$EXISTING_TAG" ]]; then
+            echo "Commit ${TARGET_SHA} is already tagged as ${EXISTING_TAG} — skipping."
+            exit 0
+          fi
+
+          LATEST_TAG=$(jq -r '
+            [ .[]
+              | .ref | sub("^refs/tags/"; "")
+              | select(test("^v[0-9]+\\.[0-9]+\\.[0-9]+$"))
+            ]
+            | sort_by(ltrimstr("v") | split(".") | map(tonumber))
+            | last // ""
+          ' <<<"$REFS_JSON")
+
+          if [[ -z "$LATEST_TAG" ]]; then
+            NEXT_TAG="v1.0.0"
+          else
+            IFS=. read -r major minor patch <<<"${LATEST_TAG#v}"
+            NEXT_TAG="v${major}.${minor}.$((patch + 1))"
+          fi
+
+          echo "Creating immutable tag ${NEXT_TAG} on ${TARGET_SHA}"
+          gh api --method POST "repos/${REPO}/git/refs" \
+            -f ref="refs/tags/${NEXT_TAG}" \
+            -f sha="${TARGET_SHA}" >/dev/null
+          echo "Created tag \`${NEXT_TAG}\` on \`${TARGET_SHA}\`." >> "$GITHUB_STEP_SUMMARY"

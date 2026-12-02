@@ -201,6 +201,21 @@ class WorkflowSecurityContractTest(unittest.TestCase):
         # never 'workflow_call'. Guard against accidental SARIF uploads in callers.
         self.assertNotIn("github.event_name != 'workflow_call'", raw)
 
+    def test_auto_tag_workflow_is_main_only_and_least_privilege(self) -> None:
+        tag_path = REPO_ROOT / ".github" / "workflows" / "tag-workflow-security.yml"
+        workflow = yaml.safe_load(tag_path.read_text(encoding="utf-8"))
+        assert isinstance(workflow, dict)
+        triggers = workflow.get("on", workflow.get(True, {}))
+        self.assertEqual(triggers["push"]["branches"], ["main"])
+        self.assertIn(
+            ".github/workflows/workflow-security.yml", triggers["push"]["paths"]
+        )
+        self.assertIn(".github/scripts/**", triggers["push"]["paths"])
+        self.assertEqual(workflow.get("permissions"), {"contents": "read"})
+        tag_job = workflow["jobs"]["tag"]
+        self.assertEqual(tag_job.get("if"), "github.ref == 'refs/heads/main'")
+        self.assertEqual(tag_job.get("permissions"), {"contents": "write"})
+
 
 if __name__ == "__main__":
     unittest.main()
