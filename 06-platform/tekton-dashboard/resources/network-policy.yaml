@@ -22,45 +22,6 @@ spec:
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
-  name: tekton-dashboard-oidc-proxy
-  namespace: tekton-pipelines
-spec:
-  podSelector:
-    matchLabels:
-      app.kubernetes.io/name: tekton-dashboard-oidc-proxy
-  policyTypes: [Ingress, Egress]
-  ingress:
-    - from:
-        - namespaceSelector:
-            matchLabels:
-              kubernetes.io/metadata.name: istio-gateway
-          podSelector:
-            matchLabels:
-              gateway.networking.k8s.io/gateway-name: istio-gateway
-      ports:
-        - protocol: TCP
-          port: 4180
-        - protocol: TCP
-          port: 15008
-    # Istio Ambient SNATs the kubelet's HTTP probes to this link-local address.
-    - from:
-        - ipBlock:
-            cidr: 169.254.7.127/32
-      ports:
-        - protocol: TCP
-          port: 4180
-  egress:
-    - to:
-        - podSelector:
-            matchLabels:
-              app.kubernetes.io/name: tekton-dashboard
-      ports:
-        - protocol: TCP
-          port: 9097
----
-apiVersion: networking.k8s.io/v1
-kind: NetworkPolicy
-metadata:
   name: tekton-dashboard-openbao-clients
   namespace: tekton-pipelines
 spec:

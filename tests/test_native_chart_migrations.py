@@ -98,8 +98,15 @@ class LonghornUIOverride(unittest.TestCase):
         self.assertEqual(container['image'], f'{tag}@{index}')
         container['image'] = tag
         security = container.pop('securityContext')
-        self.assertEqual(set(security), {'allowPrivilegeEscalation'})
-        self.assertIs(security['allowPrivilegeEscalation'], False)
+        self.assertEqual(
+            security,
+            {
+                'allowPrivilegeEscalation': False,
+                'readOnlyRootFilesystem': True,
+                'capabilities': {'drop': ['ALL']},
+                'seccompProfile': {'type': 'RuntimeDefault'},
+            },
+        )
         self.assertEqual(container.pop('resources'), {'requests': {'cpu': '10m', 'memory': '16Mi'}})
         self.assertEqual(container.pop('readinessProbe'), {'httpGet': {'path': '/', 'port': 'http'}})
         self.assertIn({'name': 'http', 'containerPort': 8000}, container['ports'])

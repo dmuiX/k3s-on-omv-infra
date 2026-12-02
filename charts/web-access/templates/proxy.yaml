@@ -177,4 +177,84 @@ spec:
             ports:
               - "4180"
   {{- end }}
+  {{- $proxyNetPol := default (dict) .Values.proxy.networkPolicy }}
+  {{- if $proxyNetPol.enabled }}
+    {{- $upstreamSelector := required "proxy.networkPolicy.upstreamPodSelector is required when proxy.networkPolicy.enabled is true" $proxyNetPol.upstreamPodSelector }}
+    {{- $upstreamPort     := required "proxy.networkPolicy.upstreamPort is required when proxy.networkPolicy.enabled is true" $proxyNetPol.upstreamPort }}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ $proxyName }}
+  namespace: {{ $namespace }}
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: {{ $proxyName }}
+  policyTypes:
+    - Ingress
+    - Egress
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: istio-gateway
+          podSelector:
+            matchLabels:
+              gateway.networking.k8s.io/gateway-name: istio-gateway
+      ports:
+        - protocol: TCP
+          port: 4180
+        {{- if .Values.proxy.ambient }}
+        - protocol: TCP
+          port: 15008
+    # Istio Ambient SNATs kubelet HTTP health probes to this link-local address.
+    - from:
+        - ipBlock:
+            cidr: 169.254.7.127/32
+      ports:
+        - protocol: TCP
+          port: 4180
+        {{- end }}
+  egress:
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: kube-system
+          podSelector:
+            matchLabels:
+              k8s-app: kube-dns
+      ports:
+        - protocol: UDP
+          port: 53
+        - protocol: TCP
+          port: 53
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: openbao
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: openbao
+              app.kubernetes.io/instance: openbao
+              component: server
+      ports:
+        - protocol: TCP
+          port: 8200
+        {{- if .Values.proxy.ambient }}
+        - protocol: TCP
+          port: 15008
+        {{- end }}
+    - to:
+        - podSelector:
+            matchLabels:
+              {{- toYaml $upstreamSelector | nindent 14 }}
+      ports:
+        - protocol: TCP
+          port: {{ $upstreamPort }}
+        {{- if .Values.proxy.ambient }}
+        - protocol: TCP
+          port: 15008
+        {{- end }}
+  {{- end }}
 {{- end }}

@@ -548,6 +548,35 @@ class WebAccessChartTests(unittest.TestCase):
             ["https://spa.example.invalid:9443"],
         )
 
+    def test_proxy_network_policy_restricts_ingress_and_egress(self) -> None:
+        values = {
+            "name": "demo",
+            "namespace": "demo-ns",
+            "route": {"enabled": False},
+            "oidc": {
+                "enabled": False,
+                "issuerURL": f"{ISSUER_BASE}/demo",
+                "redirectURLs": ["https://demo.example.invalid:9443/oauth2/callback"],
+            },
+            "proxy": {
+                "enabled": True,
+                "upstream": "http://demo-ui.demo-ns.svc:80",
+                "networkPolicy": {
+                    "enabled": True,
+                    "upstreamPodSelector": {"app": "demo-ui"},
+                    "upstreamPort": 8000,
+                },
+            },
+        }
+        docs = render_docs(values)
+        (netpol,) = by_kind(docs, "NetworkPolicy")
+        self.assertEqual(netpol["metadata"]["name"], "demo-oidc-proxy")
+        self.assertEqual(netpol["spec"]["policyTypes"], ["Ingress", "Egress"])
+        egress_ports = [
+            {p["port"] for p in rule["ports"]} for rule in netpol["spec"]["egress"]
+        ]
+        self.assertEqual(egress_ports, [{53}, {8200, 15008}, {8000, 15008}])
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -66,6 +66,10 @@ proxy:
   openbaoBackchannelURL: null
   issuerURL: "" # defaults to .Values.oidc.issuerURL
   redirectURL: "" # defaults to first entry of .Values.oidc.redirectURLs
+  networkPolicy:
+    enabled: false
+    upstreamPodSelector: {}
+    upstreamPort: null
   provisioner:
     enabled: false
     name: "" # defaults to "<name>-oidc-provisioner"

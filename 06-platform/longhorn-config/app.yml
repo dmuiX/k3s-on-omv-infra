@@ -36,6 +36,11 @@ spec:
           credentials: true
           upstream: http://longhorn-frontend.longhorn.svc:80
           passBasicAuth: true
+          networkPolicy:
+            enabled: true
+            upstreamPodSelector:
+              app: longhorn-ui
+            upstreamPort: 8000
           provisioner:
             enabled: true
   - repoURL: https://github.com/dmuiX/k3s-on-omv-live.git
