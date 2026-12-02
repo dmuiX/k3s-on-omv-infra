@@ -4,36 +4,60 @@
 from __future__ import annotations
 
 import argparse
+from dataclasses import dataclass
 import json
 import os
+from pathlib import Path
 import re
 import subprocess
 import sys
-from pathlib import Path
+import tempfile
 from typing import Any
 
 FULL_IMAGE_RE = re.compile(
-    r"([a-z0-9][a-z0-9.-]*(?:\.[a-z0-9.-]+|:\d+)/"
-    r"[a-z0-9._/-]+(?:[:@][^\s'\",}]+)?@sha256:[a-f0-9]{64})"
+    r"(?<![a-z0-9._/-])"
+    r"([a-z0-9][a-z0-9._-]*"
+    r"(?:(?:\.[a-z0-9.-]+|:\d+)?/[a-z0-9._/-]+)?"
+    r"(?::[^\s'\",}@]+)?"
+    r"@sha256:[a-f0-9]{64})"
 )
 REGISTRY_RE = re.compile(
     r"registry:\s*['\"]?([a-z0-9][a-z0-9.-]*(?:\.[a-z0-9.-]+|:\d+))['\"]?"
 )
 REPOSITORY_RE = re.compile(
-    r"repository:\s*['\"]?([a-z0-9][a-z0-9.-]*(?:\.[a-z0-9.-]+|:\d+)?/"
-    r"[a-z0-9._/-]+)['\"]?"
+    r"repository:\s*['\"]?([a-z0-9][a-z0-9._-]*"
+    r"(?:(?:\.[a-z0-9.-]+|:\d+)?/[a-z0-9._/-]+)?)['\"]?"
 )
 TAG_OR_DIGEST_RE = re.compile(
     r"(?:tag|digest):\s*['\"]?([^\s'\"]*@?sha256:[a-f0-9]{64})['\"]?"
 )
 
 
+@dataclass(frozen=True)
+class MalwareFinding:
+    """Single OpenSSF MAL-* finding detected inside a scanned container SBOM."""
+
+    image: str
+    package: str
+    advisory_id: str
+
+
+def validate_non_flag(value: str, label: str) -> str:
+    """Ensure a CLI/env value is non-empty and cannot be parsed as an option flag."""
+    cleaned = value.strip()
+    if not cleaned or cleaned.startswith("-"):
+        raise ValueError(f"Invalid or missing {label}: {value!r}")
+    return cleaned
+
+
 def verify_commits_present(
     base_sha: str, head_sha: str, cwd: Path | None = None
 ) -> None:
     """Fail fast with a clear error when base or head commit is not fetched."""
+    validated_base = validate_non_flag(base_sha, "BASE_SHA")
+    validated_head = validate_non_flag(head_sha, "HEAD_SHA")
     missing: list[str] = []
-    for label, sha in (("base", base_sha), ("head", head_sha)):
+    for label, sha in (("base", validated_base), ("head", validated_head)):
         res = subprocess.run(
             ["git", "cat-file", "-e", f"{sha}^{{commit}}"],
             cwd=cwd,
@@ -58,59 +82,80 @@ def extract_images_from_diff(diff_text: str) -> set[str]:
     last_repo: str | None = None
 
     for line in diff_text.splitlines():
-        if line.startswith("+++") or line.startswith("---"):
+        if line.startswith(("+++", "---", "@@")):
             last_registry = None
             last_repo = None
             continue
-        m_reg = REGISTRY_RE.search(line)
-        if m_reg and not line.startswith("-"):
-            last_registry = m_reg.group(1)
-        m_repo = REPOSITORY_RE.search(line)
-        if m_repo and not line.startswith("-"):
-            repo_val = m_repo.group(1)
-            first_seg = repo_val.split("/", 1)[0]
-            if last_registry and "." not in first_seg and ":" not in first_seg:
+        registry_match = REGISTRY_RE.search(line)
+        if registry_match and not line.startswith("-"):
+            last_registry = registry_match.group(1)
+        repo_match = REPOSITORY_RE.search(line)
+        if repo_match and not line.startswith("-"):
+            repo_val = repo_match.group(1)
+            first_segment = repo_val.split("/", 1)[0]
+            has_registry = "/" in repo_val and (
+                "." in first_segment or ":" in first_segment
+            )
+            if last_registry and not has_registry:
                 last_repo = f"{last_registry}/{repo_val}"
             else:
                 last_repo = repo_val
                 last_registry = None
         if not line.startswith("+"):
             continue
-        for match in FULL_IMAGE_RE.finditer(line):
-            images.add(match.group(1))
-        m_tag = TAG_OR_DIGEST_RE.search(line)
-        if m_tag and last_repo:
-            ref = m_tag.group(1)
-            if ref.startswith("sha256:"):
-                sep = "@"
-            elif ref.startswith("@"):
-                sep = ""
-            else:
-                sep = ":"
-            images.add(f"{last_repo}{sep}{ref}")
+        tag_match = TAG_OR_DIGEST_RE.search(line)
+        if tag_match:
+            if last_repo:
+                ref = tag_match.group(1)
+                if ref.startswith("sha256:"):
+                    sep = "@"
+                elif ref.startswith("@"):
+                    sep = ""
+                else:
+                    sep = ":"
+                images.add(f"{last_repo}{sep}{ref}")
+            continue
+        for full_match in FULL_IMAGE_RE.finditer(line):
+            images.add(full_match.group(1))
 
     return images
 
 
 def parse_osv_report(
     report: dict[str, Any], image: str
-) -> tuple[set[str], list[tuple[str, str, str]]]:
-    """Return unique advisory IDs and (image, package, MAL-*) findings."""
-    vulns: set[str] = set()
-    mal_found: list[tuple[str, str, str]] = []
+) -> tuple[set[str], list[MalwareFinding]]:
+    """Return unique advisory IDs and OpenSSF MAL-* findings from an OSV report."""
+    advisories: set[str] = set()
+    malware_findings: list[MalwareFinding] = []
 
     for result in report.get("results", []):
         for pkg in result.get("packages", []):
-            pname = str(pkg.get("package", {}).get("name", "?"))
+            package_name = str(pkg.get("package", {}).get("name", "?"))
             for vuln in pkg.get("vulnerabilities", []):
-                vid = str(vuln.get("id", ""))
-                if not vid:
+                advisory_id = str(vuln.get("id", ""))
+                if not advisory_id:
                     continue
-                vulns.add(vid)
-                if vid.startswith("MAL-"):
-                    mal_found.append((image, pname, vid))
+                advisories.add(advisory_id)
+                if advisory_id.startswith("MAL-"):
+                    malware_findings.append(
+                        MalwareFinding(
+                            image=image,
+                            package=package_name,
+                            advisory_id=advisory_id,
+                        )
+                    )
 
-    return vulns, mal_found
+    return advisories, malware_findings
+
+
+def write_step_summary(summary_path: Path, rows: list[str]) -> None:
+    """Append a Markdown summary table for scanned container images."""
+    with summary_path.open("a", encoding="utf-8") as handle:
+        handle.write("\n### Container Image SBOM Scan (Trivy CycloneDX + OSV)\n\n")
+        handle.write("| Image | OSV Advisories | Malicious (`MAL-*`) |\n")
+        handle.write("| --- | ---: | ---: |\n")
+        for row in rows:
+            handle.write(row + "\n")
 
 
 def scan_images(
@@ -120,76 +165,79 @@ def scan_images(
     summary_path: Path | None,
 ) -> int:
     """Generate CycloneDX SBOMs via Trivy and scan them via OSV."""
-    sbom_dir = Path("/tmp/image-sboms")
-    sbom_dir.mkdir(parents=True, exist_ok=True)
-    mal_found: list[tuple[str, str, str]] = []
+    validated_trivy = validate_non_flag(trivy_image, "TRIVY_IMAGE")
+    validated_osv = validate_non_flag(osv_image, "OSV_IMAGE")
+    all_malware: list[MalwareFinding] = []
     rows: list[str] = []
 
-    for idx, img in enumerate(sorted(images)):
-        if img.startswith("-"):
-            raise ValueError(f"Refusing invalid image reference: {img}")
-        print(f"=== Scanning image SBOM: {img} ===")
-        sbom_file = f"sbom-{idx}.cdx.json"
-        subprocess.run(
-            [
-                "docker",
-                "run",
-                "--rm",
-                "-v",
-                f"{sbom_dir}:/sboms",
-                trivy_image,
-                "image",
-                "--format",
-                "cyclonedx",
-                "--output",
-                f"/sboms/{sbom_file}",
-                "--",
-                img,
-            ],
-            check=True,
-        )
-        res = subprocess.run(
-            [
-                "docker",
-                "run",
-                "--rm",
-                "-v",
-                f"{sbom_dir}:/sboms:ro",
-                osv_image,
-                "scan",
-                "source",
-                "--format",
-                "json",
-                f"--sbom=/sboms/{sbom_file}",
-            ],
-            capture_output=True,
-            text=True,
-        )
-        if res.returncode not in (0, 1):
-            print(res.stderr, file=sys.stderr)
-            return res.returncode
-        report: dict[str, Any] = json.loads(res.stdout) if res.stdout.strip() else {}
-        vulns, img_mal = parse_osv_report(report, img)
-        mal_ids = {vid for _, _, vid in img_mal}
-        mal_found.extend(img_mal)
-        rows.append(f"| `{img}` | {len(vulns)} | {len(mal_ids)} |")
-        print(
-            f"Result for {img}: {len(vulns)} OSV advisories, "
-            f"{len(mal_ids)} MAL-* malware findings"
-        )
+    with tempfile.TemporaryDirectory(prefix="image-sboms-") as tmp_dir:
+        sbom_dir = Path(tmp_dir)
+        for idx, image in enumerate(sorted(images)):
+            validated_image = validate_non_flag(image, "image reference")
+            print(f"=== Scanning image SBOM: {validated_image} ===")
+            sbom_file = f"sbom-{idx}.cdx.json"
+            subprocess.run(
+                [
+                    "docker",
+                    "run",
+                    "--rm",
+                    "-v",
+                    f"{sbom_dir}:/sboms",
+                    validated_trivy,
+                    "image",
+                    "--format",
+                    "cyclonedx",
+                    "--output",
+                    f"/sboms/{sbom_file}",
+                    "--",
+                    validated_image,
+                ],
+                check=True,
+            )
+            res = subprocess.run(
+                [
+                    "docker",
+                    "run",
+                    "--rm",
+                    "-v",
+                    f"{sbom_dir}:/sboms:ro",
+                    validated_osv,
+                    "scan",
+                    "source",
+                    "--format",
+                    "json",
+                    f"--sbom=/sboms/{sbom_file}",
+                ],
+                capture_output=True,
+                text=True,
+            )
+            if res.returncode not in (0, 1):
+                print(res.stderr, file=sys.stderr)
+                return res.returncode
+            report: dict[str, Any] = (
+                json.loads(res.stdout) if res.stdout.strip() else {}
+            )
+            advisories, image_malware = parse_osv_report(report, validated_image)
+            malware_ids = {finding.advisory_id for finding in image_malware}
+            all_malware.extend(image_malware)
+            rows.append(
+                f"| `{validated_image}` | {len(advisories)} | {len(malware_ids)} |"
+            )
+            print(
+                f"Result for {validated_image}: {len(advisories)} OSV advisories, "
+                f"{len(malware_ids)} MAL-* malware findings"
+            )
 
     if summary_path is not None:
-        with summary_path.open("a", encoding="utf-8") as fh:
-            fh.write("\n### Container Image SBOM Scan (Trivy CycloneDX + OSV)\n\n")
-            fh.write("| Image | OSV Advisories | Malicious (`MAL-*`) |\n")
-            fh.write("| --- | ---: | ---: |\n")
-            for row in rows:
-                fh.write(row + "\n")
+        write_step_summary(summary_path, rows)
 
-    if mal_found:
+    if all_malware:
+        formatted = ", ".join(
+            f"{f.image} ({f.package}: {f.advisory_id})" for f in all_malware
+        )
         print(
             "BLOCKED: OpenSSF Malicious Packages (MAL-*) detected in container "
-            f"image SBOM: {mal_found}",
+            f"image SBOM: {formatted}",
             file=sys.stderr,
         )
         return 1
@@ -210,30 +258,35 @@ def main(argv: list[str] | None = None) -> int:
     )
     args = parser.parse_args(argv)
 
-    if not args.base or not args.head:
-        print("BASE_SHA and HEAD_SHA are required.", file=sys.stderr)
+    try:
+        base_sha = validate_non_flag(args.base, "BASE_SHA")
+        head_sha = validate_non_flag(args.head, "HEAD_SHA")
+        verify_commits_present(base_sha, head_sha)
+        diff = subprocess.check_output(
+            [
+                "git",
+                "diff",
+                "--unified=5",
+                f"{base_sha}...{head_sha}",
+                "--",
+                *args.pathspecs,
+            ],
+            text=True,
+        )
+        images = extract_images_from_diff(diff)
+        if not images:
+            print("No changed container image digests in PR diff; skipping SBOM scan.")
+            return 0
+
+        summary_env = os.environ.get("GITHUB_STEP_SUMMARY")
+        summary_path = Path(summary_env) if summary_env else None
+        return scan_images(images, args.trivy_image, args.osv_image, summary_path)
+    except (ValueError, RuntimeError, json.JSONDecodeError) as exc:
+        print(f"ERROR: {exc}", file=sys.stderr)
         return 2
-
-    verify_commits_present(args.base, args.head)
-    diff = subprocess.check_output(
-        [
-            "git",
-            "diff",
-            "--unified=5",
-            f"{args.base}...{args.head}",
-            "--",
-            *args.pathspecs,
-        ],
-        text=True,
-    )
-    images = extract_images_from_diff(diff)
-    if not images:
-        print("No changed container image digests in PR diff; skipping SBOM scan.")
-        return 0
-
-    summary_env = os.environ.get("GITHUB_STEP_SUMMARY")
-    summary_path = Path(summary_env) if summary_env else None
-    return scan_images(images, args.trivy_image, args.osv_image, summary_path)
+    except subprocess.CalledProcessError as exc:
+        print(f"ERROR: Command failed ({exc.returncode}): {exc.cmd}", file=sys.stderr)
+        return exc.returncode or 1
 
 
 if __name__ == "__main__":
