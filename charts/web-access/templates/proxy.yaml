@@ -208,6 +208,13 @@ spec:
         {{- if .Values.proxy.ambient }}
         - protocol: TCP
           port: 15008
+    # Istio Ambient SNATs kubelet HTTP health probes to this link-local address.
+    - from:
+        - ipBlock:
+            cidr: 169.254.7.127/32
+      ports:
+        - protocol: TCP
+          port: 4180
         {{- end }}
   egress:
     - to:
@@ -229,6 +236,8 @@ spec:
           podSelector:
             matchLabels:
               app.kubernetes.io/name: openbao
+              app.kubernetes.io/instance: openbao
+              component: server
       ports:
         - protocol: TCP
           port: 8200

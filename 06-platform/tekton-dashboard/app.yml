@@ -49,6 +49,11 @@ spec:
             enabled: true
             credentials: true
             upstream: http://tekton-dashboard.tekton-pipelines.svc:9097
+            networkPolicy:
+              enabled: true
+              upstreamPodSelector:
+                app.kubernetes.io/name: tekton-dashboard
+              upstreamPort: 9097
             provisioner:
               enabled: true
     - repoURL: https://github.com/dmuiX/k3s-on-omv-live.git
