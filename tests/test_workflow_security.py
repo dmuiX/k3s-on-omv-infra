@@ -145,6 +145,18 @@ class WorkflowSecurityContractTest(unittest.TestCase):
         ):
             self.assertIn(expected, inputs)
         self.assertIn("actionlint", workflow["jobs"])
+        self.assertEqual(inputs["scripts-ref"].get("default"), "")
+        zizmor_perms = workflow["jobs"]["zizmor"]["permissions"]
+        self.assertEqual(zizmor_perms.get("actions"), "read")
+        actionlint_step = workflow["jobs"]["actionlint"]["steps"][1]
+        self.assertNotIn("files", actionlint_step.get("with", {}))
+        guarddog_run = str(workflow["jobs"]["guarddog"]["steps"][2]["run"])
+        self.assertIn("guarddog==", guarddog_run)
+        self.assertIn(' -- "$REQ_FILE"', guarddog_run)
+        raw = WORKFLOW_PATH.read_text(encoding="utf-8")
+        # Under workflow_call triggered by a PR, github.event_name is 'pull_request',
+        # never 'workflow_call'. Guard against accidental SARIF uploads in callers.
+        self.assertNotIn("github.event_name != 'workflow_call'", raw)
 
 
 if __name__ == "__main__":

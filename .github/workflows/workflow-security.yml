@@ -36,9 +36,9 @@ on:
         type: string
         default: "*.yml *.yaml"
       scripts-ref:
-        description: Git ref of dmuiX/k3s-on-omv-infra to load .github/scripts from for external callers
+        description: Pinned commit SHA of dmuiX/k3s-on-omv-infra for external callers running image-sbom-scan
         type: string
-        default: main
+        default: ""
   schedule:
     - cron: "17 3 * * *"
   workflow_dispatch:
@@ -58,6 +58,7 @@ jobs:
     permissions:
       contents: read
       security-events: write
+      actions: read
     steps:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -68,7 +69,7 @@ jobs:
         uses: zizmorcore/zizmor-action@1b4550e929643b8b26a62303c6bd64814271a4f1 # v0.9.2
         with:
           inputs: .github/workflows
-          advanced-security: ${{ inputs.zizmor-advanced-security == true || github.event_name != 'workflow_call' }}
+          advanced-security: ${{ inputs.zizmor-advanced-security == true || ((github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && github.repository == 'dmuiX/k3s-on-omv-infra') }}
 
   actionlint:
     name: Workflow Lint (actionlint)
@@ -85,7 +86,6 @@ jobs:
         uses: raven-actions/actionlint@3d39aea434753780c3b3d4a1a31c854b4dbf49d7 # v2.2.0
         with:
           version: "1.7.12"
-          files: .github/workflows/*.yml
 
   osv-scanner:
     name: OSV & Malicious Packages (osv-scanner)
@@ -100,12 +100,12 @@ jobs:
         -r
         --allow-no-lockfiles=${{ inputs.allow-no-lockfiles == true }}
         .
-      upload-sarif: ${{ inputs.upload-sarif == true || github.event_name != 'workflow_call' }}
+      upload-sarif: ${{ inputs.upload-sarif == true || ((github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && github.repository == 'dmuiX/k3s-on-omv-infra') }}
       fail-on-vuln: true
 
   guarddog:
     name: Supply-Chain Malware Heuristics (GuardDog)
-    if: ${{ inputs.enable-guarddog == true || (github.event_name != 'workflow_call' && github.repository == 'dmuiX/k3s-on-omv-infra') }}
+    if: ${{ inputs.enable-guarddog == true || ((github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && github.repository == 'dmuiX/k3s-on-omv-infra') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
@@ -120,7 +120,7 @@ jobs:
       - name: Scan CI Python dependencies with GuardDog
         env:
           REQ_FILE: ${{ inputs.guarddog-requirements-file || 'tests/requirements-ci.txt' }}
-        run: uvx --python 3.12 --from guarddog guarddog pypi verify "$REQ_FILE"
+        run: uvx --python 3.12 --from guarddog==3.2.0 guarddog pypi verify -- "$REQ_FILE"
 
   image-sbom-scan:
     name: Container Image SBOM Scan (Trivy + OSV)
@@ -135,12 +135,22 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
 
+      - name: Require pinned scripts-ref for external callers
+        if: ${{ github.repository != 'dmuiX/k3s-on-omv-infra' }}
+        env:
+          SCRIPTS_REF: ${{ inputs.scripts-ref }}
+        run: |
+          if [[ ! "$SCRIPTS_REF" =~ ^[0-9a-f]{40}$ ]]; then
+            echo "::error::External callers must pin scripts-ref to a 40-char commit SHA." >&2
+            exit 1
+          fi
+
       - name: Checkout shared SBOM scan script
         if: ${{ github.repository != 'dmuiX/k3s-on-omv-infra' }}
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: dmuiX/k3s-on-omv-infra
-          ref: ${{ inputs.scripts-ref || 'main' }}
+          ref: ${{ inputs.scripts-ref }}
           sparse-checkout: .github/scripts
           path: .infra-security-scripts
           persist-credentials: false
