@@ -110,7 +110,7 @@ class ImageSbomScanUnitTest(unittest.TestCase):
 
 
 class WorkflowSecurityContractTest(unittest.TestCase):
-    def _load_workflow(self) -> dict[str, Any]:
+    def _load_workflow(self) -> dict[Any, Any]:
         loaded = yaml.safe_load(WORKFLOW_PATH.read_text(encoding="utf-8"))
         assert isinstance(loaded, dict)
         return loaded
