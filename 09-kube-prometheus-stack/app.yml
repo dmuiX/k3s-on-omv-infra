@@ -271,10 +271,9 @@ spec:
         namespace: kube-prometheus-stack
         schedule: '15 3 * * *'
         timeZone: Europe/Berlin
-        # Keep suspended until legacy K8up jobs are drained and a manual acceptance run
-        # (`kubectl -n kube-prometheus-stack create job --from=cronjob/prometheus-tsdb-backup ...`)
-        # succeeds cleanly; then enable scheduling and later flip pruneEnabled: true.
-        suspend: true
+        # Schedule active after manual acceptance; keep pruneEnabled: false until
+        # first scheduled run succeeds cleanly.
+        suspend: false
         activeDeadlineSeconds: 3600
         backoffLimit: 2
         repository:
