@@ -708,9 +708,7 @@ class ResticBackupBehaviorTest(unittest.TestCase):
         self.assertEqual(len(tar_kept), 1)
         self.assertEqual(len(dir_kept), 3)
 
-        pending_kept = [
-            s for s in snaps if s.get("tags") == ["restic-backup-pending"]
-        ]
+        pending_kept = [s for s in snaps if s.get("tags") == ["restic-backup-pending"]]
         self.assertEqual(len(pending_kept), 1)
         unrelated_kept = [s for s in snaps if s.get("hostname") == "other-workload"]
         self.assertEqual(len(unrelated_kept), 1)
