@@ -2,7 +2,7 @@
 
 [![Repository workload contracts](https://github.com/dmuiX/k3s-on-omv-infra/actions/workflows/bootstrap-order.yml/badge.svg?branch=main)](https://github.com/dmuiX/k3s-on-omv-infra/actions/workflows/bootstrap-order.yml)
 
-Public infrastructure layer for a **K3s homelab on Debian and OpenMediaVault**. Argo CD manages the platform stack (Istio Ambient, OpenBao, Crossplane, Longhorn, CloudNativePG, Prometheus/Grafana, Kyverno, Tetragon, Trivy Operator) with minimal imperative host bootstrap.
+The public infrastructure layer of my **K3s homelab on Debian and OpenMediaVault**. Argo CD manages the platform stack (Istio Ambient, OpenBao, Crossplane, Longhorn, CloudNativePG, Prometheus/Grafana, Kyverno, Tetragon, Trivy Operator) with minimal imperative host bootstrap.
 
 Configuration follows a native-first order: upstream Helm chart values first, then native Kubernetes resources and operator CRDs, with small adapters only for real API gaps (see [docs/architecture.md](docs/architecture.md)).
 
