@@ -39,7 +39,7 @@ Istio is the sole Ambient/Gateway controller; packaged Traefik is disabled. Its 
 
 [![Backup paths: PostgreSQL, OpenBao and etcd use separate native R2 backups and host-side OMV copies; K8up and Prometheus snapshot backups stay on SMB/OMV.](docs/images/backup-architecture.svg)](docs/images/backup-architecture.svg)
 
-**Longhorn replication is not a backup.** PostgreSQL and OpenBao use their own backup paths, not generic K8up PVC copies. Prometheus uses native snapshot-first backup, never a copy of its live TSDB. The Prometheus tool image and success-gated cleanup path still have unresolved deployment gates; the diagram describes the defined contract. See the [backup contract](docs/backup-contract.md) for destination, retention and restore requirements.
+**Longhorn replication is not a backup.** PostgreSQL and OpenBao use their own backup paths, not generic K8up PVC copies. Prometheus uses native snapshot-first backup via the reusable [`charts/restic-backup`](charts/restic-backup/) chart (`CronJob/prometheus-tsdb-backup`), running a fail-closed 3-stage tokenless Pod (`backup-and-restore` → real PromQL `verify` → `promote-and-prune`) — never a copy of its live TSDB, and with no K8up CRDs or Kubernetes API privileges. See the [backup contract](docs/backup-contract.md) for destination, retention and restore requirements.
 
 ## 📦 Platform components
 
@@ -51,14 +51,14 @@ Istio is the sole Ambient/Gateway controller; packaged Traefik is disabled. Its 
 | Secrets and identity | [OpenBao](04-openbao/app.yml), [Crossplane](02-controllers/crossplane/app.yml), [provider-vault](03-provider-vault/app.yml), [VSO](02-controllers/vault-secrets-operator/app.yml) | Declarative KV/auth/database/OIDC configuration and scoped secret delivery; no OpenBao PKI |
 | Block storage | [Longhorn](02-controllers/longhorn/app.yml), [late configuration](06-platform/longhorn-config/app.yml) | Encrypted storage classes and consumer-owned UI/OIDC integration; proxy compatibility remains gated |
 | Databases | [CloudNativePG](02-controllers/cloudnative-pg/app.yml), [Barman Cloud](02-controllers/barman-cloud/app.yml), [database cluster](07-k3s-postgres/app.yml) | PostgreSQL reconciliation, replication, object-store backups and bounded retention support |
-| Backup and restore | [K8up](02-controllers/k8up/app.yml), [SMB CSI](02-controllers/csi-driver-smb/app.yml), [OpenBao snapshots](06-platform/openbao-backups/app.yml), [validation](08-backup-validation/app.yml) | Separate backup transports and restore-validation contracts; actual recovery requires runtime evidence |
+| Backup and restore | [`charts/restic-backup`](charts/restic-backup/), [K8up](02-controllers/k8up/app.yml), [SMB CSI](02-controllers/csi-driver-smb/app.yml), [OpenBao snapshots](06-platform/openbao-backups/app.yml), [validation](08-backup-validation/app.yml) | Separate backup transports, fail-closed exact-ID restore verification and scoped retention contracts |
 | Resource metrics | [Metrics Server](01-bootstrap/metrics-server/app.yml) | Official chart on standard nodes; resource Metrics API for `kubectl top` and HPA, before Istiod |
 | Observability | [Prometheus Operator CRDs](01-bootstrap/prometheus-operator-crds/app.yml), [kube-prometheus-stack](09-kube-prometheus-stack/app.yml) | Prometheus, Grafana, exporters and platform alerts; Alertmanager configuration exists, but public defaults set its replicas to zero |
 | Security scanning | [Trivy Operator](02-controllers/trivy-operator/app.yml) | In-cluster container image vulnerability, exposed-secret, config-audit and RBAC scanning with Prometheus metrics |
 | Runtime security | [Tetragon](02-controllers/tetragon/app.yml) | eBPF-based runtime observability and audit-only TracingPolicies on standard-class nodes with Prometheus metrics |
 | Policy and admission | [Kyverno](02-controllers/kyverno/app.yml) | Admission controller for image-digest, registry and Cosign signature auditing with PolicyReports and Prometheus metrics |
 | Admission defaults | [Timezone defaults](01-bootstrap/timezone-defaults/app.yml), [resource defaults](01-bootstrap/resource-defaults/app.yml) | Native Kubernetes policies with isolated admission tests |
-| Application integration | [Integration charts](charts/), [credential custody](adapters/credential-custody/) | Reusable routing, network-policy, OIDC and PostgreSQL-consumer resources without moving application ownership into Infra |
+| Application integration | [Integration charts](charts/), [credential custody](adapters/credential-custody/) | Reusable routing, network-policy, OIDC, PostgreSQL-consumer and Restic backup resources without moving application ownership into Infra |
 
 See [staged VSO and Grafana network isolation](docs/network-policy-rollout.md) for the Live-first merge order, exact activation boundaries, acceptance checks and prune-disabled rollback.
 
@@ -109,7 +109,8 @@ See [tests/README.md](tests/README.md) for commands, prerequisites and the exact
 - [Mesh chart evidence and compatibility](docs/mesh-chart-evidence.md).
 - [Backup destinations and recovery gates](docs/backup-contract.md).
 - [PostgreSQL WAL recovery](docs/postgresql-wal-recovery.md).
-- [Prometheus snapshot-first backup runbook](docs/prometheus-tsdb-backup-runbook.md).
+- [Reusable Restic backup chart (`charts/restic-backup`)](charts/restic-backup/README.md) — tokenless 3-stage backup, exact-ID restore verification, promotion and scoped retention (live for Prometheus TSDB).
+- [Legacy Prometheus K8up backup runbook (rollback/archive reference)](docs/prometheus-tsdb-backup-runbook.md).
 - [Small-node placement](docs/small-node-placement.md) and [resource request profile](docs/resource-request-profile.md).
 - [Compatibility and remaining runtime gates](COMPATIBILITY.md).
 

@@ -7,8 +7,7 @@ Reusable Helm chart for fail-closed Restic backups with exact-ID restore verific
 Kubernetes enforces fail-closed execution via initContainer ordering inside one Job Pod:
 
 1. **`initContainer: backup-and-restore`** (`docker.io/restic/restic`, digest-pinned):
-   - Opens the existing repository as-is (`restic cat config` — never calls `restic init` on error).
-   - Clears stale (>30m) locks via `restic unlock` (never `--remove-all`, never `--no-lock`).
+   - Clears stale (>30m) locks via `restic unlock` (never `--remove-all`, never `--no-lock`), verifies no active locks remain (`restic list locks`), and opens the existing repository as-is (`restic cat config` — never calls `restic init` on error).
    - Captures the source (`direct` PVC mount or `prometheus-tsdb` Admin API snapshot with `EXIT`-trap cleanup and >15m owned stale snapshot cleanup).
    - Runs `restic backup --json` with `retention.pendingTag` (outside retention eligibility) and parses the exact 64-hex `snapshot_id`.
    - Restores **that exact `snapshot_id`** via `restic restore --verify` into `/scratch` and validates `files` (in `files` mode) or stages `/scratch/tsdb` (in `prometheus-tsdb` mode).
@@ -28,3 +27,7 @@ Both scheduled CronJob runs and ad-hoc manual runs work identically:
 ```sh
 kubectl -n <namespace> create job --from=cronjob/<name> <name>-manual-$(date +%Y%m%d-%H%M%S)
 ```
+
+## Rollout Status (Prometheus TSDB)
+
+Prometheus TSDB backups (`09-kube-prometheus-stack/app.yml`, `CronJob/prometheus-tsdb-backup`) completed all three rollout stages (#290, #291, #292) and passed live end-to-end verification (TSDB snapshot capture, deduplicated backup, full restore + `--verify`, isolated PromQL sample query, tag promotion, `restic check`, and scoped `restic forget --prune`). Legacy K8up Prometheus pipeline manifests have been retired.
