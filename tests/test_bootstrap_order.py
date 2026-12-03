@@ -292,7 +292,6 @@ class BootstrapOrderTest(unittest.TestCase):
             'openbao-backups',
             'platform-credentials',
             'resource-defaults',
-            'tekton-dashboard',
             'timezone-defaults',
         }
         root_app = yaml.safe_load((ROOT / 'infra.yml').read_text())

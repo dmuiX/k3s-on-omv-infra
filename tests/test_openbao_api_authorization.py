@@ -54,7 +54,6 @@ class OpenBaoAPIAuthorizationTest(unittest.TestCase):
             "sa/vault-secrets-operator-controller-manager",
             "cluster.local/ns/crossplane-system/sa/provider-vault",
             "cluster.local/ns/longhorn/sa/longhorn-oidc-proxy",
-            "cluster.local/ns/tekton-pipelines/sa/tekton-dashboard-oidc-proxy",
             "cluster.local/ns/opencost/sa/opencost-oidc-proxy",
             "cluster.local/ns/project-bot/sa/project-bot-oidc-proxy",
             "cluster.local/ns/radar/sa/radar-auth-provisioner",
