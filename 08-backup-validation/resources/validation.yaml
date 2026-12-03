@@ -116,30 +116,6 @@ roleRef:
   name: restore-validation-source-reader
 ---
 apiVersion: v1
-kind: PersistentVolume
-metadata:
-  name: postgresql-backup-mirror-validation
-spec:
-  capacity:
-    storage: 1Ti
-  accessModes:
-    - ReadOnlyMany
-  persistentVolumeReclaimPolicy: Retain
-  storageClassName: ''
-  mountOptions:
-    - ro
-    - noserverino
-  csi:
-    driver: smb.csi.k8s.io
-    volumeHandle: postgresql-backup-mirror-validation
-    readOnly: true
-    volumeAttributes:
-      source: '//192.168.1.5/k3s-cluster/cloudnativepg-backups'
-    nodeStageSecretRef:
-      name: smb-credentials
-      namespace: kube-system
----
-apiVersion: v1
 kind: PersistentVolumeClaim
 metadata:
   name: postgresql-backup-mirror-validation
