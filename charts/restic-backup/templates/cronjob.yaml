@@ -74,6 +74,10 @@ spec:
                 - /scripts/backup-and-restore.sh
               terminationMessagePolicy: FallbackToLogsOnError
               env:
+                - name: POD_NAME
+                  valueFrom:
+                    fieldRef:
+                      fieldPath: metadata.name
                 - name: GOGC
                   value: {{ $pod.gogc | quote }}
                 - name: TMPDIR
@@ -142,6 +146,10 @@ spec:
                 - /scripts/read-samples.sh
               terminationMessagePolicy: FallbackToLogsOnError
               env:
+                - name: POD_NAME
+                  valueFrom:
+                    fieldRef:
+                      fieldPath: metadata.name
                 - name: TMPDIR
                   value: /scratch/tmp
                 - name: SCRATCH_DIR
@@ -212,6 +220,10 @@ spec:
                 - /scripts/promote-and-prune.sh
               terminationMessagePolicy: FallbackToLogsOnError
               env:
+                - name: POD_NAME
+                  valueFrom:
+                    fieldRef:
+                      fieldPath: metadata.name
                 - name: GOGC
                   value: {{ $pod.gogc | quote }}
                 - name: TMPDIR

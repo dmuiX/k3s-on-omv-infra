@@ -14,9 +14,18 @@ fi
 VERIFY_EXPECTED_VALUE="${VERIFY_EXPECTED_VALUE:-1}"
 READY_TIMEOUT_SECONDS="${READY_TIMEOUT_SECONDS:-60}"
 QUERY_TIMEOUT_SECONDS="${QUERY_TIMEOUT_SECONDS:-45}"
+POD_NAME="${POD_NAME:-local}"
 
 server=""
 step="init"
+
+log_info() {
+    printf 'ts=%s pod=%s %s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$POD_NAME" "$*"
+}
+
+log_err() {
+    printf 'ts=%s pod=%s %s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$POD_NAME" "$*" >&2
+}
 
 cleanup() {
     result=$?
@@ -33,9 +42,9 @@ cleanup() {
         wait "$server" 2>/dev/null || :
     fi
     if [ "$result" -eq 0 ]; then
-        echo 'stage=read-samples result=PASS'
+        log_info 'stage=read-samples result=PASS'
     else
-        echo "stage=read-samples failed_step=$step result=FAIL" >&2
+        log_err "stage=read-samples failed_step=$step result=FAIL"
     fi
     exit "$result"
 }

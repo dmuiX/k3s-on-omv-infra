@@ -82,6 +82,9 @@
   {{- if not (hasPrefix "/" $sourceMountPath) -}}
     {{- fail (printf "source.mountPath must be an absolute path (got %q)" $sourceMountPath) -}}
   {{- end -}}
+  {{- if and (eq $source.mode "direct") (not $source.readOnly) -}}
+    {{- fail "source.readOnly must be true when source.mode=direct" -}}
+  {{- end -}}
   {{- if eq $source.mode "prometheus-tsdb" -}}
     {{- if $source.readOnly -}}
       {{- fail "source.readOnly must be false when source.mode=prometheus-tsdb (required for owned snapshot cleanup)" -}}

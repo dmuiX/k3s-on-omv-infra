@@ -13,11 +13,21 @@ KEEP_DAILY="${KEEP_DAILY:-0}"
 KEEP_WEEKLY="${KEEP_WEEKLY:-0}"
 KEEP_MONTHLY="${KEEP_MONTHLY:-0}"
 KEEP_LAST="${KEEP_LAST:-0}"
+POD_NAME="${POD_NAME:-local}"
 
 stage="init"
+tag_applied="false"
 promoted="false"
 snapshot_id=""
 promoted_id=""
+
+log_info() {
+    printf 'ts=%s pod=%s %s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$POD_NAME" "$*"
+}
+
+log_err() {
+    printf 'ts=%s pod=%s %s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$POD_NAME" "$*" >&2
+}
 
 is_hex64() {
     case "$1" in
@@ -37,11 +47,13 @@ cleanup() {
     rc=$?
     trap - EXIT HUP INT TERM
     if [ "$rc" -eq 0 ]; then
-        echo "stage=promote-and-prune promoted=$promoted verified_snapshot_id=$snapshot_id promoted_snapshot_id=$promoted_id result=PASS"
+        log_info "stage=promote-and-prune promoted=$promoted verified_snapshot_id=$snapshot_id promoted_snapshot_id=$promoted_id result=PASS"
     elif [ "$promoted" = "true" ]; then
-        echo "stage=post-promotion-maintenance failed_stage=$stage promoted=true verified_snapshot_id=$snapshot_id promoted_snapshot_id=$promoted_id rc=$rc result=FAIL" >&2
+        log_err "stage=post-promotion-maintenance failed_stage=$stage tag_applied=true promoted=true verified_snapshot_id=$snapshot_id promoted_snapshot_id=$promoted_id rc=$rc result=FAIL"
+    elif [ "$tag_applied" = "true" ]; then
+        log_err "stage=promote-resolve-id failed_stage=$stage tag_applied=true promoted=unknown verified_snapshot_id=$snapshot_id rc=$rc result=FAIL"
     else
-        echo "stage=promote failed_stage=$stage promoted=false verified_snapshot_id=$snapshot_id rc=$rc result=FAIL" >&2
+        log_err "stage=promote failed_stage=$stage tag_applied=false promoted=false verified_snapshot_id=$snapshot_id rc=$rc result=FAIL"
     fi
     exit "$rc"
 }
@@ -63,7 +75,7 @@ stage="read-handoff"
 [ -f "$SCRATCH_DIR/snapshot-id" ] && [ ! -L "$SCRATCH_DIR/snapshot-id" ]
 snapshot_id=$(cat "$SCRATCH_DIR/snapshot-id")
 if ! is_hex64 "$snapshot_id"; then
-    echo "stage=read-handoff error=invalid-handoff-snapshot-id result=FAIL" >&2
+    log_err "stage=read-handoff error=invalid-handoff-snapshot-id result=FAIL"
     exit 1
 fi
 
@@ -72,7 +84,7 @@ pending_match=$("$RESTIC_BIN" --repo "local:$RESTIC_REPOSITORY" snapshots --json
     | jq -r --arg id "$snapshot_id" --arg tag "$PENDING_TAG" \
         '[.[] | select(.id == $id and ((.tags // []) | index($tag) != null))] | length')
 if [ "$pending_match" != "1" ]; then
-    echo "stage=verify-pending-snapshot error=expected-pending-snapshot-missing snapshot_id=$snapshot_id result=FAIL" >&2
+    log_err "stage=verify-pending-snapshot error=expected-pending-snapshot-missing snapshot_id=$snapshot_id result=FAIL"
     exit 1
 fi
 
@@ -82,17 +94,19 @@ stage="promote"
     --add "$PROMOTE_TAGS" \
     --remove "$PENDING_TAG" \
     "$snapshot_id"
+tag_applied="true"
 
+stage="resolve-promoted-id"
 promoted_id=$("$RESTIC_BIN" --repo "local:$RESTIC_REPOSITORY" snapshots --json \
     --host "$RESTIC_HOST" \
     --tag "$PROMOTE_TAGS" \
     | jq -r --arg orig "$snapshot_id" '[.[] | select(.original == $orig) | .id] | if length == 1 then .[0] else empty end')
 if ! is_hex64 "$promoted_id"; then
-    echo "stage=promote error=unable-to-resolve-promoted-snapshot-id verified_snapshot_id=$snapshot_id result=FAIL" >&2
+    log_err "stage=resolve-promoted-id error=unable-to-resolve-promoted-snapshot-id verified_snapshot_id=$snapshot_id result=FAIL"
     exit 1
 fi
 promoted="true"
-echo "stage=promote verified_snapshot_id=$snapshot_id promoted_snapshot_id=$promoted_id tags=$PROMOTE_TAGS result=PASS"
+log_info "stage=promote verified_snapshot_id=$snapshot_id promoted_snapshot_id=$promoted_id tags=$PROMOTE_TAGS result=PASS"
 
 stage="check"
 if [ -n "$CHECK_DATA_SUBSET" ]; then
@@ -100,11 +114,11 @@ if [ -n "$CHECK_DATA_SUBSET" ]; then
 else
     "$RESTIC_BIN" --repo "local:$RESTIC_REPOSITORY" check
 fi
-echo "stage=check result=PASS"
+log_info "stage=check result=PASS"
 
 stage="prune"
 if [ "$PRUNE_ENABLED" != "true" ]; then
-    echo "stage=prune result=SKIPPED reason=prune-disabled"
+    log_info "stage=prune result=SKIPPED reason=prune-disabled"
     exit 0
 fi
 
@@ -113,7 +127,7 @@ for val in "$KEEP_LAST" "$KEEP_DAILY" "$KEEP_WEEKLY" "$KEEP_MONTHLY"; do
 done
 keep_total=$((KEEP_LAST + KEEP_DAILY + KEEP_WEEKLY + KEEP_MONTHLY))
 if [ "$keep_total" -le 0 ]; then
-    echo "stage=prune error=no-positive-retention-bounds result=FAIL" >&2
+    log_err "stage=prune error=no-positive-retention-bounds result=FAIL"
     exit 1
 fi
 
@@ -124,4 +138,4 @@ if [ "$KEEP_DAILY" -gt 0 ]; then set -- "$@" --keep-daily "$KEEP_DAILY"; fi
 if [ "$KEEP_WEEKLY" -gt 0 ]; then set -- "$@" --keep-weekly "$KEEP_WEEKLY"; fi
 if [ "$KEEP_MONTHLY" -gt 0 ]; then set -- "$@" --keep-monthly "$KEEP_MONTHLY"; fi
 "$RESTIC_BIN" "$@"
-echo "stage=prune host=$RESTIC_HOST tags=$PROMOTE_TAGS result=PASS"
+log_info "stage=prune host=$RESTIC_HOST tags=$PROMOTE_TAGS result=PASS"

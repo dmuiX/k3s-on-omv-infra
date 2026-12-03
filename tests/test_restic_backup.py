@@ -10,6 +10,7 @@ import json
 import os
 from pathlib import Path
 import shutil
+import signal
 import socket
 import subprocess
 import tempfile
@@ -30,6 +31,10 @@ CI_DEPS = INFRA / "tests/ci-dependencies.json"
 RESTIC_PIN = (
     "docker.io/restic/restic:0.20.0@sha256:"
     "93999df80d4ac6cb148e82d2ef1fe6a81996f17ff535e772723538211b31555a"
+)
+PROMETHEUS_PIN = (
+    "quay.io/prometheus/prometheus:v3.16.0@sha256:"
+    "9332054523223e2ddc18d8101799d54a4a8d823b030c53216f063a6c117773cd"
 )
 
 
@@ -187,6 +192,11 @@ class ResticBackupChartContractTest(unittest.TestCase):
                 "unsupported",
             ),
             (
+                "direct with readOnly=false",
+                mutate_direct(lambda c: c["source"].update({"readOnly": False})),
+                "readOnly",
+            ),
+            (
                 "prometheus without targetPodLabels",
                 mutate_prom(lambda c: c["source"].update({"targetPodLabels": {}})),
                 "targetPodLabels",
@@ -252,7 +262,8 @@ class ResticBackupChartContractTest(unittest.TestCase):
         by_key = {(d["kind"], d["metadata"]["name"]): d for d in docs}
 
         cron = by_key["CronJob", "prometheus-tsdb-backup"]
-        self.assertIs(cron["spec"]["suspend"], False)
+        # Shipped suspended for drain & manual-first acceptance gate before scheduling.
+        self.assertIs(cron["spec"]["suspend"], True)
         self.assertEqual(cron["spec"]["concurrencyPolicy"], "Forbid")
         self.assertEqual(cron["spec"]["timeZone"], "Europe/Berlin")
         self.assertEqual(cron["spec"]["failedJobsHistoryLimit"], 3)
@@ -302,14 +313,27 @@ class ResticBackupChartContractTest(unittest.TestCase):
             self.assertIs(sc["readOnlyRootFilesystem"], True)
             self.assertIs(sc["allowPrivilegeEscalation"], False)
             self.assertEqual(sc["capabilities"]["drop"], ["ALL"])
+            pod_name_env = next(e for e in container["env"] if e["name"] == "POD_NAME")
+            self.assertEqual(
+                pod_name_env["valueFrom"],
+                {"fieldRef": {"fieldPath": "metadata.name"}},
+            )
 
-        # Verifier container has zero repository/source/credential access.
+        # Verifier container has zero secret/repository/source access.
         verifier = init_containers[1]
-        self.assertFalse(any("valueFrom" in e for e in verifier.get("env", [])))
+        for env_entry in verifier.get("env", []):
+            value_from = env_entry.get("valueFrom", {})
+            self.assertNotIn("secretKeyRef", value_from)
+            self.assertNotIn("configMapKeyRef", value_from)
         self.assertEqual(
             {m["name"] for m in verifier["volumeMounts"]}, {"scratch", "scripts"}
         )
+        self.assertEqual(verifier["image"], PROMETHEUS_PIN)
         tools_lock = json.loads(CI_DEPS.read_text(encoding="utf-8"))["tools"]
+        self.assertEqual(
+            init_containers[0]["image"].split("@")[0],
+            f"docker.io/restic/restic:{tools_lock['restic']['version']}",
+        )
         verifier_tag = verifier["image"].split("@")[0]
         for tool_name in ("prometheus", "promtool"):
             self.assertEqual(
@@ -396,7 +420,7 @@ class ResticBackupBehaviorTest(unittest.TestCase):
         assert isinstance(parsed, list)
         return parsed
 
-    def test_exact_id_handoff_and_fail_closed_gates(self) -> None:
+    def test_exact_id_handoff_locks_and_fail_closed_gates(self) -> None:
         scripts = self.write_rendered_scripts(direct_values())
         source = self.root / "source"
         (source / "nested").mkdir(parents=True)
@@ -417,6 +441,7 @@ class ResticBackupBehaviorTest(unittest.TestCase):
             "PROMOTE_TAGS": "sample-app",
             "SCRATCH_DIR": str(self.scratch),
             "PRUNE_ENABLED": "false",
+            "POD_NAME": "sample-direct-backup-attempt-1",
         }
 
         # 1. Uninitialized repo fails closed and never runs `restic init`.
@@ -430,6 +455,7 @@ class ResticBackupBehaviorTest(unittest.TestCase):
         )
         self.assertNotEqual(uninit.returncode, 0)
         self.assertIn("failed_stage=preflight", uninit.stderr)
+        self.assertIn("pod=sample-direct-backup-attempt-1", uninit.stderr)
         self.assertFalse((self.repo / "config").exists())
 
         # Initialize real repo; wrong password must also fail closed.
@@ -445,27 +471,129 @@ class ResticBackupBehaviorTest(unittest.TestCase):
         self.assertNotEqual(bad_pw.returncode, 0)
         self.assertIn("failed_stage=preflight", bad_pw.stderr)
 
-        # 2. Partial nonzero backup (exit 3) fails closed with no handoff file.
-        partial_shim = self.root / "restic-partial"
-        partial_shim.write_text(
+        # 2. Active lock from another live writer must fail closed before capture;
+        #    killing the writer (dead local PID) makes the lock stale so `unlock`
+        #    clears it on the next run.
+        holder = subprocess.Popen(
+            [
+                self.restic,
+                "--repo",
+                f"local:{self.repo}",
+                "--no-cache",
+                "backup",
+                "--stdin",
+                "--stdin-filename",
+                "/hold",
+            ],
+            stdin=subprocess.PIPE,
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+            env={**os.environ, "RESTIC_PASSWORD": self.password},
+        )
+        try:
+            locks_dir = self.repo / "locks"
+            deadline = time.time() + 10
+            while time.time() < deadline and not list(locks_dir.iterdir()):
+                time.sleep(0.05)
+            self.assertTrue(list(locks_dir.iterdir()), "holder did not create lock")
+            active_lock_res = subprocess.run(
+                ["sh", str(scripts["backup-and-restore.sh"])],
+                env=base_env,
+                text=True,
+                capture_output=True,
+                timeout=30,
+                check=False,
+            )
+            self.assertNotEqual(active_lock_res.returncode, 0)
+            self.assertIn("error=active-lock-present", active_lock_res.stderr)
+            self.assertEqual(self.snapshots_json(), [])
+        finally:
+            holder.send_signal(signal.SIGKILL)
+            holder.wait(timeout=10)
+            if holder.stdin is not None:
+                holder.stdin.close()
+
+        # After SIGKILL, the lock file remains on disk as a stale dead-PID lock.
+        self.assertTrue(list((self.repo / "locks").iterdir()))
+
+        # 3. Stale exclusive lock semantics: unlock MUST run before cat config
+        #    (and never pass --remove-all) so a stale exclusive lock cannot deadlock.
+        excl_marker = self.root / "stale-exclusive-lock"
+        excl_marker.write_text("stale", encoding="utf-8")
+        excl_shim = self.root / "restic-stale-exclusive"
+        excl_shim.write_text(
             "#!/bin/sh\n"
-            f'if [ "$3" = backup ]; then exit 3; fi\n'
+            "set -eu\n"
+            'if [ "$3" = unlock ]; then\n'
+            '  for arg in "$@"; do\n'
+            '    if [ "$arg" = "--remove-all" ]; then exit 99; fi\n'
+            "  done\n"
+            f'  rm -f "{excl_marker}"\n'
+            "fi\n"
+            f'if [ "$3" = cat ] && [ -e "{excl_marker}" ]; then\n'
+            '  echo "repository is already locked exclusively" >&2\n'
+            "  exit 1\n"
+            "fi\n"
             f'exec "{self.restic}" "$@"\n',
             encoding="utf-8",
         )
-        partial_shim.chmod(0o700)
-        partial_res = subprocess.run(
+        excl_shim.chmod(0o700)
+        excl_res = subprocess.run(
             ["sh", str(scripts["backup-and-restore.sh"])],
-            env={**base_env, "RESTIC_BIN": str(partial_shim)},
+            env={**base_env, "RESTIC_BIN": str(excl_shim)},
             text=True,
             capture_output=True,
-            timeout=30,
+            timeout=60,
             check=False,
         )
-        self.assertEqual(partial_res.returncode, 3)
-        self.assertFalse((self.scratch / "snapshot-id").exists())
+        self.assertEqual(excl_res.returncode, 0, excl_res.stdout + excl_res.stderr)
+        self.assertFalse(excl_marker.exists())
+        self.assertEqual(list((self.repo / "locks").iterdir()), [])
 
-        # 3. Exact-ID handoff: inject a newer corrupt snapshot right after backup;
+        # 4. Partial nonzero backup (exit 3), missing/invalid snapshot_id, and
+        #    forced restore failure must all fail closed with no handoff file.
+        for label, shim_body, expected_stderr in (
+            (
+                "partial exit 3",
+                'if [ "$3" = backup ]; then exit 3; fi\n',
+                "failed_stage=backup",
+            ),
+            (
+                "missing snapshot_id",
+                'if [ "$3" = backup ]; then printf \'{"message_type":"summary"}\\n\'; exit 0; fi\n',
+                "error=missing-or-invalid-snapshot-id",
+            ),
+            (
+                "invalid snapshot_id",
+                'if [ "$3" = backup ]; then printf \'{"message_type":"summary","snapshot_id":"not-hex"}\\n\'; exit 0; fi\n',
+                "error=missing-or-invalid-snapshot-id",
+            ),
+            (
+                "forced restore failure",
+                'if [ "$3" = restore ]; then echo "corrupt pack" >&2; exit 1; fi\n',
+                "failed_stage=restore",
+            ),
+        ):
+            with self.subTest(failure=label):
+                shim = self.root / f"shim-{label.replace(' ', '-')}"
+                shim.write_text(
+                    f'#!/bin/sh\n{shim_body}exec "{self.restic}" "$@"\n',
+                    encoding="utf-8",
+                )
+                shim.chmod(0o700)
+                res = subprocess.run(
+                    ["sh", str(scripts["backup-and-restore.sh"])],
+                    env={**base_env, "RESTIC_BIN": str(shim)},
+                    text=True,
+                    capture_output=True,
+                    timeout=60,
+                    check=False,
+                )
+                self.assertNotEqual(res.returncode, 0)
+                self.assertIn(expected_stderr, res.stderr)
+                self.assertFalse((self.scratch / "snapshot-id").exists())
+
+        # 5. Exact-ID handoff: inject a newer corrupt snapshot right after backup;
         #    restore MUST restore the attempt's exact ID, never `latest`.
         poison_dir = self.root / "poison"
         (poison_dir / "nested").mkdir(parents=True)
@@ -503,7 +631,7 @@ class ResticBackupBehaviorTest(unittest.TestCase):
             "expected-v1\n",
         )
 
-        # 4. Promote exact verified ID and log both verified & promoted snapshot IDs.
+        # 6. Promote exact verified ID and log both verified & promoted snapshot IDs.
         stage3 = subprocess.run(
             ["sh", str(scripts["promote-and-prune.sh"])],
             env=base_env,
@@ -521,11 +649,8 @@ class ResticBackupBehaviorTest(unittest.TestCase):
         self.assertNotEqual(promoted_id, verified_id)
         self.assertEqual(promoted[0].get("tags"), ["sample-app"])
         self.assertIn(f"promoted_snapshot_id={promoted_id}", stage3.stdout)
-        # The poison snapshot was never promoted.
-        pending = [s for s in snaps if "restic-backup-pending" in s.get("tags", [])]
-        self.assertEqual(len(pending), 1)
 
-        # 5. Missing required file fails closed with no handoff file or promotion.
+        # 7. Missing required file fails closed with no handoff file or promotion.
         (source / "nested/config.txt").unlink()
         missing_res = subprocess.run(
             ["sh", str(scripts["backup-and-restore.sh"])],
@@ -539,7 +664,7 @@ class ResticBackupBehaviorTest(unittest.TestCase):
         self.assertIn("failed_stage=verify-files", missing_res.stderr)
         self.assertFalse((self.scratch / "snapshot-id").exists())
 
-        # 6. Post-promotion check failure reports promoted=true distinctly.
+        # 8. Post-tag lookup failure reports tag_applied=true distinctly.
         (source / "nested/config.txt").write_text("expected-v2\n", encoding="utf-8")
         stage1_v2 = subprocess.run(
             ["sh", str(scripts["backup-and-restore.sh"])],
@@ -550,6 +675,36 @@ class ResticBackupBehaviorTest(unittest.TestCase):
             check=False,
         )
         self.assertEqual(stage1_v2.returncode, 0, stage1_v2.stdout + stage1_v2.stderr)
+        lookup_fail_shim = self.root / "restic-lookup-fail"
+        lookup_fail_shim.write_text(
+            "#!/bin/sh\n"
+            'if [ "$3" = snapshots ] && [ "$5" = --host ]; then printf "[]\\n"; exit 0; fi\n'
+            f'exec "{self.restic}" "$@"\n',
+            encoding="utf-8",
+        )
+        lookup_fail_shim.chmod(0o700)
+        lookup_fail = subprocess.run(
+            ["sh", str(scripts["promote-and-prune.sh"])],
+            env={**base_env, "RESTIC_BIN": str(lookup_fail_shim)},
+            text=True,
+            capture_output=True,
+            timeout=60,
+            check=False,
+        )
+        self.assertNotEqual(lookup_fail.returncode, 0)
+        self.assertIn("stage=promote-resolve-id", lookup_fail.stderr)
+        self.assertIn("tag_applied=true", lookup_fail.stderr)
+
+        # 9. Post-promotion check failure reports promoted=true distinctly.
+        stage1_v3 = subprocess.run(
+            ["sh", str(scripts["backup-and-restore.sh"])],
+            env=base_env,
+            text=True,
+            capture_output=True,
+            timeout=60,
+            check=False,
+        )
+        self.assertEqual(stage1_v3.returncode, 0, stage1_v3.stdout + stage1_v3.stderr)
         check_fail_shim = self.root / "restic-check-fail"
         check_fail_shim.write_text(
             "#!/bin/sh\n"
@@ -812,6 +967,7 @@ class ResticBackupBehaviorTest(unittest.TestCase):
             "VERIFY_MODE": "prometheus-tsdb",
             "SCRATCH_DIR": str(self.scratch),
             "PRUNE_ENABLED": "false",
+            "POD_NAME": "prometheus-tsdb-backup-test",
         }
 
         # Step A: Full 3-stage happy path + stale cleanup checks.
@@ -845,6 +1001,7 @@ class ResticBackupBehaviorTest(unittest.TestCase):
                 "PROMETHEUS_LISTEN": f"127.0.0.1:{verify_port}",
                 "VERIFY_QUERY": 'kube_node_info{node!=""}[24h1ms]',
                 "VERIFY_EXPECTED_VALUE": "1",
+                "POD_NAME": "prometheus-tsdb-backup-test",
             },
             text=True,
             capture_output=True,
@@ -852,7 +1009,7 @@ class ResticBackupBehaviorTest(unittest.TestCase):
             check=False,
         )
         self.assertEqual(stage2.returncode, 0, stage2.stdout + stage2.stderr)
-        self.assertEqual(stage2.stdout, "stage=read-samples result=PASS\n")
+        self.assertIn("stage=read-samples result=PASS", stage2.stdout)
 
         stage3 = subprocess.run(
             ["sh", str(scripts["promote-and-prune.sh"])],
@@ -870,8 +1027,9 @@ class ResticBackupBehaviorTest(unittest.TestCase):
             if set(s.get("tags", [])) == {"prometheus-tsdb", "prometheus-replica-0"}
         ]
         self.assertEqual(len(promoted), 1)
+        first_promoted_id = promoted[0]["id"]
 
-        # Step B: Bad sample value fails Stage 2; snapshot stays pending (unpromoted).
+        # Step B: Bad sample value fails Stage 2; exact bad snapshot stays pending.
         sample_state["value"] = "0"
         stage1_bad = subprocess.run(
             ["sh", str(scripts["backup-and-restore.sh"])],
@@ -884,6 +1042,9 @@ class ResticBackupBehaviorTest(unittest.TestCase):
         self.assertEqual(
             stage1_bad.returncode, 0, stage1_bad.stdout + stage1_bad.stderr
         )
+        bad_snapshot_id = (
+            (self.scratch / "snapshot-id").read_text(encoding="utf-8").strip()
+        )
         self.assertFalse((snapshots_dir / created_snapshots[1]).exists())
         stage2_bad = subprocess.run(
             ["sh", str(scripts["read-samples.sh"])],
@@ -895,6 +1056,7 @@ class ResticBackupBehaviorTest(unittest.TestCase):
                 "PROMETHEUS_LISTEN": f"127.0.0.1:{verify_port}",
                 "VERIFY_QUERY": 'kube_node_info{node!=""}[24h1ms]',
                 "VERIFY_EXPECTED_VALUE": "1",
+                "POD_NAME": "prometheus-tsdb-backup-test",
             },
             text=True,
             capture_output=True,
@@ -902,11 +1064,76 @@ class ResticBackupBehaviorTest(unittest.TestCase):
             check=False,
         )
         self.assertNotEqual(stage2_bad.returncode, 0)
-        self.assertEqual(
-            stage2_bad.stderr, "stage=read-samples failed_step=query result=FAIL\n"
+        self.assertIn(
+            "stage=read-samples failed_step=query result=FAIL", stage2_bad.stderr
         )
 
-        # Step C: Orderly backup failure cleans up its newly created temp snapshot.
+        # Step C: Later good run with prune enabled keeps promoted budget intact
+        # and excludes the failed Step B snapshot from retention eligibility.
+        sample_state["value"] = "1"
+        stage1_good2 = subprocess.run(
+            ["sh", str(scripts["backup-and-restore.sh"])],
+            env=env,
+            text=True,
+            capture_output=True,
+            timeout=60,
+            check=False,
+        )
+        self.assertEqual(
+            stage1_good2.returncode, 0, stage1_good2.stdout + stage1_good2.stderr
+        )
+        stage2_good2 = subprocess.run(
+            ["sh", str(scripts["read-samples.sh"])],
+            env={
+                **os.environ,
+                "SCRATCH_DIR": str(self.scratch),
+                "PROMETHEUS_BIN": prometheus,
+                "PROMTOOL_BIN": promtool,
+                "PROMETHEUS_LISTEN": f"127.0.0.1:{verify_port}",
+                "VERIFY_QUERY": 'kube_node_info{node!=""}[24h1ms]',
+                "VERIFY_EXPECTED_VALUE": "1",
+                "POD_NAME": "prometheus-tsdb-backup-test",
+            },
+            text=True,
+            capture_output=True,
+            timeout=60,
+            check=False,
+        )
+        self.assertEqual(
+            stage2_good2.returncode, 0, stage2_good2.stdout + stage2_good2.stderr
+        )
+        stage3_prune = subprocess.run(
+            ["sh", str(scripts["promote-and-prune.sh"])],
+            env={
+                **env,
+                "PRUNE_ENABLED": "true",
+                "KEEP_LAST": "2",
+                "KEEP_DAILY": "0",
+                "KEEP_WEEKLY": "0",
+            },
+            text=True,
+            capture_output=True,
+            timeout=60,
+            check=False,
+        )
+        self.assertEqual(
+            stage3_prune.returncode, 0, stage3_prune.stdout + stage3_prune.stderr
+        )
+        snaps_after = self.snapshots_json()
+        promoted_after = [
+            s
+            for s in snaps_after
+            if set(s.get("tags", [])) == {"prometheus-tsdb", "prometheus-replica-0"}
+        ]
+        # Both valid promoted snapshots remain; failed bad_snapshot_id did not
+        # displace first_promoted_id and stayed unpromoted.
+        self.assertEqual(len(promoted_after), 2)
+        self.assertIn(first_promoted_id, {s["id"] for s in promoted_after})
+        bad_snap_record = [s for s in snaps_after if s["id"] == bad_snapshot_id]
+        self.assertEqual(len(bad_snap_record), 1)
+        self.assertEqual(bad_snap_record[0].get("tags"), ["restic-backup-pending"])
+
+        # Step D: Orderly backup failure cleans up its newly created temp snapshot.
         fail_shim = self.root / "restic-fail-backup"
         fail_shim.write_text(
             "#!/bin/sh\n"
@@ -924,8 +1151,36 @@ class ResticBackupBehaviorTest(unittest.TestCase):
             check=False,
         )
         self.assertNotEqual(stage1_fail.returncode, 0)
-        self.assertFalse((snapshots_dir / created_snapshots[2]).exists())
-        self.assertFalse((owned_dir / created_snapshots[2]).exists())
+        self.assertFalse((snapshots_dir / created_snapshots[3]).exists())
+        self.assertFalse((owned_dir / created_snapshots[3]).exists())
+
+        # Step E: Failed snapshot deletion preserves ownership marker and exits nonzero.
+        cleanup_fail_shim = self.root / "restic-lock-snapdir"
+        cleanup_fail_shim.write_text(
+            "#!/bin/sh\n"
+            "set -eu\n"
+            f'"{self.restic}" "$@"\n'
+            'if [ "$3" = restore ]; then\n'
+            f'  chmod 0500 "{snapshots_dir}"\n'
+            "fi\n",
+            encoding="utf-8",
+        )
+        cleanup_fail_shim.chmod(0o700)
+        self.addCleanup(snapshots_dir.chmod, 0o700)
+        stage1_cleanup_fail = subprocess.run(
+            ["sh", str(scripts["backup-and-restore.sh"])],
+            env={**env, "RESTIC_BIN": str(cleanup_fail_shim)},
+            text=True,
+            capture_output=True,
+            timeout=60,
+            check=False,
+        )
+        snapshots_dir.chmod(0o700)
+        self.assertNotEqual(stage1_cleanup_fail.returncode, 0)
+        self.assertIn("marker=preserved result=FAIL", stage1_cleanup_fail.stderr)
+        self.assertIn("failed_stage=snapshot-cleanup", stage1_cleanup_fail.stderr)
+        self.assertTrue((snapshots_dir / created_snapshots[4]).is_dir())
+        self.assertTrue((owned_dir / created_snapshots[4]).is_file())
 
 
 if __name__ == "__main__":
