@@ -12,13 +12,12 @@ from workload_contracts import public_path, render_kustomization
 
 ROOT = Path(__file__).resolve().parents[1]
 POD_NAME = 'k8up-restore-test'
-CRON_NAME = {'backup-validation': 'k8up-backup-validation', 'kube-prometheus-stack': 'prometheus-restore-test'}
+CRON_NAME = {'backup-validation': 'k8up-backup-validation'}
 LABEL = 'app.kubernetes.io/name'
 BACKUP = '08-backup-validation'
 PROM = '09-kube-prometheus-stack'
 TARGETS = {
     'backup-validation': (f'{BACKUP}/resources', 'k8up-omv-repository', 'k8up-repository', '256Mi'),
-    'kube-prometheus-stack': (f'{PROM}/restore-test', 'prometheus-k8up-repository', 'prometheus-k8up-repository', '48Gi'),
 }
 
 
@@ -57,7 +56,7 @@ class RestoreTestManifests(unittest.TestCase):
                 self.assertLessEqual(job['activeDeadlineSeconds'], 7200)
                 self.assertGreater(job['ttlSecondsAfterFinished'], 0)
                 self.assertEqual(job['template']['spec']['restartPolicy'], 'Never')
-        self.assertEqual(len(schedules), 2)
+        self.assertEqual(len(schedules), 1)
         self.assertFalse((ROOT / PROM / 'resources/kustomization.yaml').exists())
 
     def test_scratch_and_credential_boundaries(self):

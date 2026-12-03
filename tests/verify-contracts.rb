@@ -596,16 +596,13 @@ class PlatformContractTest < Minitest::Test
 
     monitoring = chart_values("09-kube-prometheus-stack/app.yml")
     assert_equal true, monitoring.dig("prometheus", "prometheusSpec", "enableAdminAPI")
-    documents = yaml_documents(INFRA / "09-kube-prometheus-stack/resources/prometheus-snapshot.yaml")
-    contract = documents.find { |document| document["kind"] == "ConfigMap" }
-    pre_backup = documents.find { |document| document["kind"] == "PreBackupPod" }
-    assert contract
-    assert pre_backup
-    assert_equal "/usr/local/bin/python /tools/snapshot.py", pre_backup.dig("spec", "backupCommand")
-    assert_includes contract.dig("data", "snapshot.py"), "/api/v1/admin/tsdb/snapshot"
-    assert_includes contract.dig("data", "snapshot.py"), "tarfile.open"
-    refute_includes contract.dig("data", "snapshot.py"), "shutil.rmtree"
-    assert_match(/@sha256:[0-9a-f]{64}\z/, pre_backup.dig("spec", "pod", "spec", "containers", 0, "image"))
+    monitoring_app = YAML.load_file(INFRA / "09-kube-prometheus-stack/app.yml")
+    restic_source = monitoring_app.dig("spec", "sources").find { |source| source["path"] == "charts/restic-backup" }
+    assert restic_source
+    assert_equal "prometheus-tsdb", restic_source.dig("helm", "valuesObject", "source", "mode")
+    assert_equal true, restic_source.dig("helm", "valuesObject", "retention", "pruneEnabled")
+    refute (INFRA / "09-kube-prometheus-stack/resources/prometheus-snapshot.yaml").exist?
+    refute (INFRA / "09-kube-prometheus-stack/resources/prometheus-backup-pipeline.yaml").exist?
     runbook = (INFRA / "docs/prometheus-tsdb-backup-runbook.md").read
     assert_includes runbook, "Completed=True"
     assert_includes runbook, "reason=Succeeded"
