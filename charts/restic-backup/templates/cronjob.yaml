@@ -1,0 +1,297 @@
+{{- include "restic-backup.validate" . -}}
+{{- /* --- 1. Resolve identity, paths, and stage configuration --- */ -}}
+{{- $jobName          := include "restic-backup.name" . -}}
+{{- $namespace        := include "restic-backup.namespace" . -}}
+{{- $serviceAccount   := include "restic-backup.serviceAccountName" . -}}
+{{- $sourceMountPath  := include "restic-backup.sourceMountPath" . -}}
+{{- $promoteTagsCsv   := include "restic-backup.promoteTagsCsv" . -}}
+{{- $repo             := .Values.repository -}}
+{{- $source           := .Values.source -}}
+{{- $restore          := .Values.restoreTest -}}
+{{- $scratch          := $restore.scratch -}}
+{{- $verify           := $restore.verify -}}
+{{- $retention        := .Values.retention -}}
+{{- $pod              := .Values.pod -}}
+{{- $scriptsChecksum  := (printf "%s\n%s\n%s" (.Files.Get "scripts/backup-and-restore.sh") (.Files.Get "scripts/promote-and-prune.sh") (.Files.Get "scripts/read-samples.sh")) | sha256sum -}}
+
+{{- /* --- 2. Render 3-stage fail-closed CronJob --- */ -}}
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: {{ $jobName }}
+  namespace: {{ $namespace }}
+spec:
+  schedule: {{ .Values.schedule | quote }}
+  timeZone: {{ .Values.timeZone | quote }}
+  suspend: {{ .Values.suspend }}
+  concurrencyPolicy: Forbid
+  startingDeadlineSeconds: {{ .Values.startingDeadlineSeconds }}
+  successfulJobsHistoryLimit: {{ .Values.successfulJobsHistoryLimit }}
+  failedJobsHistoryLimit: {{ .Values.failedJobsHistoryLimit }}
+  jobTemplate:
+    spec:
+      backoffLimit: {{ .Values.backoffLimit }}
+      activeDeadlineSeconds: {{ .Values.activeDeadlineSeconds }}
+      ttlSecondsAfterFinished: {{ .Values.ttlSecondsAfterFinished }}
+      template:
+        metadata:
+          labels:
+            app.kubernetes.io/name: {{ $jobName }}
+            {{- with $pod.labels }}
+            {{- toYaml . | nindent 12 }}
+            {{- end }}
+          annotations:
+            checksum/scripts: {{ $scriptsChecksum | quote }}
+            {{- with $pod.annotations }}
+            {{- toYaml . | nindent 12 }}
+            {{- end }}
+        spec:
+          serviceAccountName: {{ $serviceAccount }}
+          automountServiceAccountToken: false
+          enableServiceLinks: false
+          restartPolicy: Never
+          {{- with $pod.nodeSelector }}
+          nodeSelector:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+          {{- if and $source.targetPodLabels (gt (len $source.targetPodLabels) 0) }}
+          affinity:
+            podAffinity:
+              requiredDuringSchedulingIgnoredDuringExecution:
+                - labelSelector:
+                    matchLabels:
+                      {{- toYaml $source.targetPodLabels | nindent 22 }}
+                  topologyKey: kubernetes.io/hostname
+          {{- end }}
+          securityContext:
+            {{- toYaml $pod.securityContext | nindent 12 }}
+          initContainers:
+            {{- /* --- Stage 1: preflight, capture, backup, exact-ID restore --- */}}
+            - name: backup-and-restore
+              image: {{ .Values.images.restic | quote }}
+              command:
+                - /bin/sh
+                - /scripts/backup-and-restore.sh
+              terminationMessagePolicy: FallbackToLogsOnError
+              env:
+                - name: GOGC
+                  value: {{ $pod.gogc | quote }}
+                - name: TMPDIR
+                  value: /scratch/tmp
+                - name: SCRATCH_DIR
+                  value: /scratch
+                - name: RESTIC_REPOSITORY
+                  value: {{ $repo.local.mountPath | quote }}
+                - name: RESTIC_HOST
+                  value: {{ $repo.host | quote }}
+                - name: RESTIC_PASSWORD
+                  valueFrom:
+                    secretKeyRef:
+                      name: {{ $repo.passwordSecret.name | quote }}
+                      key: {{ $repo.passwordSecret.key | quote }}
+                - name: SOURCE_MODE
+                  value: {{ $source.mode | quote }}
+                - name: SOURCE_PATH
+                  value: {{ $sourceMountPath | quote }}
+                - name: PENDING_TAG
+                  value: {{ $retention.pendingTag | quote }}
+                - name: VERIFY_MODE
+                  value: {{ $verify.mode | quote }}
+                {{- if eq $source.mode "prometheus-tsdb" }}
+                - name: PROMETHEUS_ADMIN_URL
+                  value: {{ $source.prometheus.adminUrl | quote }}
+                - name: PROMETHEUS_SNAPSHOTS_SUBDIR
+                  value: {{ $source.prometheus.snapshotsSubdir | quote }}
+                - name: PROMETHEUS_SKIP_HEAD
+                  value: {{ $source.prometheus.skipHead | quote }}
+                - name: PROMETHEUS_STALE_MINUTES
+                  value: {{ $source.prometheus.staleSnapshotMinutes | quote }}
+                - name: PROMETHEUS_SNAPSHOT_TIMEOUT
+                  value: {{ $source.prometheus.snapshotTimeoutSeconds | quote }}
+                {{- end }}
+              resources:
+                {{- toYaml $pod.resources.backup | nindent 16 }}
+              securityContext:
+                allowPrivilegeEscalation: false
+                readOnlyRootFilesystem: true
+                capabilities:
+                  drop:
+                    - ALL
+              volumeMounts:
+                - name: repository
+                  mountPath: {{ $repo.local.mountPath | quote }}
+                  readOnly: false
+                - name: source
+                  mountPath: {{ $sourceMountPath | quote }}
+                  {{- if $source.subPath }}
+                  subPath: {{ $source.subPath | quote }}
+                  {{- end }}
+                  readOnly: {{ $source.readOnly }}
+                - name: scratch
+                  mountPath: /scratch
+                  readOnly: false
+                - name: scripts
+                  mountPath: /scripts
+                  readOnly: true
+            {{- /* --- Stage 2: workload verifier (isolated from repository and credentials) --- */}}
+            {{- if eq $verify.mode "prometheus-tsdb" }}
+            - name: verify
+              image: {{ .Values.images.prometheus | quote }}
+              command:
+                - /bin/sh
+                - /scripts/read-samples.sh
+              terminationMessagePolicy: FallbackToLogsOnError
+              env:
+                - name: TMPDIR
+                  value: /scratch/tmp
+                - name: SCRATCH_DIR
+                  value: /scratch
+                - name: VERIFY_QUERY
+                  value: {{ $verify.prometheus.query | quote }}
+                - name: VERIFY_EXPECTED_VALUE
+                  value: {{ $verify.prometheus.expectedValue | quote }}
+                - name: READY_TIMEOUT_SECONDS
+                  value: {{ $verify.prometheus.readyTimeoutSeconds | quote }}
+                - name: QUERY_TIMEOUT_SECONDS
+                  value: {{ $verify.prometheus.queryTimeoutSeconds | quote }}
+              resources:
+                {{- toYaml $verify.prometheus.resources | nindent 16 }}
+              securityContext:
+                allowPrivilegeEscalation: false
+                readOnlyRootFilesystem: true
+                capabilities:
+                  drop:
+                    - ALL
+              volumeMounts:
+                - name: scratch
+                  mountPath: /scratch
+                  readOnly: false
+                - name: scripts
+                  mountPath: /scripts
+                  readOnly: true
+            {{- else if eq $verify.mode "custom" }}
+            - name: verify
+              image: {{ $verify.custom.image | quote }}
+              command:
+                {{- toYaml $verify.custom.command | nindent 16 }}
+              {{- with $verify.custom.args }}
+              args:
+                {{- toYaml . | nindent 16 }}
+              {{- end }}
+              terminationMessagePolicy: FallbackToLogsOnError
+              env:
+                - name: TMPDIR
+                  value: /scratch/tmp
+                - name: SCRATCH_DIR
+                  value: /scratch
+                {{- with $verify.custom.env }}
+                {{- toYaml . | nindent 16 }}
+                {{- end }}
+              resources:
+                {{- toYaml $verify.custom.resources | nindent 16 }}
+              securityContext:
+                allowPrivilegeEscalation: false
+                readOnlyRootFilesystem: true
+                capabilities:
+                  drop:
+                    - ALL
+              volumeMounts:
+                - name: scratch
+                  mountPath: /scratch
+                  readOnly: false
+                - name: scripts
+                  mountPath: /scripts
+                  readOnly: true
+            {{- end }}
+          containers:
+            {{- /* --- Stage 3: promote exact verified snapshot, check repo, scoped retention --- */}}
+            - name: promote-and-prune
+              image: {{ .Values.images.restic | quote }}
+              command:
+                - /bin/sh
+                - /scripts/promote-and-prune.sh
+              terminationMessagePolicy: FallbackToLogsOnError
+              env:
+                - name: GOGC
+                  value: {{ $pod.gogc | quote }}
+                - name: TMPDIR
+                  value: /scratch/tmp
+                - name: SCRATCH_DIR
+                  value: /scratch
+                - name: RESTIC_REPOSITORY
+                  value: {{ $repo.local.mountPath | quote }}
+                - name: RESTIC_HOST
+                  value: {{ $repo.host | quote }}
+                - name: RESTIC_PASSWORD
+                  valueFrom:
+                    secretKeyRef:
+                      name: {{ $repo.passwordSecret.name | quote }}
+                      key: {{ $repo.passwordSecret.key | quote }}
+                - name: PENDING_TAG
+                  value: {{ $retention.pendingTag | quote }}
+                - name: PROMOTE_TAGS
+                  value: {{ $promoteTagsCsv | quote }}
+                - name: CHECK_DATA_SUBSET
+                  value: {{ $retention.checkDataSubset | quote }}
+                - name: PRUNE_ENABLED
+                  value: {{ $retention.pruneEnabled | quote }}
+                - name: KEEP_DAILY
+                  value: {{ $retention.keepDaily | quote }}
+                - name: KEEP_WEEKLY
+                  value: {{ $retention.keepWeekly | quote }}
+                - name: KEEP_MONTHLY
+                  value: {{ $retention.keepMonthly | quote }}
+                - name: KEEP_LAST
+                  value: {{ $retention.keepLast | quote }}
+              resources:
+                {{- toYaml $pod.resources.promote | nindent 16 }}
+              securityContext:
+                allowPrivilegeEscalation: false
+                readOnlyRootFilesystem: true
+                capabilities:
+                  drop:
+                    - ALL
+              volumeMounts:
+                - name: repository
+                  mountPath: {{ $repo.local.mountPath | quote }}
+                  readOnly: false
+                - name: scratch
+                  mountPath: /scratch
+                  readOnly: false
+                - name: scripts
+                  mountPath: /scripts
+                  readOnly: true
+          volumes:
+            - name: repository
+              persistentVolumeClaim:
+                claimName: {{ $repo.local.claimName | quote }}
+            - name: source
+              persistentVolumeClaim:
+                claimName: {{ $source.claimName | quote }}
+                readOnly: {{ $source.readOnly }}
+            - name: scratch
+              {{- if eq $scratch.type "ephemeralPvc" }}
+              ephemeral:
+                volumeClaimTemplate:
+                  metadata:
+                    annotations:
+                      k8up.io/backup: "false"
+                  spec:
+                    storageClassName: {{ $scratch.storageClassName | quote }}
+                    accessModes:
+                      - ReadWriteOnce
+                    resources:
+                      requests:
+                        storage: {{ $scratch.size | quote }}
+              {{- else }}
+              {{- if $scratch.emptyDirSizeLimit }}
+              emptyDir:
+                sizeLimit: {{ $scratch.emptyDirSizeLimit | quote }}
+              {{- else }}
+              emptyDir: {}
+              {{- end }}
+              {{- end }}
+            - name: scripts
+              configMap:
+                name: {{ $jobName }}-scripts
+                defaultMode: 0444

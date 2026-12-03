@@ -1,0 +1,66 @@
+{{- include "restic-backup.validate" . -}}
+{{- $netpol := default (dict) .Values.networkPolicy -}}
+{{- if $netpol.enabled }}
+  {{- /* --- 1. Resolve policy identity and Ambient mesh settings --- */ -}}
+  {{- $jobName        := include "restic-backup.name" . -}}
+  {{- $namespace      := include "restic-backup.namespace" . -}}
+  {{- $source         := .Values.source -}}
+  {{- $ambientEnabled := $netpol.ambient -}}
+  {{- $dnsServiceCIDR := default "" $netpol.dnsServiceCIDR -}}
+  {{- $prometheusPort := default 9090 $netpol.prometheusPort -}}
+  {{- $hbonePort      := 15008 -}}
+
+  {{- /* --- 2. Render default-deny Ingress and least-privilege Egress --- */ -}}
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ $jobName }}
+  namespace: {{ $namespace }}
+  annotations:
+    argocd.argoproj.io/sync-wave: "-1"
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: {{ $jobName }}
+  policyTypes:
+    - Ingress
+    - Egress
+  ingress: []
+  {{- if or (eq $source.mode "prometheus-tsdb") (gt (len (default (list) $netpol.extraEgress)) 0) }}
+  egress:
+    {{- if eq $source.mode "prometheus-tsdb" }}
+    - to:
+        {{- if $dnsServiceCIDR }}
+        - ipBlock:
+            cidr: {{ $dnsServiceCIDR }}
+        {{- end }}
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: kube-system
+          podSelector:
+            matchLabels:
+              k8s-app: kube-dns
+      ports:
+        - protocol: UDP
+          port: 53
+        - protocol: TCP
+          port: 53
+    - to:
+        - podSelector:
+            matchLabels:
+              {{- toYaml $source.targetPodLabels | nindent 14 }}
+      ports:
+        - protocol: TCP
+          port: {{ $prometheusPort }}
+        {{- if $ambientEnabled }}
+        - protocol: TCP
+          port: {{ $hbonePort }}
+        {{- end }}
+    {{- end }}
+    {{- with $netpol.extraEgress }}
+    {{- toYaml . | nindent 4 }}
+    {{- end }}
+  {{- else }}
+  egress: []
+  {{- end }}
+{{- end }}

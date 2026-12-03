@@ -1,0 +1,24 @@
+{{- include "restic-backup.validate" . -}}
+{{- $jobName    := include "restic-backup.name" . -}}
+{{- $namespace  := include "restic-backup.namespace" . -}}
+{{- $verifyMode := .Values.restoreTest.verify.mode }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ $jobName }}-scripts
+  namespace: {{ $namespace }}
+data:
+  backup-and-restore.sh: |
+{{- .Files.Get "scripts/backup-and-restore.sh" | nindent 4 }}
+  promote-and-prune.sh: |
+{{- .Files.Get "scripts/promote-and-prune.sh" | nindent 4 }}
+  {{- if eq $verifyMode "prometheus-tsdb" }}
+  read-samples.sh: |
+{{- .Files.Get "scripts/read-samples.sh" | nindent 4 }}
+  {{- end }}
+  {{- if eq $verifyMode "files" }}
+  required-files.txt: |
+    {{- range $relPath := .Values.restoreTest.verify.files.required }}
+    {{ $relPath }}
+    {{- end }}
+  {{- end }}

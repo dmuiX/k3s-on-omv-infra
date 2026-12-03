@@ -261,6 +261,68 @@ spec:
     helm:
       valueFiles:
       - $live/infra/kube-prometheus-stack/postgres-values.yml
+  - repoURL: https://github.com/dmuiX/k3s-on-omv-infra.git
+    targetRevision: main
+    path: charts/restic-backup
+    helm:
+      releaseName: prometheus-tsdb-backup
+      valuesObject:
+        name: prometheus-tsdb-backup
+        namespace: kube-prometheus-stack
+        schedule: '15 3 * * *'
+        timeZone: Europe/Berlin
+        suspend: false
+        activeDeadlineSeconds: 3600
+        backoffLimit: 2
+        repository:
+          type: local
+          host: kube-prometheus-stack
+          local:
+            claimName: prometheus-k8up-repository
+          passwordSecret:
+            name: prometheus-k8up-repository
+            key: password
+        source:
+          mode: prometheus-tsdb
+          claimName: prometheus-kube-prometheus-stack-prometheus-db-prometheus-kube-prometheus-stack-prometheus-0
+          mountPath: /prometheus
+          subPath: prometheus-db
+          readOnly: false
+          targetPodLabels:
+            statefulset.kubernetes.io/pod-name: prometheus-kube-prometheus-stack-prometheus-0
+          prometheus:
+            adminUrl: http://prometheus-kube-prometheus-stack-prometheus-0.prometheus-operated.kube-prometheus-stack.svc:9090
+            snapshotsSubdir: snapshots
+            skipHead: false
+            staleSnapshotMinutes: 15
+        restoreTest:
+          scratch:
+            type: ephemeralPvc
+            storageClassName: longhorn-single-node-delete
+            size: 48Gi
+          verify:
+            mode: prometheus-tsdb
+        retention:
+          pendingTag: restic-backup-pending
+          tags:
+          - prometheus-tsdb
+          - prometheus-replica-0
+          pruneEnabled: false
+          keepDaily: 7
+          keepWeekly: 4
+        pod:
+          nodeSelector:
+            monitoring: 'true'
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 1000
+            runAsGroup: 2000
+            fsGroup: 2000
+            supplementalGroups:
+            - 1000
+        networkPolicy:
+          enabled: true
+          ambient: true
   # Stage 2: Live skips this file until VSO acceptance. Do not glob both policies.
   - repoURL: https://github.com/dmuiX/k3s-on-omv-live.git
     targetRevision: main

@@ -34,7 +34,7 @@ class PrometheusBackupPipelineTest(unittest.TestCase):
             self.assertNotIn("secrets", rule["resources"])
 
         cron = by_kind["CronJob"]["spec"]
-        self.assertIs(cron["suspend"], False)
+        self.assertIs(cron["suspend"], True)
         self.assertEqual(cron["timeZone"], "Europe/Berlin")
         self.assertEqual(cron["concurrencyPolicy"], "Forbid")
         pod = cron["jobTemplate"]["spec"]["template"]

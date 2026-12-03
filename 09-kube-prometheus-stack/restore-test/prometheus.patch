@@ -4,7 +4,9 @@ metadata:
   name: prometheus-restore-test
 spec:
   schedule: '45 5 * * *'
-  suspend: false
+  # Suspended during cutover to charts/restic-backup (prometheus-tsdb-backup),
+  # which performs exact-ID restore and PromQL sample verification inline before promoting.
+  suspend: true
   jobTemplate:
     spec:
       template:
