@@ -28,7 +28,7 @@ jobs:
       upload-sarif: true
       zizmor-advanced-security: true
       enable-guarddog: true
-      scan-changed-manifest-images: true
+      enable-manifest-image-scan: true
       sbom-pathspecs: "*.yml *.yaml *.py"
 
   changes:

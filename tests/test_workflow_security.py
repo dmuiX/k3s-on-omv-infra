@@ -174,13 +174,13 @@ class WorkflowSecurityContractTest(unittest.TestCase):
             "zizmor-advanced-security",
             "enable-actionlint",
             "enable-guarddog",
-            "scan-changed-manifest-images",
+            "enable-manifest-image-scan",
             "sbom-pathspecs",
             "scripts-ref",
         ):
             self.assertIn(expected, inputs)
         self.assertIn("actionlint", workflow["jobs"])
-        self.assertIs(inputs["scan-changed-manifest-images"].get("default"), False)
+        self.assertIs(inputs["enable-manifest-image-scan"].get("default"), False)
         self.assertEqual(inputs["scripts-ref"].get("default"), "")
         zizmor_perms = workflow["jobs"]["zizmor"]["permissions"]
         self.assertEqual(zizmor_perms.get("actions"), "read")

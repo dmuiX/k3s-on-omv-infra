@@ -27,7 +27,7 @@ on:
         description: Path to requirements file for GuardDog
         type: string
         default: tests/requirements-ci.txt
-      scan-changed-manifest-images:
+      enable-manifest-image-scan:
         description: Generate CycloneDX SBOMs for changed container image digests in YAML manifests on PRs
         type: boolean
         default: false
@@ -150,7 +150,7 @@ jobs:
 
   manifest-image-scan:
     name: Manifest Image SBOM Scan (Trivy + OSV)
-    if: ${{ github.event_name == 'pull_request' && inputs.scan-changed-manifest-images == true }}
+    if: ${{ github.event_name == 'pull_request' && inputs.enable-manifest-image-scan == true }}
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
