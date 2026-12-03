@@ -340,9 +340,9 @@ class ResticBackupChartContractTest(unittest.TestCase):
                 f"quay.io/prometheus/prometheus:{tools_lock[tool_name]['version']}",
             )
 
-        # Promote container keeps pruneEnabled=false during initial acceptance.
+        # Promote container enables scoped retention pruning after acceptance.
         promote_env = {e["name"]: e.get("value") for e in main_containers[0]["env"]}
-        self.assertEqual(promote_env["PRUNE_ENABLED"], "false")
+        self.assertEqual(promote_env["PRUNE_ENABLED"], "true")
         self.assertEqual(
             promote_env["PROMOTE_TAGS"], "prometheus-tsdb,prometheus-replica-0"
         )
@@ -365,13 +365,12 @@ class ResticBackupChartContractTest(unittest.TestCase):
             not_principals,
         )
 
-        # Legacy Prometheus writers are suspended during cutover.
-        self.assertIs(
-            by_key["CronJob", "prometheus-backup-pipeline"]["spec"]["suspend"], True
-        )
-        self.assertIs(
-            by_key["CronJob", "prometheus-restore-test"]["spec"]["suspend"], True
-        )
+        # Legacy Prometheus K8up writers and restore-test are retired.
+        self.assertNotIn(("CronJob", "prometheus-backup-pipeline"), by_key)
+        self.assertNotIn(("CronJob", "prometheus-restore-test"), by_key)
+        self.assertNotIn(("PreBackupPod", "prometheus-tsdb-snapshot"), by_key)
+        # VSO repository credentials remain intact for charts/restic-backup.
+        self.assertIn(("VaultStaticSecret", "prometheus-k8up-repository"), by_key)
 
 
 class ResticBackupBehaviorTest(unittest.TestCase):

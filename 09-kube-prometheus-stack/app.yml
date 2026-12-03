@@ -244,9 +244,6 @@ spec:
     path: 09-kube-prometheus-stack/resources
   - repoURL: https://github.com/dmuiX/k3s-on-omv-infra.git
     targetRevision: main
-    path: 09-kube-prometheus-stack/restore-test
-  - repoURL: https://github.com/dmuiX/k3s-on-omv-infra.git
-    targetRevision: main
     path: adapters/credential-custody
   - repoURL: https://github.com/dmuiX/k3s-on-omv-live.git
     targetRevision: main
@@ -271,8 +268,6 @@ spec:
         namespace: kube-prometheus-stack
         schedule: '15 3 * * *'
         timeZone: Europe/Berlin
-        # Schedule active after manual acceptance; keep pruneEnabled: false until
-        # first scheduled run succeeds cleanly.
         suspend: false
         activeDeadlineSeconds: 3600
         backoffLimit: 2
@@ -309,7 +304,7 @@ spec:
           tags:
           - prometheus-tsdb
           - prometheus-replica-0
-          pruneEnabled: false
+          pruneEnabled: true
           keepDaily: 7
           keepWeekly: 4
         pod:
