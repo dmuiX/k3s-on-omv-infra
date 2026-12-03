@@ -141,7 +141,7 @@ jobs:
           persist-credentials: false
 
       - name: Set up uv
-        uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
 
       - name: Scan CI Python dependencies with GuardDog
         env:
@@ -186,7 +186,7 @@ jobs:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
           SBOM_PATHSPECS: ${{ inputs.sbom-pathspecs || '*.yml *.yaml' }}
-          TRIVY_IMAGE: ghcr.io/aquasecurity/trivy@sha256:8f6bb947dbc528902e11f2f5be52f7b519f6a39d5d148f41166f2040499768fb
+          TRIVY_IMAGE: ghcr.io/aquasecurity/trivy@sha256:6c905f47039ccead7e05e9c452b9a880e02d5a410d7eb6b70fa71fd9f7f54a36
           OSV_IMAGE: ghcr.io/google/osv-scanner@sha256:a70ffffc2bfd33482953e5d6b64c6fcdb30239717a07b0f0d3ab2859ce3e4cde
           SCRIPT_PATH: ${{ github.repository == 'dmuiX/k3s-on-omv-infra' && '.github/scripts/image_sbom_scan.py' || '.infra-security-scripts/.github/scripts/image_sbom_scan.py' }}
         run: python3 "$SCRIPT_PATH"

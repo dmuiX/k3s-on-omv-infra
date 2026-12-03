@@ -38,6 +38,6 @@ metadata:
   annotations:
     argocd.argoproj.io/sync-wave: "0"
 spec:
-  package: xpkg.upbound.io/upbound/provider-vault@sha256:8eae97550673bbd0ae159edef1fb0708f9d2deb84c85726ec812ecd87a44c87c
+  package: xpkg.upbound.io/upbound/provider-vault@sha256:7b992acb777f04367f8acb98089aa5cb12e1222fb719c6c8b4fc196a661daa4f
   runtimeConfigRef:
     name: provider-vault

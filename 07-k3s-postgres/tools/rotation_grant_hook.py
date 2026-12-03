@@ -5,7 +5,10 @@ import re
 from dataclasses import dataclass
 from typing import Any
 
-K3S_IMAGE = "rancher/k3s:v1.37.1-k3s1@sha256:ca7f37d993d82ef0dcdcfecb2e0e2618ea541dbaffc620c8cedebe01a82acd0d"
+K3S_IMAGE = (
+    "rancher/k3s:v1.37.3-k3s1"
+    "@sha256:80bfd663457d6bab8f12c97a6023bd681ceca2a3e9de8279e995665a33a2b956"
+)
 DNS_LABEL = re.compile(r"[a-z0-9](?:[-a-z0-9]{0,61}[a-z0-9])?\Z")
 UID = re.compile(r"[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}\Z")
 SYSTEM_ID = re.compile(r"[1-9][0-9]{0,19}\Z")
