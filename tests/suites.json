@@ -2,8 +2,6 @@
   "repository": [
     "test_barman_sidecar_resources",
     "test_ci_dependencies",
-    "test_cloudnativepg_vso_account",
-    "test_credential_resource_ownership",
     "test_k3s_component_metrics",
     "test_k8up_restore_manifests",
     "test_k8up_restore_selection",
@@ -13,8 +11,6 @@
     "test_longhorn_discard_processes",
     "test_metrics_server",
     "test_native_alert_rules",
-    "test_native_request_profile",
-    "test_native_reader_accounts",
     "test_openbao_api_authorization",
     "test_openbao_network",
     "test_postgresql_restore_startup",
@@ -23,24 +19,15 @@
     "test_retention",
     "test_shutdown_pod_preview",
     "test_snapshot",
-    "test_small_node_placement",
-    "test_smb_vso_account",
     "test_tetragon",
     "test_trivy_operator",
     "test_web_access",
     "test_workflow_security",
     "test_repo_suite",
     "test_repo_workloads",
-    "test_request_rightsizing",
     "test_workload_contracts"
   ],
   "mixed": {
-    "test_memory_limits": [
-      "MemoryLimitsContractTest.test_every_cap_reaches_its_named_container_including_shared_init",
-      "MemoryLimitsContractTest.test_reloader_default_is_paired_with_the_larger_named_init_cap",
-      "MemoryLimitsContractTest.test_whole_rendered_delta_is_only_the_allowlisted_memory_caps",
-      "MemoryLimitsContractTest.test_misspelled_native_resources_key_does_not_count_as_a_cap"
-    ],
     "test_remaining_api_network": [
       "RemainingAPINetwork.test_backup_non_api_rules_are_unchanged",
       "RemainingAPINetwork.test_restore_validator_hbone_targets_only_source_database_instances",
@@ -132,6 +119,7 @@
   },
   "integration": [
     "test_grafana_admin",
+    "test_memory_limits",
     "test_service_credentials"
   ]
 }

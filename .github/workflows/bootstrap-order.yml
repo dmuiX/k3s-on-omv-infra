@@ -94,8 +94,7 @@ jobs:
           files=(tests/ci_dependencies.py tests/repo_suite.py tests/workload_contracts.py
                  tests/test_ci_dependencies.py tests/test_repo_suite.py
                  tests/test_repo_workloads.py tests/test_workload_contracts.py
-                 tests/test_native_request_profile.py tests/test_request_rightsizing.py
-                 tests/test_small_node_placement.py tests/test_memory_limits.py
+                 tests/test_memory_limits.py
                  tests/test_shutdown_pod_preview.py tests/test_tetragon.py
                  tests/test_trivy_operator.py tests/test_kyverno.py
                  tests/test_openbao_api_authorization.py tests/test_restic_backup.py
