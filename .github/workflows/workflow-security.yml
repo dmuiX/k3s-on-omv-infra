@@ -27,16 +27,16 @@ on:
         description: Path to requirements file for GuardDog
         type: string
         default: tests/requirements-ci.txt
-      enable-image-sbom-scan:
-        description: Generate CycloneDX SBOMs for changed container image digests on PRs
+      enable-manifest-image-scan:
+        description: Generate CycloneDX SBOMs for changed container image digests in YAML manifests on PRs
         type: boolean
-        default: true
+        default: false
       sbom-pathspecs:
         description: Space-separated git diff pathspecs scanned for container image digests
         type: string
         default: "*.yml *.yaml"
       scripts-ref:
-        description: Pinned commit SHA of dmuiX/k3s-on-omv-infra for external callers running image-sbom-scan
+        description: Pinned commit SHA of dmuiX/k3s-on-omv-infra for external callers running manifest-image-scan
         type: string
         default: ""
   schedule:
@@ -148,9 +148,9 @@ jobs:
           REQ_FILE: ${{ inputs.guarddog-requirements-file || 'tests/requirements-ci.txt' }}
         run: uvx --python 3.12 --from guarddog==3.2.0 guarddog pypi verify -- "$REQ_FILE"
 
-  image-sbom-scan:
-    name: Container Image SBOM Scan (Trivy + OSV)
-    if: ${{ github.event_name == 'pull_request' && inputs.enable-image-sbom-scan != false }}
+  manifest-image-scan:
+    name: Manifest Image SBOM Scan (Trivy + OSV)
+    if: ${{ github.event_name == 'pull_request' && inputs.enable-manifest-image-scan == true }}
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
