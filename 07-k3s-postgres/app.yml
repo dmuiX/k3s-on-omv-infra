@@ -17,7 +17,7 @@ spec:
       path: 07-k3s-postgres/resources
     - repoURL: 'https://github.com/dmuiX/k3s-on-omv-infra.git'
       targetRevision: main
-      path: adapters/credential-custody
+      path: charts/openbao-secrets-helper
     - repoURL: 'https://github.com/dmuiX/k3s-on-omv-infra.git'
       targetRevision: main
       path: 07-k3s-postgres/retention

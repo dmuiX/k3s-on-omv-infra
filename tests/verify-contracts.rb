@@ -608,7 +608,7 @@ class PlatformContractTest < Minitest::Test
     assert_includes runbook, "reason=Succeeded"
     assert_includes runbook, "keepDaily: 7"
     assert_includes runbook, "keepWeekly: 4"
-    assert_equal %w[credential-custody k8up-restore], (INFRA / "adapters").children.select(&:directory?).map { |path| path.basename.to_s }.sort
+    assert_equal %w[k8up-restore], (INFRA / "adapters").children.select(&:directory?).map { |path| path.basename.to_s }.sort
     assert_equal 1, (INFRA / "adapters").glob("**/*.py").length
   end
 
@@ -775,7 +775,7 @@ class PlatformContractTest < Minitest::Test
     manifest, store = stores.first
     assert_equal INFRA / "07-k3s-postgres/resources/objectstore.yaml", manifest
     sources = application(INFRA / "07-k3s-postgres/app.yml").dig("spec", "sources")
-    assert_equal ["07-k3s-postgres/resources", "adapters/credential-custody",
+    assert_equal ["07-k3s-postgres/resources", "charts/openbao-secrets-helper",
                   "07-k3s-postgres/retention", "infra/k3s-postgres"], sources.map { |s| s.fetch("path") }
     refute sources.any? { |source| source.key?("helm") || source.key?("ref") }
     assert_equal "barmancloud.cnpg.io/v1", store["apiVersion"]

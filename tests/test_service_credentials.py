@@ -32,9 +32,8 @@ MANIFESTS = {
     'k3s-postgres': INFRA / '07-k3s-postgres/resources/provision-credentials.yaml',
 }
 DOCUMENTS = {name: list(yaml.safe_load_all(path.read_text())) for name, path in MANIFESTS.items()}
-MANIFEST = INFRA / 'adapters/credential-custody/resources.yaml'
-SCRIPT = next(d['data']['credential_helpers.py'] for d in yaml.safe_load_all(MANIFEST.read_text())
-              if d['kind'] == 'ConfigMap')
+MANIFEST = INFRA / 'charts/openbao-secrets-helper/files/openbao_secrets_helper.py'
+SCRIPT = MANIFEST.read_text()
 BINARY = os.environ.get('OPENBAO_TEST_BINARY')
 
 
@@ -228,7 +227,7 @@ class ServiceCredentialContracts(unittest.TestCase):
         helper = module()
         m = types.ModuleType('radar_provision')
         script = next(d['data']['provision.py'] for d in DOCUMENTS['radar'] if d['kind'] == 'ConfigMap')
-        with patch.dict(sys.modules, {'credential_helpers': helper}):
+        with patch.dict(sys.modules, {'openbao_secrets_helper': helper}):
             exec(compile(script, '<radar-provision>', 'exec'), m.__dict__)
         sensitive = secrets.token_urlsafe(32)
         with patch.object(m.subprocess, 'run', return_value=subprocess.CompletedProcess(
@@ -406,7 +405,7 @@ class ServiceCredentialOpenBao(unittest.TestCase):
         for name, path in paths.items():
             script = next(d['data']['provision.py'] for d in DOCUMENTS[name] if d['kind'] == 'ConfigMap')
             entrypoint = types.ModuleType(name + '_provision')
-            with patch.dict(sys.modules, {'credential_helpers': self.m}):
+            with patch.dict(sys.modules, {'openbao_secrets_helper': self.m}):
                 exec(compile(script, '<' + name + '-provision>', 'exec'), entrypoint.__dict__)
             with patch.object(entrypoint, 'login', return_value=self.job_tokens[name]):
                 with contextlib.redirect_stdout(io.StringIO()):

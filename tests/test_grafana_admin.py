@@ -45,7 +45,7 @@ class GrafanaAdmin(unittest.TestCase):
             for variable, key in keys.items():
                 self.assertEqual(env[variable]['valueFrom']['secretKeyRef'],
                                  {'name': 'grafana-admin', 'key': key})
-        self.assertIn('adapters/credential-custody', [s.get('path') for s in app['spec']['sources']])
+        self.assertIn('charts/openbao-secrets-helper', [s.get('path') for s in app['spec']['sources']])
 
     def test_chart_service_account_is_reused_for_read_only_vso_not_provisioning(self):
         app = yaml.safe_load((INFRA / '09-kube-prometheus-stack/app.yml').read_text())
@@ -121,7 +121,7 @@ class GrafanaAdmin(unittest.TestCase):
                          'grafana-admin-provisioner')
         pod = job['spec']['template']['spec']
         self.assertEqual([v['configMap']['name'] for v in pod['volumes'] if 'configMap' in v],
-                         ['grafana-admin-provisioner', 'credential-custody'])
+                         ['grafana-admin-provisioner', 'openbao-secrets-helper'])
         self.assertEqual([s['serviceAccountToken']['audience'] for v in pod['volumes']
                           for s in v.get('projected', {}).get('sources', []) if 'serviceAccountToken' in s],
                          ['vault://grafana-admin-provisioner'])
@@ -136,7 +136,7 @@ class GrafanaAdmin(unittest.TestCase):
         helper = module()
         entrypoint = types.ModuleType('grafana_provision')
         script = next(d['data']['provision.py'] for d in DOCUMENTS['grafana'] if d['kind'] == 'ConfigMap')
-        with patch.dict(sys.modules, {'credential_helpers': helper}):
+        with patch.dict(sys.modules, {'openbao_secrets_helper': helper}):
             exec(compile(script, '<grafana-provision>', 'exec'), entrypoint.__dict__)
         store = {}
 

@@ -18,8 +18,8 @@ import yaml
 
 INFRA = Path(__file__).resolve().parents[1]
 CHART = INFRA / "charts/web-access"
+HELPER_CHART = INFRA / "charts/openbao-secrets-helper"
 FIXTURE = INFRA / "tests/fixtures/web-access/full-stack-values.yaml"
-CUSTODY_ADAPTER = INFRA / "adapters/credential-custody/resources.yaml"
 ISSUER_BASE = "https://openbao.example.invalid:9443/v1/identity/oidc/provider"
 BACKCHANNEL_BASE = (
     "http://openbao-active.openbao.svc.cluster.local:8200/v1/identity/oidc/provider"
@@ -125,7 +125,6 @@ class WebAccessChartTests(unittest.TestCase):
                 "OidcClient",
                 "OidcProvider",
                 "ConfigMap",
-                "ConfigMap",
                 "Deployment",
                 "Service",
                 "ServiceAccount",
@@ -230,25 +229,63 @@ class WebAccessChartTests(unittest.TestCase):
             "vault://example-app-oidc-provisioner",
         )
 
-    def test_credential_custody_matches_adapter_byte_for_byte(self) -> None:
-        docs = render_docs(base_full_stack())
-        configmaps = {cm["metadata"]["name"]: cm for cm in by_kind(docs, "ConfigMap")}
-        rendered = configmaps["credential-custody"]
-        adapter = yaml.safe_load(CUSTODY_ADAPTER.read_text(encoding="utf-8"))
-        self.assertEqual(rendered["metadata"]["name"], adapter["metadata"]["name"])
-        self.assertEqual(
-            rendered["metadata"]["annotations"], adapter["metadata"]["annotations"]
+    def test_openbao_secrets_helper_chart_lints_and_renders_source_file(self) -> None:
+        lint = subprocess.run(
+            ["helm", "lint", str(HELPER_CHART), "--strict"],
+            text=True,
+            capture_output=True,
+            timeout=30,
+            check=False,
         )
+        self.assertEqual(lint.returncode, 0, lint.stdout + lint.stderr)
+        rendered_proc = subprocess.run(
+            [
+                "helm",
+                "template",
+                "openbao-secrets-helper",
+                str(HELPER_CHART),
+                "--namespace",
+                "example-ns",
+            ],
+            text=True,
+            capture_output=True,
+            timeout=30,
+            check=False,
+        )
+        self.assertEqual(rendered_proc.returncode, 0, rendered_proc.stderr)
+        (rendered,) = [
+            doc for doc in yaml.safe_load_all(rendered_proc.stdout) if doc is not None
+        ]
+        self.assertEqual(rendered["kind"], "ConfigMap")
+        self.assertEqual(rendered["metadata"]["name"], "openbao-secrets-helper")
         self.assertEqual(rendered["metadata"]["namespace"], "example-ns")
-        self.assertEqual(rendered["data"], adapter["data"])
+        self.assertEqual(
+            rendered["metadata"]["annotations"],
+            {"argocd.argoproj.io/sync-wave": "-2"},
+        )
+        source_file = (HELPER_CHART / "files/openbao_secrets_helper.py").read_text(
+            encoding="utf-8"
+        )
+        self.assertEqual(rendered["data"], {"openbao_secrets_helper.py": source_file})
 
-    def test_credential_helpers_retries_transient_transport_errors(self) -> None:
-        adapter = yaml.safe_load(CUSTODY_ADAPTER.read_text(encoding="utf-8"))
-        helper = types.ModuleType("credential_helpers")
+        docs = render_docs(base_full_stack())
+        (job,) = by_kind(docs, "Job")
+        helper_volumes = [
+            v["configMap"]["name"]
+            for v in job["spec"]["template"]["spec"]["volumes"]
+            if v["name"] == "helper"
+        ]
+        self.assertEqual(helper_volumes, ["openbao-secrets-helper"])
+
+    def test_openbao_secrets_helper_retries_transient_transport_errors(self) -> None:
+        source_file = (HELPER_CHART / "files/openbao_secrets_helper.py").read_text(
+            encoding="utf-8"
+        )
+        helper = types.ModuleType("openbao_secrets_helper")
         exec(
             compile(
-                adapter["data"]["credential_helpers.py"],
-                "credential_helpers.py",
+                source_file,
+                "openbao_secrets_helper.py",
                 "exec",
             ),
             helper.__dict__,
@@ -320,14 +357,6 @@ class WebAccessChartTests(unittest.TestCase):
         self.assertEqual(exc_info.exception.status, 404)
         self.assertEqual(len(http_calls), 1)
 
-    def test_oidc_credential_helper_can_be_disabled(self) -> None:
-        values = base_full_stack()
-        values["oidc"]["credentialHelper"] = False
-        values["proxy"]["enabled"] = False
-        values["route"]["enabled"] = False
-        docs = render_docs(values)
-        self.assertEqual(by_kind(docs, "ConfigMap"), [])
-
     def test_oidc_only_radar_and_audiobookshelf_profiles(self) -> None:
         radar_values: dict[str, Any] = {
             "name": "radar",
@@ -369,7 +398,7 @@ class WebAccessChartTests(unittest.TestCase):
             client["spec"]["writeConnectionSecretToRef"],
             {"name": "radar-oidc-client", "namespace": "radar"},
         )
-        self.assertEqual(len(by_kind(radar_docs, "ConfigMap")), 1)
+        self.assertEqual(by_kind(radar_docs, "ConfigMap"), [])
 
         abs_values: dict[str, Any] = {
             "name": "audiobookshelf",

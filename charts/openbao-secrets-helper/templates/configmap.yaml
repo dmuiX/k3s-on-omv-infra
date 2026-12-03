@@ -1,0 +1,11 @@
+{{- $namespace := default .Release.Namespace .Values.namespace -}}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ .Values.name }}
+  namespace: {{ $namespace }}
+  annotations:
+    argocd.argoproj.io/sync-wave: {{ .Values.syncWave | quote }}
+data:
+  openbao_secrets_helper.py: |
+{{- .Files.Get "files/openbao_secrets_helper.py" | nindent 4 }}

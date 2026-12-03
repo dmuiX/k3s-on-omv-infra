@@ -16,6 +16,9 @@ spec:
     path: 06-platform/longhorn-config/resources
   - repoURL: https://github.com/dmuiX/k3s-on-omv-infra.git
     targetRevision: main
+    path: charts/openbao-secrets-helper
+  - repoURL: https://github.com/dmuiX/k3s-on-omv-infra.git
+    targetRevision: main
     path: charts/web-access
     helm:
       releaseName: longhorn-web-access

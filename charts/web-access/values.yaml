@@ -26,7 +26,6 @@ route:
 
 oidc:
   enabled: false
-  credentialHelper: true # renders credential-custody ConfigMap when oidc.enabled
   providerConfigName: openbao
   deletionPolicy: Orphan
   # Environment-specific URLs supplied by Live (reused by proxy by default).
