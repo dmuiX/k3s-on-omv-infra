@@ -1,4 +1,5 @@
 """Shared OpenBao Kubernetes auth and create-once (CAS=0) KV v2 secret helper."""
+
 import http.client
 import json
 import os
@@ -35,9 +36,13 @@ class APIError(Failure):
 def request(base, path, token, data=None, context=None):
     headers = {"Content-Type": "application/json"}
     headers["X-Vault-Token" if base == BAO else "Authorization"] = (
-        token if base == BAO else "Bearer " + token)
-    req = urllib.request.Request(base + path, headers=headers,
-        data=None if data is None else json.dumps(data).encode())
+        token if base == BAO else "Bearer " + token
+    )
+    req = urllib.request.Request(
+        base + path,
+        headers=headers,
+        data=None if data is None else json.dumps(data).encode(),
+    )
     for attempt in range(len(RETRY_DELAYS) + 1):
         try:
             with urllib.request.urlopen(req, context=context, timeout=30) as response:
@@ -82,8 +87,9 @@ def ensure(token, path, make, validate):
         expected = {**make(), "managed-by": OWNER}
         validate(expected)
         try:
-            request(BAO, "kv/data/" + path, token,
-                {"options": {"cas": 0}, "data": expected})
+            request(
+                BAO, "kv/data/" + path, token, {"options": {"cas": 0}, "data": expected}
+            )
         except APIError as error:
             if error.status not in (400, 403):
                 raise
@@ -102,7 +108,8 @@ def ensure(token, path, make, validate):
 
 def fields(data, *names):
     if not isinstance(data, dict) or any(
-        not isinstance(data.get(name), str) or not data[name] for name in names):
+        not isinstance(data.get(name), str) or not data[name] for name in names
+    ):
         raise Failure("Required credential fields are missing or malformed")
 
 
@@ -111,8 +118,12 @@ def random_value():
 
 
 def login(role):
-    result = request(BAO, "auth/kubernetes/login", "", {
-        "role": role, "jwt": Path("/var/run/openbao/token").read_text().strip()})
+    result = request(
+        BAO,
+        "auth/kubernetes/login",
+        "",
+        {"role": role, "jwt": Path("/var/run/openbao/token").read_text().strip()},
+    )
     return result["auth"]["client_token"]
 
 
@@ -121,6 +132,12 @@ def run(main):
     try:
         main()
     except Exception as error:
-        print(str(error) if isinstance(error, Failure) else
-              "Credential provisioning failed; sensitive details withheld", file=sys.stderr)
+        print(
+            (
+                str(error)
+                if isinstance(error, Failure)
+                else "Credential provisioning failed; sensitive details withheld"
+            ),
+            file=sys.stderr,
+        )
         sys.exit(1)
