@@ -86,7 +86,7 @@ spec:
                   value: /scratch
                 - name: RESTIC_REPOSITORY
                   value: {{ $repo.local.mountPath | quote }}
-                - name: RESTIC_HOST
+                - name: BACKUP_HOST
                   value: {{ $repo.host | quote }}
                 - name: RESTIC_PASSWORD
                   valueFrom:
@@ -232,7 +232,7 @@ spec:
                   value: /scratch
                 - name: RESTIC_REPOSITORY
                   value: {{ $repo.local.mountPath | quote }}
-                - name: RESTIC_HOST
+                - name: BACKUP_HOST
                   value: {{ $repo.host | quote }}
                 - name: RESTIC_PASSWORD
                   valueFrom:

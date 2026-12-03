@@ -162,7 +162,7 @@ export RESTIC_CACHE_DIR="$SCRATCH_DIR/restic-cache"
 stage="preflight"
 [ -d "${RESTIC_REPOSITORY:-}" ]
 [ -n "${RESTIC_PASSWORD:-}" ]
-[ -n "${RESTIC_HOST:-}" ]
+[ -n "${BACKUP_HOST:-}" ]
 [ -n "${SOURCE_PATH:-}" ]
 # 1. Run stale-only unlock first (opens & authenticates the existing repository itself;
 #    never runs `restic init` and never passes --remove-all). Running unlock before
@@ -257,7 +257,7 @@ stage="backup"
 backup_out="$SCRATCH_DIR/tmp/backup.ndjson"
 "$RESTIC_BIN" --repo "local:$RESTIC_REPOSITORY" backup \
     --json \
-    --host "$RESTIC_HOST" \
+    --host "$BACKUP_HOST" \
     --tag "$PENDING_TAG" \
     "$backup_target" >"$backup_out"
 

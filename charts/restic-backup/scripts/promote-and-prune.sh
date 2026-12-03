@@ -70,7 +70,7 @@ export RESTIC_CACHE_DIR="$SCRATCH_DIR/restic-cache"
 stage="read-handoff"
 [ -d "${RESTIC_REPOSITORY:-}" ]
 [ -n "${RESTIC_PASSWORD:-}" ]
-[ -n "${RESTIC_HOST:-}" ]
+[ -n "${BACKUP_HOST:-}" ]
 [ -n "${PROMOTE_TAGS:-}" ]
 [ -f "$SCRATCH_DIR/snapshot-id" ] && [ ! -L "$SCRATCH_DIR/snapshot-id" ]
 snapshot_id=$(cat "$SCRATCH_DIR/snapshot-id")
@@ -98,7 +98,7 @@ tag_applied="true"
 
 stage="resolve-promoted-id"
 promoted_id=$("$RESTIC_BIN" --repo "local:$RESTIC_REPOSITORY" snapshots --json \
-    --host "$RESTIC_HOST" \
+    --host "$BACKUP_HOST" \
     --tag "$PROMOTE_TAGS" \
     | jq -r --arg orig "$snapshot_id" '[.[] | select(.original == $orig) | .id] | if length == 1 then .[0] else empty end')
 if ! is_hex64 "$promoted_id"; then
@@ -132,10 +132,10 @@ if [ "$keep_total" -le 0 ]; then
 fi
 
 # Intentionally omit --path so legacy archive snapshots and directory snapshots share one retention budget.
-set -- --repo "local:$RESTIC_REPOSITORY" forget --prune --host "$RESTIC_HOST" --tag "$PROMOTE_TAGS" --group-by host
+set -- --repo "local:$RESTIC_REPOSITORY" forget --prune --host "$BACKUP_HOST" --tag "$PROMOTE_TAGS" --group-by host
 if [ "$KEEP_LAST" -gt 0 ]; then set -- "$@" --keep-last "$KEEP_LAST"; fi
 if [ "$KEEP_DAILY" -gt 0 ]; then set -- "$@" --keep-daily "$KEEP_DAILY"; fi
 if [ "$KEEP_WEEKLY" -gt 0 ]; then set -- "$@" --keep-weekly "$KEEP_WEEKLY"; fi
 if [ "$KEEP_MONTHLY" -gt 0 ]; then set -- "$@" --keep-monthly "$KEEP_MONTHLY"; fi
 "$RESTIC_BIN" "$@"
-log_info "stage=prune host=$RESTIC_HOST tags=$PROMOTE_TAGS result=PASS"
+log_info "stage=prune host=$BACKUP_HOST tags=$PROMOTE_TAGS result=PASS"
