@@ -902,7 +902,9 @@ class ResticBackupBehaviorTest(unittest.TestCase):
             check=False,
         )
         self.assertNotEqual(stage2_bad.returncode, 0)
-        self.assertEqual(stage2_bad.stderr, "stage=read-samples result=FAIL\n")
+        self.assertEqual(
+            stage2_bad.stderr, "stage=read-samples failed_step=query result=FAIL\n"
+        )
 
         # Step C: Orderly backup failure cleans up its newly created temp snapshot.
         fail_shim = self.root / "restic-fail-backup"

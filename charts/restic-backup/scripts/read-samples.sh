@@ -8,12 +8,15 @@ SCRATCH_DIR="${SCRATCH_DIR:-/scratch}"
 PROMETHEUS_BIN="${PROMETHEUS_BIN:-/bin/prometheus}"
 PROMTOOL_BIN="${PROMTOOL_BIN:-/bin/promtool}"
 PROMETHEUS_LISTEN="${PROMETHEUS_LISTEN:-127.0.0.1:9090}"
-VERIFY_QUERY="${VERIFY_QUERY:-kube_node_info{node!=\"\"}[24h1ms]}"
+if [ -z "${VERIFY_QUERY:-}" ]; then
+    VERIFY_QUERY='kube_node_info{node!=""}[24h1ms]'
+fi
 VERIFY_EXPECTED_VALUE="${VERIFY_EXPECTED_VALUE:-1}"
 READY_TIMEOUT_SECONDS="${READY_TIMEOUT_SECONDS:-60}"
 QUERY_TIMEOUT_SECONDS="${QUERY_TIMEOUT_SECONDS:-45}"
 
 server=""
+step="init"
 
 cleanup() {
     result=$?
@@ -32,7 +35,7 @@ cleanup() {
     if [ "$result" -eq 0 ]; then
         echo 'stage=read-samples result=PASS'
     else
-        echo 'stage=read-samples result=FAIL' >&2
+        echo "stage=read-samples failed_step=$step result=FAIL" >&2
     fi
     exit "$result"
 }
@@ -40,12 +43,14 @@ cleanup() {
 trap cleanup EXIT
 trap 'exit 1' HUP INT TERM
 
+step="validate-inputs"
 cd "$SCRATCH_DIR"
 [ -d ./tsdb ] && [ ! -L ./tsdb ]
 [ -f ./snapshot-seconds ] && [ ! -L ./snapshot-seconds ]
 read -r seconds <./snapshot-seconds
 case "$seconds" in ''|0*|*[!0-9]*|???????????*) exit 1 ;; esac
 
+step="start-prometheus"
 # No scrape, discovery, rules, or remote endpoints; disable retention on disposable TSDB.
 printf 'storage: {tsdb: {retention: {time: 0s}}}\n' >./prometheus.yml
 "$PROMETHEUS_BIN" \
@@ -56,6 +61,7 @@ printf 'storage: {tsdb: {retention: {time: 0s}}}\n' >./prometheus.yml
     --query.timeout=30s >/dev/null 2>&1 &
 server=$!
 
+step="wait-ready"
 url="http://$PROMETHEUS_LISTEN"
 attempt=0
 until timeout -k 1 2 "$PROMTOOL_BIN" check ready --url="$url" >/dev/null 2>&1; do
@@ -66,6 +72,7 @@ until timeout -k 1 2 "$PROMTOOL_BIN" check ready --url="$url" >/dev/null 2>&1; d
 done
 kill -0 "$server" 2>/dev/null
 
+step="query"
 # Inspect actual stored samples (not resampled points or metadata alone).
 # Match a float sample pair inside a real JSON values array, never text inside a label.
 { timeout -k 1 "$QUERY_TIMEOUT_SECONDS" "$PROMTOOL_BIN" query --format=json instant --time="$seconds" "$url" \
@@ -82,4 +89,5 @@ kill -0 "$server" 2>/dev/null
         }
         NR == 2 && $0 == "query-complete" { complete=1 }
         END { exit !(NR == 2 && sample && complete) }'
+step="server-alive"
 kill -0 "$server" 2>/dev/null
