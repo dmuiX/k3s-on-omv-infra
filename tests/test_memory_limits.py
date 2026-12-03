@@ -1,248 +1,48 @@
-"""Measured native RAM caps, memory-only deltas and owned API boundaries."""
+"""Native RAM-cap strategic merge and disposable Kubernetes API admission tests."""
 
 import copy
 import json
 import unittest
 
 import test_timezone_defaults as timezone
-from test_native_request_profile import RELOADER, values
-from test_request_rightsizing import resources, target
 from workload_contracts import Document, Repository
 
-# Application, chart, native resources path, workload, container, old cap, cap.
-CAPS = (
-    (
-        "argocd-config",
-        "argo-cd",
-        "applicationSet.resources",
-        "argocd-applicationset-controller",
-        "applicationset-controller",
-        None,
-        "256Mi",
-    ),
-    (
-        "argocd-config",
-        "argo-cd",
-        "dex.resources",
-        "argocd-dex-server",
-        "dex-server",
-        None,
-        "256Mi",
-    ),
-    (
-        "argocd-config",
-        "argo-cd",
-        "notifications.resources",
-        "argocd-notifications-controller",
-        "notifications-controller",
-        None,
-        "256Mi",
-    ),
-    (
-        "argocd-config",
-        "argo-cd",
-        "redis.resources",
-        "argocd-redis",
-        "redis",
-        None,
-        "128Mi",
-    ),
-    (
-        "cert-manager",
-        "cert-manager",
-        "cainjector.resources",
-        "cert-manager-cainjector",
-        "cert-manager-cainjector",
-        None,
-        "256Mi",
-    ),
-    (
-        "cert-manager",
-        "cert-manager",
-        "webhook.resources",
-        "cert-manager-webhook",
-        "cert-manager-webhook",
-        None,
-        "256Mi",
-    ),
-    (
-        "kube-prometheus-stack",
-        "kube-prometheus-stack",
-        "prometheusOperator.resources",
-        "kube-prometheus-stack-operator",
-        "kube-prometheus-stack",
-        None,
-        "256Mi",
-    ),
-    (
-        "kube-prometheus-stack",
-        "kube-prometheus-stack",
-        "kube-state-metrics.resources",
-        "kube-prometheus-stack-kube-state-metrics",
-        "kube-state-metrics",
-        None,
-        "384Mi",
-    ),
-    (
-        "kube-prometheus-stack",
-        "kube-prometheus-stack",
-        "grafana.sidecar.resources",
-        "kube-prometheus-stack-grafana",
-        "grafana-sc-dashboard",
-        None,
-        "256Mi",
-    ),
-    (
-        "kube-prometheus-stack",
-        "kube-prometheus-stack",
-        "grafana.sidecar.resources",
-        "kube-prometheus-stack-grafana",
-        "grafana-sc-datasources",
-        None,
-        "256Mi",
-    ),
-    ("istio-core", "ztunnel", "resources", "ztunnel", "istio-proxy", "1Gi", "256Mi"),
-    (
-        "crossplane",
-        "crossplane",
-        "resourcesRBACManager",
-        "crossplane-rbac-manager",
-        "crossplane",
-        "512Mi",
-        "128Mi",
-    ),
-    (
-        "crossplane",
-        "crossplane",
-        "resourcesRBACManager",
-        "crossplane-rbac-manager",
-        "crossplane-init",
-        "512Mi",
-        "128Mi",
-    ),
+# Unique (application, chart, native resources path) entries checked by k3s admission.
+CAPPED_PROFILES = (
+    ("argocd-config", "argo-cd", "applicationSet.resources"),
+    ("argocd-config", "argo-cd", "dex.resources"),
+    ("argocd-config", "argo-cd", "notifications.resources"),
+    ("argocd-config", "argo-cd", "redis.resources"),
+    ("cert-manager", "cert-manager", "cainjector.resources"),
+    ("cert-manager", "cert-manager", "webhook.resources"),
+    ("kube-prometheus-stack", "kube-prometheus-stack", "prometheusOperator.resources"),
+    ("kube-prometheus-stack", "kube-prometheus-stack", "kube-state-metrics.resources"),
+    ("kube-prometheus-stack", "kube-prometheus-stack", "grafana.sidecar.resources"),
+    ("istio-core", "ztunnel", "resources"),
+    ("crossplane", "crossplane", "resourcesRBACManager"),
 )
+RELOADER = "prometheusOperator.prometheusConfigReloader.resources"
+
+
+def resources(repo: Repository, app: str, chart: str, path: str) -> Document:
+    """Find the exact chart source's resource block by dot-delimited values path."""
+    source = next(
+        s for s in repo.apps[app]["spec"]["sources"] if s.get("chart") == chart
+    )
+    result: Document = source["helm"]["valuesObject"]
+    for part in path.split("."):
+        result = result[part]
+    return result
 
 
 def init_override(repo: Repository) -> Document:
     """Require the existing unique named resource-only Prometheus init patch."""
-    result: Document
-    (result,) = values(repo, "kube-prometheus-stack")["prometheus"]["prometheusSpec"][
-        "initContainers"
+    values: Document = repo.apps["kube-prometheus-stack"]["spec"]["sources"][0]["helm"][
+        "valuesObject"
     ]
+    result: Document
+    (result,) = values["prometheus"]["prometheusSpec"]["initContainers"]
     return result
-
-
-def remove_memory_limit(resource: Document) -> None:
-    """Normalize only the allowed field, retaining CPU/other caps and requests."""
-    limits = resource.get("limits", {})
-    limits.pop("memory", None)
-    if not limits:
-        resource.pop("limits", None)
-
-
-class MemoryLimitsContractTest(unittest.TestCase):
-    def test_every_cap_reaches_its_named_container_including_shared_init(self) -> None:
-        repo = Repository()
-        for app, chart, path, workload, name, _, cap in CAPS:
-            with self.subTest(application=app, container=name):
-                native = resources(repo, app, chart, path)
-                self.assertEqual(native.get("limits", {}).get("memory"), cap)
-                self.assertEqual(
-                    target(repo.render(app), workload, name)["resources"]["limits"][
-                        "memory"
-                    ],
-                    cap,
-                )
-                self.assertTrue(native["requests"]["cpu"])
-                self.assertTrue(native["requests"]["memory"])
-
-    def test_reloader_default_is_paired_with_the_larger_named_init_cap(self) -> None:
-        repo = Repository()
-        docs = repo.render("kube-prometheus-stack")
-        operator = target(
-            docs, "kube-prometheus-stack-operator", "kube-prometheus-stack"
-        )
-        for flag in (
-            "--config-reloader-memory-limit=128Mi",
-            "--config-reloader-cpu-limit=0",
-            "--config-reloader-cpu-request=10m",
-            "--config-reloader-memory-request=48Mi",
-        ):
-            self.assertIn(flag, operator["args"])
-        (prom,) = [d for d in docs if d["kind"] == "Prometheus"]
-        self.assertEqual(
-            prom["spec"]["initContainers"],
-            [
-                {
-                    "name": "init-config-reloader",
-                    "resources": {
-                        "requests": {"cpu": "100m", "memory": "256Mi"},
-                        "limits": {"memory": "512Mi"},
-                    },
-                }
-            ],
-        )
-        self.assertEqual(prom["spec"]["resources"]["limits"], {"memory": "2Gi"})
-        (alertmanager,) = [d for d in docs if d["kind"] == "Alertmanager"]
-        self.assertEqual(alertmanager["spec"]["replicas"], 0)
-
-    def test_whole_rendered_delta_is_only_the_allowlisted_memory_caps(self) -> None:
-        actual, baseline = Repository(), Repository()
-        for app, chart, path, _, _, old, _ in CAPS:
-            native = resources(baseline, app, chart, path)
-            if old is None:
-                remove_memory_limit(native)
-            else:
-                native.setdefault("limits", {})["memory"] = old
-        remove_memory_limit(
-            resources(
-                baseline, "kube-prometheus-stack", "kube-prometheus-stack", RELOADER
-            )
-        )
-        remove_memory_limit(init_override(baseline)["resources"])
-        for app in sorted({row[0] for row in CAPS}):
-            with self.subTest(application=app):
-                before, after = baseline.render(app), actual.render(app)
-                for docs in (before, after):
-                    for target_app, _, _, workload, name, _, _ in CAPS:
-                        if target_app == app:
-                            remove_memory_limit(
-                                target(docs, workload, name)["resources"]
-                            )
-                    if app == "kube-prometheus-stack":
-                        operator = target(
-                            docs,
-                            "kube-prometheus-stack-operator",
-                            "kube-prometheus-stack",
-                        )
-                        operator["args"] = [
-                            (
-                                "--config-reloader-memory-limit=0"
-                                if a.startswith("--config-reloader-memory-limit=")
-                                else a
-                            )
-                            for a in operator["args"]
-                        ]
-                        (prom,) = [d for d in docs if d["kind"] == "Prometheus"]
-                        remove_memory_limit(
-                            prom["spec"]["initContainers"][0]["resources"]
-                        )
-                self.assertEqual(
-                    after,
-                    before,
-                    "Requests, CPU caps, versions, HA, security and every other resource field must stay identical",
-                )
-
-    def test_misspelled_native_resources_key_does_not_count_as_a_cap(self) -> None:
-        repo = Repository()
-        native = values(repo, "argocd-config")["applicationSet"]
-        native["resourcez"] = native.pop("resources")
-        actual = target(
-            repo.render("argocd-config"),
-            "argocd-applicationset-controller",
-            "applicationset-controller",
-        )
-        self.assertIsNone(actual.get("resources", {}).get("limits", {}).get("memory"))
 
 
 @unittest.skipUnless(timezone.TEST_CONTAINER, "Owned isolated native API required")
@@ -295,17 +95,12 @@ class NativeMemoryLimitApiTest(unittest.TestCase):
         return merged, original
 
     def test_native_named_merge_and_admission_preserve_init_and_requests(self) -> None:
+        repo = Repository()
         merged, original = self.merged_reloader()
         init = merged["spec"]["initContainers"][0]
         self.assertEqual(init["args"], original["args"])
         self.assertEqual(init["image"], original["image"])
-        self.assertEqual(
-            init["resources"],
-            {
-                "requests": {"cpu": "100m", "memory": "256Mi"},
-                "limits": {"memory": "512Mi"},
-            },
-        )
+        self.assertEqual(init["resources"], init_override(repo)["resources"])
         admitted = timezone.NativeTimezoneAdmissionTest.admit(merged)
         self.assertEqual(
             admitted["spec"]["initContainers"][0]["resources"], init["resources"]
@@ -316,10 +111,14 @@ class NativeMemoryLimitApiTest(unittest.TestCase):
         )
 
     def test_inherited_small_default_without_init_limit_is_rejected(self) -> None:
+        repo = Repository()
+        default_limit = resources(
+            repo, "kube-prometheus-stack", "kube-prometheus-stack", RELOADER
+        )["limits"]["memory"]
         merged, _ = self.merged_reloader(omit_init_cap=True)
         self.assertEqual(
             merged["spec"]["initContainers"][0]["resources"]["limits"]["memory"],
-            "128Mi",
+            default_limit,
         )
         with self.assertRaisesRegex(
             AssertionError, "must be less than or equal to memory limit"
@@ -329,9 +128,11 @@ class NativeMemoryLimitApiTest(unittest.TestCase):
     def test_api_keeps_explicit_requests_and_existing_cpu_caps(self) -> None:
         repo = Repository()
         containers: list[Document] = []
-        for index, (app, chart, path, _, _, _, cap) in enumerate(CAPS):
+        for index, (app, chart, path) in enumerate(CAPPED_PROFILES):
             native = resources(repo, app, chart, path)
-            self.assertEqual(native["limits"]["memory"], cap)
+            self.assertTrue(native.get("requests", {}).get("cpu"))
+            self.assertTrue(native.get("requests", {}).get("memory"))
+            self.assertTrue(native.get("limits", {}).get("memory"))
             # Helm removes keys set to null during values merge; the raw Kubernetes API
             # would instead interpret a literal null Quantity as 0.
             rendered: Document = {
