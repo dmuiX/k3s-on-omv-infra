@@ -46,10 +46,10 @@ Istio is the sole Ambient/Gateway controller; packaged Traefik is disabled. Its 
 | Area | Components and source | Role |
 | --- | --- | --- |
 | Reconciliation | [Argo CD](01-bootstrap/argocd-config/app.yml), [Infra root](infra.yml) | Initial bootstrap hands off to chart-based self-management; sync waves order dependencies |
-| Networking | [Istio](01-bootstrap/istio/app.yml), [Gateway configuration](01-bootstrap/istio-gateway/app.yml) | Ambient mesh and native Gateway API deployment; private listeners/routes come from Live |
+| Networking | [Istio](01-bootstrap/istio/app.yml), [Gateway configuration](01-bootstrap/istio-gateway/app.yml) | Ambient mesh (2-replica HA `istiod` with `podAntiAffinity`) and native Gateway API deployment; private listeners/routes come from Live |
 | Certificates | [cert-manager](02-controllers/cert-manager/app.yml), [issuers](00-letsencrypt-dns01-issuer/app.yml), [DNS credentials](06-platform/letsencrypt-dns01-credentials/app.yml) | ACME DNS-01 certificate integration with Cloudflare |
-| Secrets and identity | [OpenBao](04-openbao/app.yml), [Crossplane](02-controllers/crossplane/app.yml), [provider-vault](03-provider-vault/app.yml), [VSO](02-controllers/vault-secrets-operator/app.yml) | Declarative KV/auth/database/OIDC configuration and scoped secret delivery; no OpenBao PKI |
-| Block storage | [Longhorn](02-controllers/longhorn/app.yml), [late configuration](06-platform/longhorn-config/app.yml) | Encrypted storage classes and consumer-owned UI/OIDC integration; proxy compatibility remains gated |
+| Secrets and identity | [OpenBao](04-openbao/app.yml), [Crossplane](02-controllers/crossplane/app.yml), [provider-vault](03-provider-vault/app.yml), [VSO](02-controllers/vault-secrets-operator/app.yml) | Declarative KV/auth/database/OIDC configuration and VSO-only secret delivery (agent injector disabled); no OpenBao PKI |
+| Block storage | [Longhorn](02-controllers/longhorn/app.yml), [late configuration](06-platform/longhorn-config/app.yml) | Encrypted storage classes and hardened UI/OIDC proxy integration via `charts/web-access` |
 | Databases | [CloudNativePG](02-controllers/cloudnative-pg/app.yml), [Barman Cloud](02-controllers/barman-cloud/app.yml), [database cluster](07-k3s-postgres/app.yml) | PostgreSQL reconciliation, replication, object-store backups and bounded retention support |
 | Backup and restore | [`charts/restic-backup`](charts/restic-backup/), [K8up](02-controllers/k8up/app.yml), [SMB CSI](02-controllers/csi-driver-smb/app.yml), [OpenBao snapshots](06-platform/openbao-backups/app.yml), [validation](08-backup-validation/app.yml) | Separate backup transports, fail-closed exact-ID restore verification and scoped retention contracts |
 | Resource metrics | [Metrics Server](01-bootstrap/metrics-server/app.yml) | Official chart on standard nodes; resource Metrics API for `kubectl top` and HPA, before Istiod |
@@ -58,7 +58,7 @@ Istio is the sole Ambient/Gateway controller; packaged Traefik is disabled. Its 
 | Runtime security | [Tetragon](02-controllers/tetragon/app.yml) | eBPF-based runtime observability and audit-only TracingPolicies on standard-class nodes with Prometheus metrics |
 | Policy and admission | [Kyverno](02-controllers/kyverno/app.yml) | Admission controller for image-digest, registry and Cosign signature auditing with PolicyReports and Prometheus metrics |
 | Admission defaults | [Timezone defaults](01-bootstrap/timezone-defaults/app.yml), [resource defaults](01-bootstrap/resource-defaults/app.yml) | Native Kubernetes policies with isolated admission tests |
-| Application integration | [Integration charts](charts/), [credential custody](adapters/credential-custody/) | Reusable routing, network-policy, OIDC, PostgreSQL-consumer and Restic backup resources without moving application ownership into Infra |
+| Application integration | [`charts/web-access`](charts/web-access/), [`charts/postgres-consumer`](charts/postgres-consumer/), [`charts/restic-backup`](charts/restic-backup/), [credential custody](adapters/credential-custody/) | Reusable Gateway routes, OIDC/PKCE/CORS, proxy + NetworkPolicy, PostgreSQL-consumer and Restic backup charts without moving application ownership into Infra |
 
 See [staged VSO and Grafana network isolation](docs/network-policy-rollout.md) for the Live-first merge order, exact activation boundaries, acceptance checks and prune-disabled rollback.
 
@@ -88,13 +88,13 @@ Numbered directories make the phases readable; Application `sync-wave` annotatio
 
 ## 🧪 Validation
 
-The [Repository workload contracts workflow](.github/workflows/bootstrap-order.yml) runs on pull requests and pushes to `main`:
+The [Repository workload contracts workflow](.github/workflows/bootstrap-order.yml) runs on non-doc pull requests and pushes to `main` (skipping `**.md` and `docs/**` via `paths-ignore`):
 
 - Downloads exact tools and official chart archives with SHA-256 verification.
 - Renders real Helm/Kustomize inputs with **synthetic public values**, without private checkouts or a production kubeconfig.
-- Checks workload, credential-ownership, network-policy, chart and Argo Application-health contracts.
-- Exercises native timezone and scoped resource admission against an isolated, agentless K3s API.
-- Runs formatting, Ruff and strict mypy checks for the maintained CI helpers.
+- Checks workload, credential-ownership, network-policy, chart (`web-access`, `postgres-consumer`, `restic-backup`) and Argo Application-health contracts.
+- Exercises native timezone, resource and RAM-cap admission against an isolated, agentless K3s API (`timezone-admission`, path-filtered on PRs and always executed on `main`).
+- Runs formatting (`black`), `ruff` and strict `mypy` checks for maintained CI helpers alongside the parallel `Security Gate`.
 
 See [tests/README.md](tests/README.md) for commands, prerequisites and the exact coverage boundary. The broader integration runner requires private Bootstrap/Live/Apps siblings and is separate from public CI.
 
@@ -117,12 +117,15 @@ See [tests/README.md](tests/README.md) for commands, prerequisites and the exact
 
 ## Supply-Chain Security & CI Scanning
 
+This repository publishes the centralized reusable [Workflow Security](.github/workflows/workflow-security.yml) gate (auto-tagged with immutable SemVer releases via [`tag-workflow-security.yml`](.github/workflows/tag-workflow-security.yml) for Dependabot-managed consumer pinning) and runs it in parallel on every non-doc PR and push to `main`:
+
 | Check | Trigger | Scope | Blocks CI? |
 | --- | --- | --- | --- |
 | **Dependabot Cooldown** | Automated PRs | 3-day cooldown (`cooldown.default-days: 3`) before opening PRs for new GitHub Actions releases | Preventive |
-| **zizmor** | PR & `push` to `main` (on workflows / `tests/requirements-ci.txt`), daily `03:17 UTC`, manual | `.github/workflows/**` (SHA pinning, template injection, permissions) + SARIF | Yes |
-| **osv-scanner** | PR & `push` to `main` (on workflows / `tests/requirements-ci.txt`), daily `03:17 UTC`, manual | `tests/requirements-ci.txt` and `.github/workflows/*.yml` against OSV.dev + OpenSSF `MAL-*` + SARIF | Yes (`fail-on-vuln: true`) |
-| **GuardDog** | PR & `push` to `main` (on workflows / `tests/requirements-ci.txt`), daily `03:17 UTC`, manual | Heuristic malware analysis on PyPI dependencies in `tests/requirements-ci.txt` | Yes |
+| **zizmor & actionlint** | PR & `push` to `main` (non-docs), manual | `.github/workflows/**` (SHA pinning, template injection, permissions, expression/syntax lint) + SARIF Code Scanning & `zizmor.sarif` artifact | Yes |
+| **osv-scanner** | PR & `push` to `main` (non-docs), manual | `tests/requirements-ci.txt` and `.github/workflows/*.yml` against OSV.dev + OpenSSF `MAL-*` + SARIF | Yes (`fail-on-vuln: true`) |
+| **GuardDog** | PR & `push` to `main` (non-docs), manual | Heuristic malware analysis on PyPI dependencies in `tests/requirements-ci.txt` | Yes |
+| **Manifest Image SBOM Scan** | PR (non-docs) | Changed digest-pinned container images in YAML/Python files scanned via Trivy CycloneDX SBOM + OSV | Yes |
 | **Socket Security & GitGuardian** | Every PR & `push` to `main` | Supply-chain risk signals & secret leak detection | PR status check |
 
 > **Why `trivy fs` is not used here:** `tests/requirements-ci.txt` is the only package manifest in this repository and is already scanned by `osv-scanner` (`fail-on-vuln: true`, including OpenSSF `MAL-*` malware advisories) and `guarddog`; adding `trivy fs --vuln-type library` would duplicate the same lockfile CVE check. There are no npm lockfiles in this repository.
