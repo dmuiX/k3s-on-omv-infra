@@ -112,7 +112,6 @@
       "additionalProperties": false,
       "properties": {
         "enabled": { "type": "boolean" },
-        "credentialHelper": { "type": "boolean" },
         "providerConfigName": { "type": "string", "minLength": 1 },
         "deletionPolicy": { "enum": ["Orphan", "Delete"] },
         "issuerURL": { "type": "string" },

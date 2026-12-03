@@ -72,14 +72,17 @@ class RepositoryWorkloads(unittest.TestCase):
         ):
             with self.subTest(application=app):
                 docs = repo.render(app)
-                helper = types.ModuleType("credential_helpers")
+                helper = types.ModuleType("openbao_secrets_helper")
                 source = next(
-                    d["data"]["credential_helpers.py"]
+                    d["data"]["openbao_secrets_helper.py"]
                     for d in docs
                     if d["kind"] == "ConfigMap"
-                    and d["metadata"]["name"] == "credential-custody"
+                    and d["metadata"]["name"] == "openbao-secrets-helper"
                 )
-                exec(compile(source, "credential_helpers.py", "exec"), helper.__dict__)
+                exec(
+                    compile(source, "openbao_secrets_helper.py", "exec"),
+                    helper.__dict__,
+                )
                 stored: dict[str, dict[str, str]] = {}
                 writes: list[str] = []
 
@@ -111,7 +114,7 @@ class RepositoryWorkloads(unittest.TestCase):
                 )
                 namespace: dict[str, object] = {"__name__": "fixture"}
                 with (
-                    patch.dict("sys.modules", {"credential_helpers": helper}),
+                    patch.dict("sys.modules", {"openbao_secrets_helper": helper}),
                     patch.object(helper, "request", new=request),
                     patch.object(
                         helper, "login", return_value="fixture-token"

@@ -28,7 +28,7 @@ data:
     import secrets
     import sys
     sys.path.insert(0, "/helper")
-    from credential_helpers import BAO, Failure, ensure, fields, login, request, run
+    from openbao_secrets_helper import BAO, Failure, ensure, fields, login, request, run
 
     def main():
         token = login({{ $role | quote }})
@@ -123,7 +123,7 @@ spec:
             name: {{ $name }}
         - name: helper
           configMap:
-            name: credential-custody
+            name: openbao-secrets-helper
         - name: openbao-auth
           projected:
             sources:

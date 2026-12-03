@@ -244,7 +244,7 @@ spec:
     path: 09-kube-prometheus-stack/resources
   - repoURL: https://github.com/dmuiX/k3s-on-omv-infra.git
     targetRevision: main
-    path: adapters/credential-custody
+    path: charts/openbao-secrets-helper
   - repoURL: https://github.com/dmuiX/k3s-on-omv-live.git
     targetRevision: main
     path: infra/kube-prometheus-stack
