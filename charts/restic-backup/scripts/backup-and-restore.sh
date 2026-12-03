@@ -1,0 +1,322 @@
+#!/bin/sh
+# Stage 1 (initContainer): preflight -> capture -> restic backup -> exact-ID restore.
+# POSIX sh for minimal Alpine/restic container images; never initializes a missing repo.
+set -eu
+umask 077
+
+RESTIC_BIN="${RESTIC_BIN:-restic}"
+SCRATCH_DIR="${SCRATCH_DIR:-/scratch}"
+SOURCE_MODE="${SOURCE_MODE:-direct}"
+VERIFY_MODE="${VERIFY_MODE:-files}"
+PENDING_TAG="${PENDING_TAG:-restic-backup-pending}"
+PROMETHEUS_SNAPSHOTS_SUBDIR="${PROMETHEUS_SNAPSHOTS_SUBDIR:-snapshots}"
+PROMETHEUS_SKIP_HEAD="${PROMETHEUS_SKIP_HEAD:-false}"
+PROMETHEUS_STALE_MINUTES="${PROMETHEUS_STALE_MINUTES:-15}"
+PROMETHEUS_SNAPSHOT_TIMEOUT="${PROMETHEUS_SNAPSHOT_TIMEOUT:-60}"
+REQUIRED_FILES_PATH="${REQUIRED_FILES_PATH:-/scripts/required-files.txt}"
+POD_NAME="${POD_NAME:-local}"
+
+stage="init"
+active_snapshot=""
+snapshots_dir=""
+owned_dir=""
+
+log_info() {
+    printf 'ts=%s pod=%s %s\n' "$(date +%Y-%m-%dT%H:%M:%S%z)" "$POD_NAME" "$*"
+}
+
+log_err() {
+    printf 'ts=%s pod=%s %s\n' "$(date +%Y-%m-%dT%H:%M:%S%z)" "$POD_NAME" "$*" >&2
+}
+
+is_hex64() {
+    case "$1" in
+        *[!0-9a-f]*) return 1 ;;
+    esac
+    [ "${#1}" -eq 64 ]
+}
+
+is_prom_snapshot_name() {
+    awk -v val="$1" 'BEGIN { exit (val ~ /^[0-9]{8}T[0-9]{6}Z-[A-Za-z0-9]+$/ ? 0 : 1) }'
+}
+
+http_post() {
+    url="$1"
+    timeout_sec="$2"
+    if command -v wget >/dev/null 2>&1; then
+        wget -qO- --post-data="" -T "$timeout_sec" "$url"
+    elif command -v curl >/dev/null 2>&1; then
+        curl -fsS -X POST --max-time "$timeout_sec" "$url"
+    else
+        log_err "stage=$stage error=missing-http-client result=FAIL"
+        return 1
+    fi
+}
+
+cleanup() {
+    rc=$?
+    trap - EXIT HUP INT TERM
+    cleanup_failed=0
+    if [ -n "$active_snapshot" ] && [ -n "$snapshots_dir" ]; then
+        if is_prom_snapshot_name "$active_snapshot"; then
+            snap_dir="$snapshots_dir/$active_snapshot"
+            marker_path=""
+            if [ -n "$owned_dir" ]; then
+                marker_path="$owned_dir/$active_snapshot"
+            fi
+            if [ -e "$snap_dir" ] || [ -L "$snap_dir" ]; then
+                if [ -d "$snap_dir" ] && [ ! -L "$snap_dir" ] && rm -rf "$snap_dir" && [ ! -e "$snap_dir" ]; then
+                    if [ -n "$marker_path" ] && [ -e "$marker_path" ] && [ ! -L "$marker_path" ]; then
+                        if ! rm -f "$marker_path"; then
+                            cleanup_failed=1
+                            log_err "stage=snapshot-cleanup action=remove-marker snapshot=$active_snapshot result=FAIL"
+                        fi
+                    fi
+                    if [ "$cleanup_failed" -eq 0 ]; then
+                        log_info "stage=snapshot-cleanup action=remove snapshot=$active_snapshot result=PASS"
+                    fi
+                else
+                    # Preserve ownership marker so a subsequent exclusive run can still clean up this snapshot.
+                    cleanup_failed=1
+                    log_err "stage=snapshot-cleanup action=remove snapshot=$active_snapshot marker=preserved result=FAIL"
+                fi
+            elif [ -n "$marker_path" ] && [ -e "$marker_path" ] && [ ! -L "$marker_path" ]; then
+                if ! rm -f "$marker_path"; then
+                    cleanup_failed=1
+                    log_err "stage=snapshot-cleanup action=remove-marker snapshot=$active_snapshot result=FAIL"
+                fi
+            fi
+        fi
+    fi
+    if [ "$rc" -eq 0 ] && [ "$cleanup_failed" -ne 0 ]; then
+        rc=1
+        stage="snapshot-cleanup"
+    fi
+    if [ "$rc" -eq 0 ]; then
+        log_info "stage=backup-and-restore result=PASS"
+    else
+        log_err "stage=backup-and-restore failed_stage=$stage rc=$rc result=FAIL"
+    fi
+    exit "$rc"
+}
+
+trap cleanup EXIT
+trap 'exit 129' HUP
+trap 'exit 130' INT
+trap 'exit 143' TERM
+
+verify_required_files() {
+    root_dir="$1"
+    if [ ! -f "$REQUIRED_FILES_PATH" ]; then
+        log_err "stage=verify-files error=missing-required-files-list result=FAIL"
+        return 1
+    fi
+    checked=0
+    while IFS= read -r rel || [ -n "$rel" ]; do
+        [ -n "$rel" ] || continue
+        case "$rel" in
+            /*|..|../*|*/..|*/../*)
+                log_err "stage=verify-files error=unsafe-relative-path path=$rel result=FAIL"
+                return 1
+                ;;
+        esac
+        cur="$root_dir"
+        old_ifs=$IFS
+        IFS=/
+        set -f
+        # shellcheck disable=SC2086
+        set -- $rel
+        set +f
+        IFS=$old_ifs
+        for part in "$@"; do
+            if [ -z "$part" ] || [ "$part" = "." ] || [ "$part" = ".." ]; then
+                log_err "stage=verify-files error=invalid-path-component path=$rel result=FAIL"
+                return 1
+            fi
+            cur="$cur/$part"
+            if [ -L "$cur" ]; then
+                log_err "stage=verify-files error=symlink-not-allowed path=$rel result=FAIL"
+                return 1
+            fi
+        done
+        if [ ! -f "$cur" ] || [ ! -s "$cur" ]; then
+            log_err "stage=verify-files error=missing-or-empty-file path=$rel result=FAIL"
+            return 1
+        fi
+        checked=$((checked + 1))
+    done <"$REQUIRED_FILES_PATH"
+    if [ "$checked" -eq 0 ]; then
+        log_err "stage=verify-files error=no-required-files-configured result=FAIL"
+        return 1
+    fi
+    log_info "stage=verify-files checked=$checked result=PASS"
+}
+
+stage="prepare-scratch"
+[ -d "$SCRATCH_DIR" ]
+rm -rf "$SCRATCH_DIR/restored" "$SCRATCH_DIR/tsdb" "$SCRATCH_DIR/snapshot-id" "$SCRATCH_DIR/snapshot-seconds" "$SCRATCH_DIR/restored-root"
+mkdir -p "$SCRATCH_DIR/tmp" "$SCRATCH_DIR/restic-cache" "$SCRATCH_DIR/restored"
+export TMPDIR="$SCRATCH_DIR/tmp"
+export RESTIC_CACHE_DIR="$SCRATCH_DIR/restic-cache"
+
+stage="preflight"
+[ -d "${RESTIC_REPOSITORY:-}" ]
+[ -n "${RESTIC_PASSWORD:-}" ]
+[ -n "${BACKUP_HOST:-}" ]
+[ -n "${SOURCE_PATH:-}" ]
+# 1. Run stale-only unlock first (opens & authenticates the existing repository itself;
+#    never runs `restic init` and never passes --remove-all). Running unlock before
+#    lock-taking commands ensures a stale exclusive lock cannot deadlock recovery.
+"$RESTIC_BIN" --repo "local:$RESTIC_REPOSITORY" unlock
+# 2. Explicitly reject any remaining active lock (shared or exclusive) before capture.
+#    --no-lock is used only on this read-only lock inspection so it does not list itself.
+active_locks=$("$RESTIC_BIN" --repo "local:$RESTIC_REPOSITORY" --no-lock list locks)
+if [ -n "$active_locks" ]; then
+    log_err "stage=preflight error=active-lock-present result=FAIL"
+    exit 1
+fi
+# 3. Verify repository config is readable under normal locking.
+"$RESTIC_BIN" --repo "local:$RESTIC_REPOSITORY" cat config >/dev/null
+log_info "stage=preflight result=PASS"
+
+case "$SOURCE_MODE" in
+    direct)
+        stage="capture-direct"
+        SOURCE_PATH="${SOURCE_PATH%/}"
+        [ -d "$SOURCE_PATH" ] && [ ! -L "$SOURCE_PATH" ]
+        backup_target="$SOURCE_PATH"
+        snapshot_seconds=$(date -u +%s)
+        log_info "stage=capture-direct source=$backup_target result=PASS"
+        ;;
+    prometheus-tsdb)
+        stage="stale-cleanup"
+        SOURCE_PATH="${SOURCE_PATH%/}"
+        [ -d "$SOURCE_PATH" ] && [ ! -L "$SOURCE_PATH" ]
+        snapshots_dir="$SOURCE_PATH/$PROMETHEUS_SNAPSHOTS_SUBDIR"
+        owned_dir="$snapshots_dir/.restic-backup-owned"
+        if [ -d "$owned_dir" ] && [ ! -L "$owned_dir" ]; then
+            for marker in "$owned_dir"/*; do
+                if [ ! -e "$marker" ] && [ ! -L "$marker" ]; then
+                    continue
+                fi
+                if [ -L "$marker" ] || [ ! -f "$marker" ]; then
+                    continue
+                fi
+                stale_name=$(basename "$marker")
+                if ! is_prom_snapshot_name "$stale_name"; then
+                    continue
+                fi
+                is_stale=$(find "$marker" -maxdepth 0 -mmin "+$PROMETHEUS_STALE_MINUTES" 2>/dev/null || true)
+                if [ -n "$is_stale" ]; then
+                    stale_dir="$snapshots_dir/$stale_name"
+                    if [ -e "$stale_dir" ] || [ -L "$stale_dir" ]; then
+                        if [ -d "$stale_dir" ] && [ ! -L "$stale_dir" ] && rm -rf "$stale_dir" && [ ! -e "$stale_dir" ]; then
+                            rm -f "$marker"
+                            log_info "stage=stale-cleanup action=remove snapshot=$stale_name result=PASS"
+                        else
+                            log_err "stage=stale-cleanup action=remove snapshot=$stale_name marker=preserved result=FAIL"
+                            exit 1
+                        fi
+                    else
+                        rm -f "$marker"
+                    fi
+                else
+                    log_info "stage=stale-cleanup action=skip reason=recent snapshot=$stale_name"
+                fi
+            done
+        fi
+
+        stage="capture-prometheus"
+        [ -n "${PROMETHEUS_ADMIN_URL:-}" ]
+        snap_url="${PROMETHEUS_ADMIN_URL%/}/api/v1/admin/tsdb/snapshot?skip_head=${PROMETHEUS_SKIP_HEAD}"
+        snap_response=$(http_post "$snap_url" "$PROMETHEUS_SNAPSHOT_TIMEOUT")
+        snap_name=$(printf '%s\n' "$snap_response" | jq -r 'if .status == "success" then (.data.name // empty) else empty end')
+        if ! is_prom_snapshot_name "$snap_name"; then
+            log_err "stage=capture-prometheus error=invalid-snapshot-name result=FAIL"
+            exit 1
+        fi
+        snap_dir="$snapshots_dir/$snap_name"
+        if [ ! -d "$snap_dir" ] || [ -L "$snap_dir" ]; then
+            log_err "stage=capture-prometheus error=missing-snapshot-dir snapshot=$snap_name result=FAIL"
+            exit 1
+        fi
+        mkdir -p "$owned_dir"
+        : >"$owned_dir/$snap_name"
+        active_snapshot="$snap_name"
+        backup_target="$snap_dir"
+        snapshot_seconds=$(date -u +%s)
+        log_info "stage=capture-prometheus snapshot=$snap_name result=PASS"
+        ;;
+    *)
+        log_err "stage=capture error=unsupported-source-mode mode=$SOURCE_MODE result=FAIL"
+        exit 1
+        ;;
+esac
+
+stage="backup"
+backup_out="$SCRATCH_DIR/tmp/backup.ndjson"
+"$RESTIC_BIN" --repo "local:$RESTIC_REPOSITORY" backup \
+    --json \
+    --host "$BACKUP_HOST" \
+    --tag "$PENDING_TAG" \
+    "$backup_target" >"$backup_out"
+
+snapshot_id=$(jq -r 'select(.message_type == "summary") | .snapshot_id // empty' "$backup_out")
+if ! is_hex64 "$snapshot_id"; then
+    log_err "stage=backup error=missing-or-invalid-snapshot-id result=FAIL"
+    exit 1
+fi
+
+verified_count=$("$RESTIC_BIN" --repo "local:$RESTIC_REPOSITORY" snapshots --json "$snapshot_id" \
+    | jq -r --arg id "$snapshot_id" '[.[] | select(.id == $id)] | length')
+if [ "$verified_count" != "1" ]; then
+    log_err "stage=backup error=snapshot-not-found-by-id snapshot_id=$snapshot_id result=FAIL"
+    exit 1
+fi
+log_info "stage=backup snapshot_id=$snapshot_id tag=$PENDING_TAG result=PASS"
+
+stage="restore"
+"$RESTIC_BIN" --repo "local:$RESTIC_REPOSITORY" restore \
+    --verify \
+    "$snapshot_id" \
+    --target "$SCRATCH_DIR/restored"
+
+restored_root="${SCRATCH_DIR%/}/restored/${backup_target#/}"
+if [ ! -d "$restored_root" ] || [ -L "$restored_root" ]; then
+    log_err "stage=restore error=missing-restored-root snapshot_id=$snapshot_id result=FAIL"
+    exit 1
+fi
+
+case "$VERIFY_MODE" in
+    prometheus-tsdb)
+        stage="stage-tsdb"
+        symlinks=$(find "$restored_root" -type l 2>/dev/null || true)
+        if [ -n "$symlinks" ]; then
+            log_err "stage=stage-tsdb error=symlink-in-restored-tsdb result=FAIL"
+            exit 1
+        fi
+        blocks=$(find "$restored_root" -mindepth 2 -maxdepth 2 -name meta.json -type f 2>/dev/null || true)
+        if [ -z "$blocks" ]; then
+            log_err "stage=stage-tsdb error=no-tsdb-blocks-found result=FAIL"
+            exit 1
+        fi
+        mv "$restored_root" "$SCRATCH_DIR/tsdb"
+        printf '%s\n' "$snapshot_seconds" >"$SCRATCH_DIR/snapshot-seconds"
+        ;;
+    files)
+        stage="verify-files"
+        verify_required_files "$restored_root"
+        printf '%s\n' "$restored_root" >"$SCRATCH_DIR/restored-root"
+        ;;
+    custom)
+        printf '%s\n' "$restored_root" >"$SCRATCH_DIR/restored-root"
+        printf '%s\n' "$snapshot_seconds" >"$SCRATCH_DIR/snapshot-seconds"
+        ;;
+    *)
+        log_err "stage=restore error=unsupported-verify-mode mode=$VERIFY_MODE result=FAIL"
+        exit 1
+        ;;
+esac
+
+printf '%s\n' "$snapshot_id" >"$SCRATCH_DIR/snapshot-id"
+log_info "stage=restore snapshot_id=$snapshot_id result=PASS"

@@ -1,5 +1,7 @@
 # Prometheus snapshot to K8up runbook
 
+> **Legacy / Rollback Only:** Prometheus TSDB backups are migrating to `charts/restic-backup` (`CronJob/prometheus-tsdb-backup` in `09-kube-prometheus-stack/app.yml`). Do **not** submit K8up `Backup`, `Check`, or `Prune` writers while `prometheus-tsdb-backup` is active or under manual acceptance. Before triggering the first manual `prometheus-tsdb-backup` run, verify no legacy `prometheus-backup-pipeline`, `prometheus-restore-test`, or K8up child Jobs/Pods are still running in `kube-prometheus-stack`. Keep this runbook only for rollback and legacy Tar restore reference until K8up is retired.
+
 This workflow backs up only a native Prometheus TSDB snapshot. It must never point K8up at the live Prometheus PVC or copy live block files. K8up 2.16 has no conditional post-backup hook, so source cleanup is deliberately a separate, fail-closed step.
 
 ## Preconditions

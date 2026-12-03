@@ -383,7 +383,9 @@ metadata:
   name: prometheus-backup-pipeline
   namespace: kube-prometheus-stack
 spec:
-  suspend: false
+  # Suspended during cutover to charts/restic-backup (prometheus-tsdb-backup);
+  # retained intact under prune=false for rollback until live acceptance completes.
+  suspend: true
   schedule: '0 3 * * *'
   timeZone: Europe/Berlin
   concurrencyPolicy: Forbid

@@ -1,0 +1,143 @@
+# Explicit CronJob identity (never derived from .Release.Name / .Release.Namespace).
+name: ""
+namespace: ""
+
+# Schedule and lifecycle controls.
+# Both scheduled CronJob runs and manual `kubectl create job --from=cronjob/<name>` runs work identically.
+schedule: ""
+timeZone: Europe/Berlin
+suspend: false
+startingDeadlineSeconds: 600
+successfulJobsHistoryLimit: 3
+failedJobsHistoryLimit: 3
+activeDeadlineSeconds: 3600
+ttlSecondsAfterFinished: 86400
+# Bounded Pod-level retries with restartPolicy=Never preserve attempt 1 logs in separate Pods.
+backoffLimit: 2
+
+# Digest-pinned container images (never floating tags).
+images:
+  restic: docker.io/restic/restic:0.20.0@sha256:93999df80d4ac6cb148e82d2ef1fe6a81996f17ff535e772723538211b31555a
+  prometheus: quay.io/prometheus/prometheus:v3.16.0@sha256:9332054523223e2ddc18d8101799d54a4a8d823b030c53216f063a6c117773cd
+
+# Restic repository target. Currently supports "local" (SMB/PVC mount); extensible to "s3" later.
+repository:
+  type: local
+  host: ""
+  local:
+    claimName: ""
+    mountPath: /repository
+  passwordSecret:
+    name: ""
+    key: password
+
+# Backup source specification.
+# Supported modes:
+#   - "direct": backs up a mounted PVC directory directly.
+#   - "prometheus-tsdb": triggers Prometheus Admin TSDB snapshot, backs up that directory, and cleans it up.
+source:
+  mode: direct
+  claimName: ""
+  mountPath: ""
+  subPath: ""
+  # Defaults to true for "direct"; must be false for "prometheus-tsdb" so temporary snapshots can be cleaned up.
+  readOnly: true
+  # Optional Pod selector for hard same-node podAffinity (required for prometheus-tsdb RWO co-location).
+  targetPodLabels: {}
+  prometheus:
+    adminUrl: ""
+    snapshotsSubdir: snapshots
+    skipHead: false
+    staleSnapshotMinutes: 15
+    snapshotTimeoutSeconds: 60
+
+# Exact-ID restore test and workload-specific verification (Stage 1 restore + Stage 2 verify).
+restoreTest:
+  scratch:
+    # "ephemeralPvc" (generic ephemeral volume) or "emptyDir" (for small workloads).
+    type: ephemeralPvc
+    storageClassName: longhorn-single-node-delete
+    size: ""
+    emptyDirSizeLimit: ""
+  verify:
+    # Supported modes: "files" | "prometheus-tsdb" | "custom"
+    mode: files
+    files:
+      # Relative paths under the restored source root that must exist as non-empty regular non-symlink files.
+      required: []
+    prometheus:
+      query: 'kube_node_info{node!=""}[24h1ms]'
+      expectedValue: "1"
+      readyTimeoutSeconds: 60
+      queryTimeoutSeconds: 45
+      resources:
+        requests:
+          cpu: 100m
+          memory: 128Mi
+        limits:
+          cpu: "1"
+          memory: 1Gi
+    custom:
+      image: ""
+      command: []
+      args: []
+      env: []
+      resources:
+        requests:
+          cpu: 100m
+          memory: 64Mi
+        limits:
+          memory: 256Mi
+
+# Promotion & scoped retention (Stage 3, runs only if Stage 1 and Stage 2 both exited 0).
+retention:
+  pendingTag: restic-backup-pending
+  # Non-empty promotion/retention eligibility tags (must not contain pendingTag).
+  tags: []
+  # Optional --read-data-subset value for `restic check` (empty = structural/index/snapshot check).
+  checkDataSubset: ""
+  # Keep false for initial live acceptance, then enable after observing verified runs.
+  pruneEnabled: false
+  keepDaily: 7
+  keepWeekly: 4
+  keepMonthly: 0
+  keepLast: 0
+
+serviceAccount:
+  create: true
+  name: ""
+
+pod:
+  labels: {}
+  annotations: {}
+  nodeSelector: {}
+  gogc: "20"
+  securityContext:
+    runAsNonRoot: true
+    runAsUser: 1000
+    runAsGroup: 2000
+    fsGroup: 2000
+    supplementalGroups:
+      - 1000
+    seccompProfile:
+      type: RuntimeDefault
+  resources:
+    backup:
+      requests:
+        cpu: 100m
+        memory: 256Mi
+      limits:
+        memory: 1536Mi
+    promote:
+      requests:
+        cpu: 100m
+        memory: 256Mi
+      limits:
+        memory: 1536Mi
+
+networkPolicy:
+  enabled: false
+  ambient: true
+  dnsServiceCIDR: ""
+  prometheusPort: 9090
+  extraEgress: []

@@ -1,0 +1,5 @@
+apiVersion: v2
+name: restic-backup
+description: Fail-closed 3-stage Restic backup, exact-ID restore verification, promotion, and scoped retention CronJob chart.
+type: application
+version: 0.1.0
