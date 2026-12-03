@@ -13,7 +13,7 @@ spec:
   sources:
   - repoURL: https://blob.istio.io/istio-release/charts
     chart: base
-    targetRevision: 1.32.0
+    targetRevision: 1.32.1
     helm:
       releaseName: istio-base
       valuesObject:
@@ -21,11 +21,11 @@ spec:
           validationFailurePolicy: Fail
   - repoURL: https://blob.istio.io/istio-release/charts
     chart: istiod
-    targetRevision: 1.32.0
+    targetRevision: 1.32.1
     helm:
       releaseName: istio-istiod
       valuesObject:
-        image: docker.io/istio/pilot@sha256:219ab7efcf1fd1f883086ad4a4a649c0e70bee3200423d6eef9f435103a79423 # 1.32.0-distroless
+        image: docker.io/istio/pilot@sha256:15caa91e49ec980a1af89548969ca910463b4741a8877577eb4505e431dd03a5 # 1.32.1-distroless
         profile: ambient
         autoscaleEnabled: false
         replicaCount: 2
@@ -53,7 +53,7 @@ spec:
         global:
           platform: k3s
           proxy:
-            image: docker.io/istio/proxyv2@sha256:9cd1f1cc261f3fe250ab483543e7256c39d5871eae5f1817c0809eff09e365d4 # 1.32.0-distroless
+            image: docker.io/istio/proxyv2@sha256:5976dcf69ffe7e8881d940e26ff9db8d7f293db1beb9a97ad29c64956a40ca67 # 1.32.1-distroless
             resources:
               requests:
                 cpu: 50m
@@ -63,11 +63,11 @@ spec:
                 memory: 256Mi
   - repoURL: https://blob.istio.io/istio-release/charts
     chart: cni
-    targetRevision: 1.32.0
+    targetRevision: 1.32.1
     helm:
       releaseName: istio-cni
       valuesObject:
-        image: docker.io/istio/install-cni@sha256:bf8fa30fe56fc7209941af23999f1463071b9885c22ec81f5998645718698787 # 1.32.0-distroless
+        image: docker.io/istio/install-cni@sha256:ffe623c9d4742a4694fa248b03341f533ad9e038debe78e289213d1bcbe9cd3a # 1.32.1-distroless
         profile: ambient
         global:
           platform: k3s
@@ -79,11 +79,11 @@ spec:
             memory: 256Mi
   - repoURL: https://blob.istio.io/istio-release/charts
     chart: ztunnel
-    targetRevision: 1.32.0
+    targetRevision: 1.32.1
     helm:
       releaseName: ztunnel
       valuesObject:
-        image: docker.io/istio/ztunnel@sha256:9d7bdca90124e3680317c29b1e19a94335a15dba3ca51b8676c027b333869f69 # 1.32.0
+        image: docker.io/istio/ztunnel@sha256:3198862415adf48452464d5516b6ca47cf0a7f6cbe3ea384d4b9367635ebcab8 # 1.32.1
         resources:
           requests:
             cpu: 150m

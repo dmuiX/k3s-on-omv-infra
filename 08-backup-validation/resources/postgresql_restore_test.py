@@ -15,7 +15,10 @@ SOURCE_NS, VALIDATION_NS = "cloudnative-pg", "backup-validation"
 SOURCE = "k3s-postgres"
 RESTORE = STORE = "postgresql-restore-test"
 RUN_ANNOTATION = "k3s-on-omv.io/restore-run-id"
-IMAGE = "ghcr.io/cloudnative-pg/postgresql:18.7-system-bookworm@sha256:17b1b2d8b41398e4a5aa5466b49c866cb500dcaf08e9a4923ca443f2cd13c25a"
+IMAGE = (
+    "ghcr.io/cloudnative-pg/postgresql:18.7-system-bookworm"
+    "@sha256:d825d5e01fb77bb25219f5273b569bdd6011b4268d6aa7af1dd8dce25228cf45"
+)
 MIN_RESTORE_GIB, MAX_RESTORE_GIB = 5, 40
 
 @cache
