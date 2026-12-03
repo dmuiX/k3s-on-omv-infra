@@ -56,14 +56,6 @@ PROFILES = (
         "96Mi",
     ),
     (
-        "openbao",
-        "injector.resources",
-        "openbao-agent-injector",
-        "sidecar-injector",
-        "10m",
-        "80Mi",
-    ),
-    (
         "kube-prometheus-stack",
         "prometheusOperator.resources",
         "kube-prometheus-stack-operator",

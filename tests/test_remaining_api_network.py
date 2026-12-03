@@ -151,7 +151,7 @@ class RemainingAPINetwork(unittest.TestCase):
                     if p.suffix in ('.yaml', '.yml')
                     and not fnmatch.fnmatchcase(p.name, source['directory']['exclude'])]
         self.assertCountEqual(rendered, [
-            'api-network-policy.yaml', 'server-api-network-policy.yaml',
+            'server-api-network-policy.yaml',
             'external-https-network-policy.yaml'])
         route, = [s for s in app['spec']['sources'] if s.get('path') == 'charts/web-access']
         self.assertEqual(route['helm']['valueFiles'], ['$live/infra/openbao/web-access-values.yml'])
@@ -171,24 +171,10 @@ class RemainingAPINetwork(unittest.TestCase):
                 'component': 'server'}},
             'policyTypes': ['Egress'], 'egress': api_rules()})
 
-    def test_openbao_injector_api_tuples_are_live_owned(self):
+    def test_openbao_snapshot_egress_and_no_injector_policy(self):
         docs = list(yaml.safe_load_all((INFRA / '04-openbao/resources/network-policy.yaml').read_text()))
-        injector, = [d for d in docs if d['metadata']['name'] == 'allow-openbao-agent-injector']
-        policy = load(LIVE / 'infra/openbao/api-network-policy.yaml')
-        self.assertEqual(policy['metadata'], {
-            'name': 'allow-openbao-agent-injector-api', 'namespace': 'openbao'})
-        self.assertEqual(policy['spec'], {
-            'podSelector': injector['spec']['podSelector'],
-            'policyTypes': ['Ingress', 'Egress'],
-            'ingress': [{'from': api_rules()[1]['to'], 'ports': tcp(8080)}],
-            'egress': api_rules()})
-        self.assertEqual(injector['spec']['podSelector'], {
-            'matchLabels': {'app.kubernetes.io/name': 'openbao-agent-injector'}})
-        self.assertEqual(injector['spec']['ingress'], [
-            {'from': [{'ipBlock': {'cidr': '169.254.7.127/32'}}], 'ports': tcp(8080)}])
-        self.assertEqual(injector['spec']['egress'], [
-            {'to': [namespace('kube-system')],
-             'ports': [{'protocol': 'UDP', 'port': 53}] + tcp(53)}])
+        self.assertFalse([d for d in docs if d['metadata']['name'] == 'allow-openbao-agent-injector'])
+        self.assertFalse((LIVE / 'infra/openbao/api-network-policy.yaml').exists())
         snapshot, = [d for d in docs if d['metadata']['name'] == 'allow-openbao-snapshot-egress']
         self.assertEqual(snapshot['spec']['egress'], [
             {'to': [namespace('kube-system')],

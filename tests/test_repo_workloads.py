@@ -567,7 +567,7 @@ class RepositoryWorkloads(unittest.TestCase):
             )
         )
 
-    def test_openbao_server_agent_and_test_share_a_digest_pin(self) -> None:
+    def test_openbao_server_and_test_share_a_digest_pin_without_injector(self) -> None:
         from workload_contracts import Repository
 
         docs = {
@@ -580,15 +580,10 @@ class RepositoryWorkloads(unittest.TestCase):
             image,
             r"^quay\.io/openbao/openbao:[0-9]+\.[0-9]+\.[0-9]+@sha256:[0-9a-f]{64}$",
         )
-        injector = docs["Deployment", "openbao-agent-injector"]
-        containers = injector["spec"]["template"]["spec"]["containers"]
-        sidecar = next(c for c in containers if c["name"] == "sidecar-injector")
-        (agent_image,) = [
-            e["value"]
-            for e in sidecar["env"]
-            if e["name"] == "AGENT_INJECT_VAULT_IMAGE"
-        ]
-        self.assertEqual(agent_image, image)
+        self.assertNotIn(("Deployment", "openbao-agent-injector"), docs)
+        self.assertNotIn(
+            ("MutatingWebhookConfiguration", "openbao-agent-injector-cfg"), docs
+        )
         check = docs["Pod", "openbao-server-test"]["spec"]
         self.assertEqual(check["containers"][0]["image"], image)
 

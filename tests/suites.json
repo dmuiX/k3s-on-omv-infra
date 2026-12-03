@@ -133,7 +133,6 @@
   },
   "integration": [
     "test_grafana_admin",
-    "test_injector_network_policy",
     "test_service_credentials"
   ]
 }

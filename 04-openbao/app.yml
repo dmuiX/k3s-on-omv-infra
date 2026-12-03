@@ -18,15 +18,7 @@ spec:
     helm:
       valuesObject:
         injector:
-          agentImage:
-            # The chart supplies the colon before the tag; use the OCI index digest.
-            tag: '2.7.3@sha256:ba4b133eb9586630024e71a617e66f37f29cc3534cdd46a6233e098ceded8dc9'
-          resources:
-            requests:
-              cpu: 10m
-              memory: 80Mi
-            limits:
-              memory: 128Mi
+          enabled: false
         server:
           image:
             tag: '2.7.3@sha256:ba4b133eb9586630024e71a617e66f37f29cc3534cdd46a6233e098ceded8dc9'
