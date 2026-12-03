@@ -191,7 +191,10 @@ class OpenBaoNetworkTests(unittest.TestCase):
         documents = yaml.safe_load_all((ROOT / '04-openbao/resources/network-policy.yaml').read_text())
         policies = {d['metadata']['name']: d for d in documents if d}
         self.assertEqual(set(policies), {
-            'default-deny', 'allow-openbao-agent-injector', 'allow-openbao-snapshot-egress'})
+            'default-deny', 'allow-openbao-snapshot-egress'})
+        self.assertIs(self.values['injector']['enabled'], False)
+        self.assertFalse(native.kind(self.docs, 'Deployment'))
+        self.assertFalse(native.kind(self.docs, 'MutatingWebhookConfiguration'))
         deny = policies['default-deny']
         self.assertEqual(deny['apiVersion'], 'networking.k8s.io/v1')
         self.assertEqual(deny['kind'], 'NetworkPolicy')

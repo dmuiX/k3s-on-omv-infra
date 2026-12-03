@@ -66,15 +66,6 @@ CAPS = (
         "256Mi",
     ),
     (
-        "openbao",
-        "openbao",
-        "injector.resources",
-        "openbao-agent-injector",
-        "sidecar-injector",
-        None,
-        "128Mi",
-    ),
-    (
         "kube-prometheus-stack",
         "kube-prometheus-stack",
         "prometheusOperator.resources",

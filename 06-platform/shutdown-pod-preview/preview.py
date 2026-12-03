@@ -20,7 +20,6 @@ TARGETS = {
     "kube-prometheus-stack": {"kube-prometheus-stack-kube-state-metrics"},
     "kube-system": {"csi-smb-controller"},
     "longhorn": {"csi-attacher", "csi-provisioner", "csi-resizer", "csi-snapshotter"},
-    "openbao": {"openbao-agent-injector"},
     "tekton-pipelines": {"tekton-dashboard", "tekton-pipelines-webhook"},
 }
 SHUTDOWN = "Pod was terminated in response to imminent node shutdown."

@@ -86,20 +86,6 @@ apiVersion: rbac.authorization.k8s.io/v1
 kind: RoleBinding
 metadata:
   name: shutdown-pod-preview
-  namespace: openbao
-roleRef:
-  apiGroup: rbac.authorization.k8s.io
-  kind: ClusterRole
-  name: shutdown-pod-preview
-subjects:
-  - kind: ServiceAccount
-    name: shutdown-pod-preview
-    namespace: shutdown-pod-preview
----
-apiVersion: rbac.authorization.k8s.io/v1
-kind: RoleBinding
-metadata:
-  name: shutdown-pod-preview
   namespace: tekton-pipelines
 roleRef:
   apiGroup: rbac.authorization.k8s.io
