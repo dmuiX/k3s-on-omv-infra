@@ -24,8 +24,6 @@
     "test_snapshot",
     "test_small_node_placement",
     "test_smb_vso_account",
-    "test_tekton_dashboard",
-    "test_tekton_pilot",
     "test_tetragon",
     "test_trivy_operator",
     "test_web_access",

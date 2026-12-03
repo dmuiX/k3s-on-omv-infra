@@ -27,7 +27,6 @@ EXPECTED_INFRA = {
   "vault-secrets-operator" => 2,
   "cloudnative-pg" => 2,
   "barman-cloud" => 2,
-  "tekton-pipelines" => 2,
   "istio-core" => -3,
   "istio-ambient" => -2,
   "provider-vault" => 3,
@@ -35,7 +34,6 @@ EXPECTED_INFRA = {
   "provider-vault-connection" => 5,
   "openbao-config" => 6,
   "longhorn-config" => 6,
-  "tekton-dashboard" => 7,
   "platform-credentials" => 6,
   "openbao-backups" => 6,
   "letsencrypt-dns01-credentials" => 6,
@@ -166,7 +164,6 @@ class RepositoryContractTest < Minitest::Test
     openbao-backups
     platform-credentials
     resource-defaults
-    tekton-dashboard
     timezone-defaults
   ].freeze
 

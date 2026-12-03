@@ -279,33 +279,16 @@ class InlineHelmValuesTest(unittest.TestCase):
                 name = doc['metadata']['name']
                 self.assertNotIn(name, explicit)
                 explicit[name] = doc
-        tekton_labels = {
-            **restricted,
-            'app.kubernetes.io/instance': 'default',
-            'app.kubernetes.io/part-of': 'tekton-pipelines',
-        }
         expected_explicit = {
             'kube-system': {**privileged, **warnings},
             'node-exporter': {**privileged, **warnings},
             'shutdown-pod-preview': restricted,
-            'ci-builds': restricted,
-            'tekton-pipelines': tekton_labels,
-            'tekton-pipelines-resolvers': {**tekton_labels, 'app.kubernetes.io/component': 'resolvers'},
         }
         self.assertEqual(set(explicit), set(expected_explicit))
         expected_explicit_annotations = {
             'node-exporter': {
                 'argocd.argoproj.io/sync-wave': '-20',
                 'radarhq.io/ignore-checks': 'hostPID,hostNetwork,sensitiveHostPath',
-            },
-            'tekton-pipelines': {
-                'radarhq.io/ignore-checks': 'automountServiceAccountToken',
-            },
-            'tekton-pipelines-resolvers': {
-                'radarhq.io/ignore-checks': (
-                    'livenessProbeMissing,readinessProbeMissing,'
-                    'automountServiceAccountToken,secretInConfigMap'
-                ),
             },
         }
         for name, doc in explicit.items():
