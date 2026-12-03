@@ -16,8 +16,8 @@ SOURCE = "k3s-postgres"
 RESTORE = STORE = "postgresql-restore-test"
 RUN_ANNOTATION = "k3s-on-omv.io/restore-run-id"
 IMAGE = (
-    "ghcr.io/cloudnative-pg/postgresql:18.7-system-bookworm"
-    "@sha256:d825d5e01fb77bb25219f5273b569bdd6011b4268d6aa7af1dd8dce25228cf45"
+    "ghcr.io/cloudnative-pg/postgresql:19.0-system-bookworm"
+    "@sha256:1fce13cd63c3a8fe182ba8c61afec0ece18e9d946a00e7fa4011370be0f0349a"
 )
 MIN_RESTORE_GIB, MAX_RESTORE_GIB = 5, 40
 
