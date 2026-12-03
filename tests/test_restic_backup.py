@@ -262,8 +262,7 @@ class ResticBackupChartContractTest(unittest.TestCase):
         by_key = {(d["kind"], d["metadata"]["name"]): d for d in docs}
 
         cron = by_key["CronJob", "prometheus-tsdb-backup"]
-        # Shipped suspended for drain & manual-first acceptance gate before scheduling.
-        self.assertIs(cron["spec"]["suspend"], True)
+        self.assertIs(cron["spec"]["suspend"], False)
         self.assertEqual(cron["spec"]["concurrencyPolicy"], "Forbid")
         self.assertEqual(cron["spec"]["timeZone"], "Europe/Berlin")
         self.assertEqual(cron["spec"]["failedJobsHistoryLimit"], 3)
