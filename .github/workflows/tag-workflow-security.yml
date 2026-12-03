@@ -28,13 +28,13 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           REPO: ${{ github.repository }}
-          TARGET_SHA: ${{ github.sha }}
+          TARGET_COMMIT_SHA: ${{ github.sha }}
         run: |
           set -euo pipefail
 
           REFS_JSON=$(gh api --paginate "repos/${REPO}/git/matching-refs/tags/v" | jq -s 'add // []')
 
-          EXISTING_TAG=$(jq -r --arg sha "$TARGET_SHA" '
+          EXISTING_TAG=$(jq -r --arg sha "$TARGET_COMMIT_SHA" '
             [ .[]
               | select((.ref | test("^refs/tags/v[0-9]+\\.[0-9]+\\.[0-9]+$")) and (.object.sha == $sha))
               | .ref | sub("^refs/tags/"; "")
@@ -42,7 +42,7 @@ jobs:
           ' <<<"$REFS_JSON")
 
           if [[ -n "$EXISTING_TAG" ]]; then
-            echo "Commit ${TARGET_SHA} is already tagged as ${EXISTING_TAG} — skipping."
+            echo "Commit ${TARGET_COMMIT_SHA} is already tagged as ${EXISTING_TAG} — skipping."
             exit 0
           fi
 
@@ -62,8 +62,8 @@ jobs:
             NEXT_TAG="v${major}.${minor}.$((patch + 1))"
           fi
 
-          echo "Creating immutable tag ${NEXT_TAG} on ${TARGET_SHA}"
+          echo "Creating immutable tag ${NEXT_TAG} on ${TARGET_COMMIT_SHA}"
           gh api --method POST "repos/${REPO}/git/refs" \
             -f ref="refs/tags/${NEXT_TAG}" \
-            -f sha="${TARGET_SHA}" >/dev/null
-          echo "Created tag \`${NEXT_TAG}\` on \`${TARGET_SHA}\`." >> "$GITHUB_STEP_SUMMARY"
+            -f sha="${TARGET_COMMIT_SHA}" >/dev/null
+          echo "Created tag \`${NEXT_TAG}\` on \`${TARGET_COMMIT_SHA}\`." >> "$GITHUB_STEP_SUMMARY"
