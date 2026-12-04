@@ -125,18 +125,6 @@ class NativeChartMigrations(unittest.TestCase):
             if 'helm' in source:
                 source['helm']['valuesObject'] = effective_values(app, source)
 
-    def test_k8up_leader_and_monitor(self):
-        app = self.apps['k8up']
-        values = app['spec']['sources'][0]['helm']['valuesObject']
-        self.assertNotIn('leaderElection', values)
-        self.assertTrue(values['k8up']['enableLeaderElection'])
-        docs = render(app)
-        deployment, = kind(docs, 'Deployment')
-        self.assertEqual(deployment['spec']['replicas'], 2)
-        env = deployment['spec']['template']['spec']['containers'][0]['env']
-        self.assertIn({'name': 'BACKUP_ENABLE_LEADER_ELECTION', 'value': 'true'}, env)
-        self.check_service_monitors(docs, 1)
-
     def check_service_monitors(self, docs, expected):
         monitors = kind(docs, 'ServiceMonitor')
         self.assertEqual(len(monitors), expected)

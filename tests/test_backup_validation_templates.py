@@ -307,9 +307,8 @@ class RequiredValueRendering(unittest.TestCase):
         values = {'password': ' fixture-password\n', 'access-key-id': ' fixture-access ',
                   'secret-access-key': 'fixture-secret\n', 'region': 'auto', 'endpoint': 'https://fixture.invalid'}
         for name, expected in (
-            ('k8up-repository', {'password': values['password']}),
             ('postgresql-validation-r2', {**{k: values[k] for k in ('access-key-id', 'secret-access-key')},
-             'region': values['region'], 'S3_ENDPOINT': values['endpoint']})):
+             'region': values['region'], 'S3_ENDPOINT': values['endpoint']}),):
             with self.subTest(secret=name):
                 self.assertEqual(self.render(secrets[name]['spec']['destination']['transformation']['templates'], values),
                                  {'Data': expected, 'Error': ''})

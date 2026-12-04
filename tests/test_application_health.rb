@@ -54,8 +54,9 @@ class ApplicationHealthTest < Minitest::Test
   # The wave-8 and monitoring restore test templates rely on the pinned native CronJob
   # check, not an ignore-health annotation. Recheck this contract on upgrades.
   def test_suspended_cronjob_does_not_block_but_an_enabled_failure_degrades
-    cron = YAML.safe_load(File.read(File.join(ROOT, "adapters/k8up-restore/cronjob.yaml")), aliases: true)
-    assert_equal false, cron.fetch("spec").fetch("suspend")
+    docs = YAML.load_stream(File.read(File.join(ROOT, "08-backup-validation/resources/validation.yaml")))
+    cron = docs.find { |d| d && d["kind"] == "CronJob" }
+    assert cron, "Expected a CronJob in 08-backup-validation/resources/validation.yaml"
     cron["spec"]["suspend"] = true
     assert_health("Healthy", cron)
     cron["spec"]["suspend"] = false

@@ -22,7 +22,7 @@ class SharedConnectionTests(unittest.TestCase):
         expected = {
             'cert-manager-dns01', 'longhorn-oidc-proxy',
             'openbao-snapshot',
-            'smb-vso', 'platform-r2-vso', 'postgresql-vso', 'k8up-validation-vso',
+            'smb-vso', 'platform-r2-vso', 'postgresql-vso', 'backup-validation-vso',
             'grafana-vso', 'alertmanager-vso', 'prometheus-tsdb-backup-vso',
         }
         auths = []
