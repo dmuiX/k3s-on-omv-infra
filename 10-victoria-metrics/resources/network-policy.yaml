@@ -52,6 +52,13 @@ spec:
           podSelector:
             matchLabels:
               app.kubernetes.io/name: radar
+        # Temporary for Phase 3 one-shot vmctl prometheus backfill; removed in Phase 4.
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: kube-prometheus-stack
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: vmctl-backfill
       ports:
         - protocol: TCP
           port: 8428

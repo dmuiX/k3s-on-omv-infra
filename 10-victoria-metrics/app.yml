@@ -270,7 +270,7 @@ spec:
           pendingTag: restic-backup-pending
           tags:
           - victoria-metrics
-          pruneEnabled: false
+          pruneEnabled: true
           keepDaily: 7
           keepWeekly: 4
         pod:
