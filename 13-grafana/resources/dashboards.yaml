@@ -557,7 +557,7 @@ data:
           "gridPos": { "h": 4, "w": 6, "x": 12, "y": 0 },
           "datasource": { "type": "prometheus", "uid": "victoriametrics" },
           "fieldConfig": { "defaults": { "thresholds": { "mode": "absolute", "steps": [{ "color": "green", "value": null }, { "color": "red", "value": 1 }] } } },
-          "targets": [{ "refId": "A", "instant": true, "expr": "sum(kube_job_status_failed > 0) or vector(0)" }]
+          "targets": [{ "refId": "A", "instant": true, "expr": "count(max by (namespace, job_name) (kube_job_failed{condition=\"true\"}) == 1) or vector(0)" }]
         },
         {
           "id": 4,
