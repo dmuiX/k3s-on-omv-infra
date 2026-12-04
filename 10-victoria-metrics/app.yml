@@ -95,6 +95,13 @@ spec:
             port: '8429'
             replicaCount: 1
             selectAllByDefault: true
+            # The retired stack still has converted copies of the two Istio PodMonitors.
+            podScrapeNamespaceSelector:
+              matchExpressions:
+              - key: kubernetes.io/metadata.name
+                operator: NotIn
+                values:
+                - kube-prometheus-stack
             scrapeInterval: 30s
             tolerations:
             - key: CriticalAddonsOnly
