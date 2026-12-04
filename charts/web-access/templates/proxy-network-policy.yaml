@@ -94,4 +94,36 @@ spec:
         - protocol: TCP
           port: {{ $hbonePort }}
         {{- end }}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-{{ $proxyName }}-openbao
+  namespace: openbao
+  annotations:
+    argocd.argoproj.io/sync-wave: "-1"
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: openbao
+      app.kubernetes.io/instance: openbao
+      component: server
+      openbao-active: "true"
+  policyTypes:
+    - Ingress
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: {{ $namespace }}
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: {{ $proxyName }}
+      ports:
+        - protocol: TCP
+          port: {{ $openbaoPort }}
+        {{- if $ambientEnabled }}
+        - protocol: TCP
+          port: {{ $hbonePort }}
+        {{- end }}
 {{- end }}

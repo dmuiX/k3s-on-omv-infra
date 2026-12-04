@@ -527,6 +527,23 @@ class ResticBackupChartContractTest(unittest.TestCase):
         self.assertEqual(prov_role["audience"], f"vault://{prov_name}")
         self.assertEqual(prov_role["tokenPolicies"], [prov_name])
 
+        openbao_ingress = by_key["NetworkPolicy", f"allow-{prov_name}"]
+        self.assertEqual(openbao_ingress["metadata"]["namespace"], "openbao")
+        self.assertEqual(openbao_ingress["spec"]["policyTypes"], ["Ingress"])
+        self.assertEqual(
+            openbao_ingress["spec"]["ingress"][0]["from"],
+            [
+                {
+                    "namespaceSelector": {
+                        "matchLabels": {"kubernetes.io/metadata.name": "sample-app"}
+                    },
+                    "podSelector": {
+                        "matchLabels": {"app.kubernetes.io/name": prov_name}
+                    },
+                }
+            ],
+        )
+
         prov_job = by_key["Job", prov_name]
         self.assertEqual(
             prov_job["metadata"]["annotations"]["argocd.argoproj.io/hook"], "Sync"
