@@ -79,8 +79,11 @@ spec:
             useStrictSecurity: true
             selectAllByDefault: true
             scrapeInterval: 30s
-            nodeSelector:
-              monitoring: 'true'
+            tolerations:
+            - key: CriticalAddonsOnly
+              operator: Equal
+              value: 'true'
+              effect: NoSchedule
             affinity:
               podAntiAffinity:
                 preferredDuringSchedulingIgnoredDuringExecution:
