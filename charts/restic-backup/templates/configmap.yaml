@@ -21,6 +21,10 @@ data:
   read-samples.sh: |
 {{- .Files.Get "scripts/read-samples.sh" | nindent 4 }}
   {{- end }}
+  {{- if or (eq $verifyMode "victoria-metrics") (eq $verifyMode "victoria-logs") }}
+  verify-victoria.sh: |
+{{- .Files.Get "scripts/verify-victoria.sh" | nindent 4 }}
+  {{- end }}
   {{- if eq $verifyMode "files" }}
   required-files.txt: |
     {{- range $relPath := .Values.restoreTest.verify.files.required }}

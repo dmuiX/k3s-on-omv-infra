@@ -58,6 +58,12 @@
   {{- include "restic-backup.validatePinnedImage" (dict "label" "images.restic" "image" .Values.images.restic) -}}
   {{- if eq $verify.mode "prometheus-tsdb" -}}
     {{- include "restic-backup.validatePinnedImage" (dict "label" "images.prometheus" "image" .Values.images.prometheus) -}}
+  {{- else if eq $verify.mode "victoria-metrics" -}}
+    {{- include "restic-backup.validatePinnedImage" (dict "label" "images.victoriaMetrics" "image" .Values.images.victoriaMetrics) -}}
+    {{- include "restic-backup.validatePinnedImage" (dict "label" "images.alpine" "image" .Values.images.alpine) -}}
+  {{- else if eq $verify.mode "victoria-logs" -}}
+    {{- include "restic-backup.validatePinnedImage" (dict "label" "images.victoriaLogs" "image" .Values.images.victoriaLogs) -}}
+    {{- include "restic-backup.validatePinnedImage" (dict "label" "images.alpine" "image" .Values.images.alpine) -}}
   {{- end -}}
 
   {{- /* --- 2. Repository validation --- */ -}}
@@ -88,16 +94,16 @@
   {{- end -}}
 
   {{- /* --- 3. Source validation --- */ -}}
-  {{- if not (has $source.mode (list "direct" "prometheus-tsdb")) -}}
-    {{- fail (printf "source.mode must be \"direct\" or \"prometheus-tsdb\" (got %q)" $source.mode) -}}
+  {{- if not (has $source.mode (list "direct" "prometheus-tsdb" "victoria-snapshot")) -}}
+    {{- fail (printf "source.mode must be \"direct\", \"prometheus-tsdb\", or \"victoria-snapshot\" (got %q)" $source.mode) -}}
   {{- end -}}
   {{- $_ := required "source.claimName is required" $source.claimName -}}
   {{- $sourceMountPath := include "restic-backup.sourceMountPath" . -}}
   {{- if not (hasPrefix "/" $sourceMountPath) -}}
     {{- fail (printf "source.mountPath must be an absolute path (got %q)" $sourceMountPath) -}}
   {{- end -}}
-  {{- if and (eq $source.mode "direct") (not $source.readOnly) -}}
-    {{- fail "source.readOnly must be true when source.mode=direct" -}}
+  {{- if and (has $source.mode (list "direct" "victoria-snapshot")) (not $source.readOnly) -}}
+    {{- fail (printf "source.readOnly must be true when source.mode=%s" $source.mode) -}}
   {{- end -}}
   {{- if eq $source.mode "prometheus-tsdb" -}}
     {{- if $source.readOnly -}}
@@ -113,6 +119,15 @@
     {{- if le (int $source.prometheus.staleSnapshotMinutes) 0 -}}
       {{- fail "source.prometheus.staleSnapshotMinutes must be > 0" -}}
     {{- end -}}
+  {{- else if eq $source.mode "victoria-snapshot" -}}
+    {{- $victoriaSource := default (dict) $source.victoria -}}
+    {{- $_ := required "source.victoria.apiUrl is required when source.mode=victoria-snapshot" $victoriaSource.apiUrl -}}
+    {{- if not (regexMatch "^https?://" $victoriaSource.apiUrl) -}}
+      {{- fail (printf "source.victoria.apiUrl must start with http:// or https:// (got %q)" $victoriaSource.apiUrl) -}}
+    {{- end -}}
+    {{- if not (and $source.targetPodLabels (gt (len $source.targetPodLabels) 0)) -}}
+      {{- fail "source.targetPodLabels is required when source.mode=victoria-snapshot (hard podAffinity for RWO co-location)" -}}
+    {{- end -}}
   {{- end -}}
 
   {{- /* --- 4. Scratch & verification validation --- */ -}}
@@ -123,8 +138,8 @@
     {{- $_ := required "restoreTest.scratch.storageClassName is required when restoreTest.scratch.type=ephemeralPvc" $scratch.storageClassName -}}
     {{- $_ := required "restoreTest.scratch.size is required when restoreTest.scratch.type=ephemeralPvc" $scratch.size -}}
   {{- end -}}
-  {{- if not (has $verify.mode (list "files" "prometheus-tsdb" "custom")) -}}
-    {{- fail (printf "restoreTest.verify.mode must be \"files\", \"prometheus-tsdb\", or \"custom\" (got %q)" $verify.mode) -}}
+  {{- if not (has $verify.mode (list "files" "prometheus-tsdb" "victoria-metrics" "victoria-logs" "custom")) -}}
+    {{- fail (printf "restoreTest.verify.mode must be \"files\", \"prometheus-tsdb\", \"victoria-metrics\", \"victoria-logs\", or \"custom\" (got %q)" $verify.mode) -}}
   {{- end -}}
   {{- if eq $verify.mode "files" -}}
     {{- if eq (len (default (list) $verify.files.required)) 0 -}}
@@ -138,6 +153,10 @@
   {{- else if eq $verify.mode "prometheus-tsdb" -}}
     {{- $_ := required "restoreTest.verify.prometheus.query is required when restoreTest.verify.mode=prometheus-tsdb" $verify.prometheus.query -}}
     {{- $_ := required "restoreTest.verify.prometheus.expectedValue is required when restoreTest.verify.mode=prometheus-tsdb" $verify.prometheus.expectedValue -}}
+  {{- else if eq $verify.mode "victoria-metrics" -}}
+    {{- $_ := required "restoreTest.verify.victoriaMetrics.query is required when restoreTest.verify.mode=victoria-metrics" $verify.victoriaMetrics.query -}}
+  {{- else if eq $verify.mode "victoria-logs" -}}
+    {{- $_ := required "restoreTest.verify.victoriaLogs.query is required when restoreTest.verify.mode=victoria-logs" $verify.victoriaLogs.query -}}
   {{- else if eq $verify.mode "custom" -}}
     {{- include "restic-backup.validatePinnedImage" (dict "label" "restoreTest.verify.custom.image" "image" $verify.custom.image) -}}
     {{- if eq (len (default (list) $verify.custom.command)) 0 -}}

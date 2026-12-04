@@ -12,7 +12,7 @@
 {{- $verify           := $restore.verify -}}
 {{- $retention        := .Values.retention -}}
 {{- $pod              := .Values.pod -}}
-{{- $scriptsChecksum  := (printf "%s\n%s\n%s" (.Files.Get "scripts/backup-and-restore.sh") (.Files.Get "scripts/promote-and-prune.sh") (.Files.Get "scripts/read-samples.sh")) | sha256sum -}}
+{{- $scriptsChecksum  := (printf "%s\n%s\n%s\n%s" (.Files.Get "scripts/backup-and-restore.sh") (.Files.Get "scripts/promote-and-prune.sh") (.Files.Get "scripts/read-samples.sh") (.Files.Get "scripts/verify-victoria.sh")) | sha256sum -}}
 
 {{- /* --- 2. Render 3-stage fail-closed CronJob --- */ -}}
 apiVersion: batch/v1
@@ -112,6 +112,17 @@ spec:
                   value: {{ $source.prometheus.staleSnapshotMinutes | quote }}
                 - name: PROMETHEUS_SNAPSHOT_TIMEOUT
                   value: {{ $source.prometheus.snapshotTimeoutSeconds | quote }}
+                {{- else if eq $source.mode "victoria-snapshot" }}
+                - name: VICTORIA_API_URL
+                  value: {{ $source.victoria.apiUrl | quote }}
+                - name: VICTORIA_CREATE_PATH
+                  value: {{ $source.victoria.createPath | quote }}
+                - name: VICTORIA_DELETE_PATH
+                  value: {{ $source.victoria.deletePath | quote }}
+                - name: VICTORIA_SNAPSHOTS_SUBDIR
+                  value: {{ $source.victoria.snapshotsSubdir | quote }}
+                - name: VICTORIA_SNAPSHOT_TIMEOUT
+                  value: {{ $source.victoria.snapshotTimeoutSeconds | quote }}
                 {{- end }}
               resources:
                 {{- toYaml $pod.resources.backup | nindent 16 }}
@@ -174,6 +185,76 @@ spec:
                 - name: scratch
                   mountPath: /scratch
                   readOnly: false
+                - name: scripts
+                  mountPath: /scripts
+                  readOnly: true
+            {{- else if or (eq $verify.mode "victoria-metrics") (eq $verify.mode "victoria-logs") }}
+            {{- $isVictoriaLogs  := eq $verify.mode "victoria-logs" }}
+            {{- $victoriaCfg     := ternary $verify.victoriaLogs $verify.victoriaMetrics $isVictoriaLogs }}
+            {{- $victoriaImage   := ternary .Values.images.victoriaLogs .Values.images.victoriaMetrics $isVictoriaLogs }}
+            {{- $victoriaPort    := int $victoriaCfg.listenPort }}
+            - name: verify-server
+              image: {{ $victoriaImage | quote }}
+              restartPolicy: Always
+              args:
+                - -storageDataPath=/scratch/victoria-data
+                - -httpListenAddr=127.0.0.1:{{ $victoriaPort }}
+                - -retentionPeriod=100y
+              readinessProbe:
+                httpGet:
+                  path: /health
+                  port: {{ $victoriaPort }}
+                initialDelaySeconds: 1
+                periodSeconds: 2
+              resources:
+                {{- toYaml $victoriaCfg.resources | nindent 16 }}
+              securityContext:
+                allowPrivilegeEscalation: false
+                readOnlyRootFilesystem: true
+                capabilities:
+                  drop:
+                    - ALL
+              volumeMounts:
+                - name: scratch
+                  mountPath: /scratch
+                  readOnly: false
+            - name: verify
+              image: {{ .Values.images.alpine | quote }}
+              command:
+                - /bin/sh
+                - /scripts/verify-victoria.sh
+              terminationMessagePolicy: FallbackToLogsOnError
+              env:
+                - name: POD_NAME
+                  valueFrom:
+                    fieldRef:
+                      fieldPath: metadata.name
+                - name: VERIFY_MODE
+                  value: {{ $verify.mode | quote }}
+                - name: VERIFY_URL
+                  value: "http://127.0.0.1:{{ $victoriaPort }}"
+                - name: VERIFY_QUERY
+                  value: {{ $victoriaCfg.query | quote }}
+                - name: READY_TIMEOUT_SECONDS
+                  value: {{ $victoriaCfg.readyTimeoutSeconds | quote }}
+                - name: QUERY_TIMEOUT_SECONDS
+                  value: {{ $victoriaCfg.queryTimeoutSeconds | quote }}
+              resources:
+                requests:
+                  cpu: 50m
+                  memory: 32Mi
+                limits:
+                  memory: 128Mi
+              securityContext:
+                allowPrivilegeEscalation: false
+                readOnlyRootFilesystem: true
+                capabilities:
+                  drop:
+                    - ALL
+              volumeMounts:
+                - name: scratch
+                  mountPath: /scratch
+                  readOnly: true
                 - name: scripts
                   mountPath: /scripts
                   readOnly: true

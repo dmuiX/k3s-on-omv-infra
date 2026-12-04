@@ -8,7 +8,10 @@
   {{- $ambientEnabled := $netpol.ambient -}}
   {{- $dnsServiceCIDR := default "" $netpol.dnsServiceCIDR -}}
   {{- $prometheusPort := default 9090 $netpol.prometheusPort -}}
+  {{- $victoriaPort   := default 8428 $netpol.victoriaPort -}}
   {{- $hbonePort      := 15008 -}}
+  {{- $needsHttpSnap  := or (eq $source.mode "prometheus-tsdb") (eq $source.mode "victoria-snapshot") -}}
+  {{- $snapshotPort   := ternary $victoriaPort $prometheusPort (eq $source.mode "victoria-snapshot") -}}
 
   {{- /* --- 2. Render default-deny Ingress and least-privilege Egress --- */ -}}
 apiVersion: networking.k8s.io/v1
@@ -26,9 +29,9 @@ spec:
     - Ingress
     - Egress
   ingress: []
-  {{- if or (eq $source.mode "prometheus-tsdb") (gt (len (default (list) $netpol.extraEgress)) 0) }}
+  {{- if or $needsHttpSnap (gt (len (default (list) $netpol.extraEgress)) 0) }}
   egress:
-    {{- if eq $source.mode "prometheus-tsdb" }}
+    {{- if $needsHttpSnap }}
     - to:
         {{- if $dnsServiceCIDR }}
         - ipBlock:
@@ -51,7 +54,7 @@ spec:
               {{- toYaml $source.targetPodLabels | nindent 14 }}
       ports:
         - protocol: TCP
-          port: {{ $prometheusPort }}
+          port: {{ $snapshotPort }}
         {{- if $ambientEnabled }}
         - protocol: TCP
           port: {{ $hbonePort }}
