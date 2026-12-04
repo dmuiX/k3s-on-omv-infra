@@ -129,6 +129,7 @@ class ResticBackupChartContractTest(unittest.TestCase):
             "kvPath": "sample-app/restic-password",
             "provisioner": {"enabled": True},
         }
+        direct_creds["repository"]["autoInit"] = {"enabled": True}
         for label, values in (
             ("prometheus-tsdb", prometheus_values()),
             ("direct-files", direct_values()),
@@ -458,7 +459,10 @@ class ResticBackupChartContractTest(unittest.TestCase):
                     "VaultAuth",
                     "Policy",
                     "AuthBackendRole",
-                    "Job",
+                )
+                or (
+                    d["kind"] == "Job"
+                    and d["metadata"]["name"].endswith("-password-provisioner")
                 )
                 for d in default_docs
             )
@@ -1455,6 +1459,130 @@ class ResticBackupBehaviorTest(unittest.TestCase):
         self.assertIn("failed_stage=snapshot-cleanup", stage1_cleanup_fail.stderr)
         self.assertTrue((snapshots_dir / created_snapshots[4]).is_dir())
         self.assertTrue((owned_dir / created_snapshots[4]).is_file())
+
+    def test_auto_init_hook_rendering_and_fail_closed_guards(self) -> None:
+        # Enabled by default without explicit repository.autoInit override.
+        cfg = direct_values()
+        docs = render_docs(cfg)
+        by_key = {(d["kind"], d["metadata"]["name"]): d for d in docs}
+
+        # Opt-out disables the init Job and its NetworkPolicy.
+        disabled_cfg = direct_values()
+        disabled_cfg["repository"]["autoInit"] = {"enabled": False}
+        disabled_docs = render_docs(disabled_cfg)
+        self.assertFalse(
+            any(
+                d["metadata"]["name"] == "sample-direct-backup-init"
+                for d in disabled_docs
+            )
+        )
+
+        init_job = by_key["Job", "sample-direct-backup-init"]
+        self.assertEqual(
+            init_job["metadata"]["annotations"]["argocd.argoproj.io/hook"], "Sync"
+        )
+        self.assertEqual(
+            init_job["metadata"]["annotations"]["argocd.argoproj.io/sync-wave"], "15"
+        )
+        init_pod = init_job["spec"]["template"]["spec"]
+        self.assertIs(init_pod["automountServiceAccountToken"], False)
+        self.assertIs(init_pod["enableServiceLinks"], False)
+        self.assertEqual(
+            init_job["spec"]["template"]["metadata"]["labels"][
+                "istio.io/dataplane-mode"
+            ],
+            "none",
+        )
+        init_netpol = by_key["NetworkPolicy", "sample-direct-backup-init"]
+        self.assertEqual(init_netpol["spec"]["ingress"], [])
+        self.assertEqual(init_netpol["spec"]["egress"], [])
+
+        scripts = self.write_rendered_scripts(cfg)
+        init_script = scripts["init-repository.sh"]
+        base_env = {
+            **os.environ,
+            "RESTIC_BIN": self.restic,
+            "RESTIC_REPOSITORY": str(self.repo),
+            "RESTIC_PASSWORD": self.password,
+            "POD_NAME": "sample-direct-backup-init-1",
+        }
+
+        # 1. Non-mountpoint fails closed when REQUIRE_MOUNTPOINT=true (default).
+        not_mounted = subprocess.run(
+            ["sh", str(init_script)],
+            env={**base_env, "REQUIRE_MOUNTPOINT": "true"},
+            text=True,
+            capture_output=True,
+            timeout=30,
+            check=False,
+        )
+        self.assertNotEqual(not_mounted.returncode, 0)
+        self.assertIn("error=repository-not-a-mountpoint", not_mounted.stderr)
+        self.assertFalse((self.repo / "config").exists())
+
+        # 2. Non-empty directory without config (including dotfiles) fails closed.
+        stray_dot = self.repo / ".unexpected"
+        stray_dot.write_text("stray", encoding="utf-8")
+        non_empty = subprocess.run(
+            ["sh", str(init_script)],
+            env={**base_env, "REQUIRE_MOUNTPOINT": "false"},
+            text=True,
+            capture_output=True,
+            timeout=30,
+            check=False,
+        )
+        self.assertNotEqual(non_empty.returncode, 0)
+        self.assertIn("error=non-empty-uninitialized-repository", non_empty.stderr)
+        self.assertFalse((self.repo / "config").exists())
+        stray_dot.unlink()
+
+        # 3. Empty directory (with lost+found ignored) initializes cleanly once.
+        (self.repo / "lost+found").mkdir()
+        first_init = subprocess.run(
+            ["sh", str(init_script)],
+            env={**base_env, "REQUIRE_MOUNTPOINT": "false"},
+            text=True,
+            capture_output=True,
+            timeout=60,
+            check=False,
+        )
+        self.assertEqual(
+            first_init.returncode, 0, first_init.stdout + first_init.stderr
+        )
+        self.assertIn("stage=init-repo action=init result=PASS", first_init.stdout)
+        config_bytes = (self.repo / "config").read_bytes()
+
+        # 4. Re-run on initialized repository verifies without re-initializing.
+        second_run = subprocess.run(
+            ["sh", str(init_script)],
+            env={**base_env, "REQUIRE_MOUNTPOINT": "false"},
+            text=True,
+            capture_output=True,
+            timeout=60,
+            check=False,
+        )
+        self.assertEqual(
+            second_run.returncode, 0, second_run.stdout + second_run.stderr
+        )
+        self.assertIn("stage=init-repo action=verify result=PASS", second_run.stdout)
+        self.assertEqual((self.repo / "config").read_bytes(), config_bytes)
+
+        # 5. Wrong password on existing repository fails closed without re-init.
+        wrong_pw = subprocess.run(
+            ["sh", str(init_script)],
+            env={
+                **base_env,
+                "REQUIRE_MOUNTPOINT": "false",
+                "RESTIC_PASSWORD": "wrong-password",
+            },
+            text=True,
+            capture_output=True,
+            timeout=30,
+            check=False,
+        )
+        self.assertNotEqual(wrong_pw.returncode, 0)
+        self.assertIn("error=existing-config-unreadable", wrong_pw.stderr)
+        self.assertEqual((self.repo / "config").read_bytes(), config_bytes)
 
 
 if __name__ == "__main__":

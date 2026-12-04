@@ -1,0 +1,117 @@
+{{- include "restic-backup.validate" . -}}
+{{- $autoInit := default (dict) .Values.repository.autoInit -}}
+{{- if $autoInit.enabled -}}
+  {{- /* --- 1. Resolve repository init Job identity and mount settings --- */ -}}
+  {{- $jobName        := include "restic-backup.name" . -}}
+  {{- $namespace      := include "restic-backup.namespace" . -}}
+  {{- $serviceAccount := include "restic-backup.serviceAccountName" . -}}
+  {{- $repo           := .Values.repository -}}
+  {{- $pod            := .Values.pod -}}
+  {{- $netpol         := default (dict) .Values.networkPolicy -}}
+  {{- $initJobName    := printf "%s-init" $jobName -}}
+  {{- $syncWave       := default "15" $autoInit.syncWave }}
+  {{- if $netpol.enabled }}
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ $initJobName }}
+  namespace: {{ $namespace }}
+  annotations:
+    argocd.argoproj.io/sync-wave: "-1"
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: {{ $initJobName }}
+  policyTypes:
+    - Ingress
+    - Egress
+  ingress: []
+  egress: []
+---
+  {{- end }}
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: {{ $initJobName }}
+  namespace: {{ $namespace }}
+  annotations:
+    argocd.argoproj.io/hook: Sync
+    argocd.argoproj.io/hook-delete-policy: BeforeHookCreation,HookSucceeded
+    argocd.argoproj.io/sync-wave: {{ $syncWave | quote }}
+spec:
+  # activeDeadlineSeconds bounds waiting for VSO Secret creation; backoffLimit bounds script retries.
+  backoffLimit: 2
+  activeDeadlineSeconds: 300
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: {{ $initJobName }}
+        istio.io/dataplane-mode: none
+    spec:
+      serviceAccountName: {{ $serviceAccount }}
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      restartPolicy: OnFailure
+      {{- with $pod.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      securityContext:
+        {{- toYaml $pod.securityContext | nindent 8 }}
+      containers:
+        - name: init-repository
+          image: {{ .Values.images.restic | quote }}
+          command:
+            - /bin/sh
+            - /scripts/init-repository.sh
+          terminationMessagePolicy: FallbackToLogsOnError
+          env:
+            - name: POD_NAME
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.name
+            - name: GOGC
+              value: {{ $pod.gogc | quote }}
+            - name: TMPDIR
+              value: /tmp
+            - name: RESTIC_REPOSITORY
+              value: {{ $repo.local.mountPath | quote }}
+            - name: RESTIC_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: {{ $repo.passwordSecret.name | quote }}
+                  key: {{ $repo.passwordSecret.key | quote }}
+          resources:
+            requests:
+              cpu: 50m
+              memory: 64Mi
+            limits:
+              memory: 512Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop:
+                - ALL
+          volumeMounts:
+            - name: repository
+              mountPath: {{ $repo.local.mountPath | quote }}
+              readOnly: false
+            - name: scripts
+              mountPath: /scripts
+              readOnly: true
+            - name: tmp
+              mountPath: /tmp
+              readOnly: false
+      volumes:
+        - name: repository
+          persistentVolumeClaim:
+            claimName: {{ $repo.local.claimName | quote }}
+        - name: scripts
+          configMap:
+            name: {{ $jobName }}-scripts
+            defaultMode: 0444
+        - name: tmp
+          emptyDir:
+            sizeLimit: 64Mi
+{{- end }}

@@ -50,6 +50,13 @@ repository:
       syncWave: "-1"
       ambient: true
       image: python:3.15.2-slim-trixie@sha256:08a4c22c92b79ec821a7ad49768480039ee5b7accac3955228e75366e30abc8e
+  # Create-once Argo CD Sync-Hook Job (enabled by default) that runs `restic init`
+  # ONLY when the repository mountpoint is completely empty, or verifies
+  # `restic cat config` when already initialized. The scheduled CronJob itself
+  # remains strictly fail-closed.
+  autoInit:
+    enabled: true
+    syncWave: "15"
 
 # Backup source specification.
 # Supported modes:

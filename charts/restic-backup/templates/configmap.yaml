@@ -1,7 +1,8 @@
 {{- include "restic-backup.validate" . -}}
 {{- $jobName    := include "restic-backup.name" . -}}
 {{- $namespace  := include "restic-backup.namespace" . -}}
-{{- $verifyMode := .Values.restoreTest.verify.mode }}
+{{- $verifyMode := .Values.restoreTest.verify.mode -}}
+{{- $autoInit   := default (dict) .Values.repository.autoInit }}
 apiVersion: v1
 kind: ConfigMap
 metadata:
@@ -12,6 +13,10 @@ data:
 {{- .Files.Get "scripts/backup-and-restore.sh" | nindent 4 }}
   promote-and-prune.sh: |
 {{- .Files.Get "scripts/promote-and-prune.sh" | nindent 4 }}
+  {{- if $autoInit.enabled }}
+  init-repository.sh: |
+{{- .Files.Get "scripts/init-repository.sh" | nindent 4 }}
+  {{- end }}
   {{- if eq $verifyMode "prometheus-tsdb" }}
   read-samples.sh: |
 {{- .Files.Get "scripts/read-samples.sh" | nindent 4 }}
