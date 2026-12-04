@@ -4,11 +4,12 @@
 |---|---|---|---|
 | PostgreSQL | Barman Cloud | `cloudnativepg-backups` | `cloudnativepg-backups` |
 | OpenBao | Raft snapshot adapter | `openbao-backups` | `openbao-backups` |
-| Future application PVCs | K8up/Restic | `<namespace>/<repository-pvc>` | Never |
+| Application PVCs | Restic | `<namespace>/<repository-pvc>` | Never |
 | etcd | native K3s snapshot | `etcd-backups` | `etcd-backups` |
-| Prometheus | Native TSDB snapshot, then one-shot K8up Backup | `kube-prometheus-stack/prometheus-k8up-repository` | Never |
 
-All OMV storage is beneath the dedicated `k3s-cluster` Btrfs subvolume on the verified backup filesystem. The Live StorageClass source is exactly `//192.168.1.5/k3s-cluster`. Verify that the backing disk and SMB share are available; never create a substitute directory on the root filesystem. PostgreSQL/OpenBao PVCs are excluded from generic K8up backups. Longhorn replication is not backup.
+K8up and the old Prometheus stack are retired. For scoped cleanup of their leftover resources without affecting retained data, see [the retirement runbook](prometheus-tsdb-backup-runbook.md#clean-up-retired-resources).
+
+All OMV storage is beneath the dedicated `k3s-cluster` Btrfs subvolume on the verified backup filesystem. The Live StorageClass source is exactly `//192.168.1.5/k3s-cluster`. Verify that the backing disk and SMB share are available; never create a substitute directory on the root filesystem. PostgreSQL and OpenBao use their own backup paths, not generic PVC backups. Longhorn replication is not backup.
 
 The `postgresql-r2-backup-budget-preview` CronJob runs daily in dry-run mode. The 4 GiB budget covers PostgreSQL base backups in R2, not WAL or total bucket usage. Missing or failed evidence for the recovery target time or OMV mirror still blocks the job. The restore test publishes target-time verification under `k3s-on-omv.io/restore-target-verified` on the `backup-validation/postgresql-restore-status` Lease. With valid evidence it reads Barman's timezone-aware `end_time_iso` and checks each backup's native keep status; it does not delete base backups or WAL. Monitor storage growth while previewing. Do not enable `run --apply` until a current production restore succeeds and an isolated retention rehearsal confirms the deletion scope and recoverability of retained backups. Switching modes requires a separate reviewed manifest change.
 
@@ -103,7 +104,9 @@ No R2 egress restriction is introduced. Configuring the client endpoint is not n
 
 SMB credentials are separate at `kv/platform/smb`. A dedicated `kube-system` VSO identity materializes `smb-credentials`; the `smb` StorageClass references it for both provisioning and node staging. No SMB credential is stored in either repository.
 
-## Supported K8up transport
+## Historical K8up transport (retired)
+
+The following K8up and Prometheus workflows describe the legacy repositories only. Do not use them to schedule backups or prune data on the current cluster.
 
 The official K8up chart `4.10.0` uses K8up `v2.16.0`. Its API supports `backend.local.mountPath`, `backend.volumeMounts`, `PodConfig`, and one-shot `Backup`, `Check`, and `Prune` resources. The official `csi-driver-smb` chart is pinned to `1.20.3`; its exact values and StorageClass secret parameters were checked against `/tmp/csi-driver-smb-v1.20.3`.
 
@@ -111,7 +114,7 @@ Live's validation PVC and Prometheus repository PVC are dynamically provisioned 
 
 The validation Schedule keeps 7 daily, 4 weekly, and 6 monthly successful snapshots. A backed-up fixture PVC alone is not a restore test; `backup-validation/k8up-backup-validation` checks its restored marker. See [K8up repository restore tests](k8up-restore-tests.md) for the seeded fixture, restored TSDB read, rollout gates and cleanup. Never overwrite production.
 
-## Prometheus snapshot-first workflow
+## Historical Prometheus snapshot-first workflow (retired)
 
 Prometheus admin API access is enabled. K8up's `PreBackupPod` calls the replica-0 native snapshot API, validates the returned snapshot name, and streams only that snapshot directory to Restic. Its Backup selector matches only the `PreBackupPod`, never the live Prometheus PVC. The exact tool image digest and runtime attachment behavior remain deployment blockers; no image tag or digest is invented.
 

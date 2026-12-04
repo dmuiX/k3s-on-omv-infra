@@ -43,7 +43,7 @@ Configuration follows a native-first order: upstream Helm chart values first, th
 | Block storage | [Longhorn](02-controllers/longhorn/app.yml), [late config](06-platform/longhorn-config/app.yml) | Encrypted storage classes and hardened UI/OIDC proxy via `charts/web-access` |
 | Databases | [CloudNativePG](02-controllers/cloudnative-pg/app.yml), [Barman Cloud](02-controllers/barman-cloud/app.yml), [PostgreSQL](07-k3s-postgres/app.yml) | 3-instance HA PostgreSQL 19 with R2 WAL/base backups |
 | Backup & restore | [`charts/restic-backup`](charts/restic-backup/), [SMB CSI](02-controllers/csi-driver-smb/app.yml), [OpenBao snapshots](06-platform/openbao-backups/app.yml), [validation](08-backup-validation/app.yml) | Fail-closed exact-ID restore verification, per-app Restic SMB backups, and PostgreSQL restore validation |
-| Metrics & observability | [Metrics Server](01-bootstrap/metrics-server/app.yml), [Prometheus CRDs](01-bootstrap/prometheus-operator-crds/app.yml), [VictoriaMetrics](10-victoria-metrics/app.yml), [VictoriaLogs](11-victoria-logs/app.yml), [Log Collector](12-victoria-logs-collector/app.yml) | Resource metrics, VictoriaMetrics (`vmsingle`/`vmagent` + `vmui` via OIDC), VictoriaLogs + PSA-isolated log collector, and Grafana dashboards (retiring Prometheus & Alertmanager) |
+| Metrics & observability | [Metrics Server](01-bootstrap/metrics-server/app.yml), [Prometheus CRDs](01-bootstrap/prometheus-operator-crds/app.yml), [VictoriaMetrics](10-victoria-metrics/app.yml), [VictoriaLogs](11-victoria-logs/app.yml), [Log Collector](12-victoria-logs-collector/app.yml) | Resource metrics, VictoriaMetrics (`vmsingle`/`vmagent` + `vmui` via OIDC), VictoriaLogs + PSA-isolated log collector, and Grafana dashboards; the legacy Prometheus stack is retired |
 | Security & policy | [Trivy Operator](02-controllers/trivy-operator/app.yml), [Tetragon](02-controllers/tetragon/app.yml), [Kyverno](02-controllers/kyverno/app.yml) | In-cluster CVE/config scanning, eBPF runtime observability, and image/Cosign admission policies |
 | Admission defaults | [Timezone defaults](01-bootstrap/timezone-defaults/app.yml), [resource defaults](01-bootstrap/resource-defaults/app.yml) | Native Kubernetes Mutating/ValidatingAdmissionPolicies |
 | Shared integration charts | [`charts/web-access`](charts/web-access/), [`charts/postgres-consumer`](charts/postgres-consumer/), [`charts/restic-backup`](charts/restic-backup/), [`charts/openbao-secrets-helper`](charts/openbao-secrets-helper/) | Reusable Gateway routes, OIDC/PKCE/CORS, proxy + pod-scoped OpenBao ingress, PostgreSQL consumers, Restic backups, and `cas: 0` secret provisioning |
@@ -63,7 +63,6 @@ infra.yml                         Argo CD Infra root
 06-platform/                      Shared backup credentials and late platform config
 07-k3s-postgres/                  CloudNativePG PostgreSQL cluster
 08-backup-validation/             Automated restore-validation jobs
-09-kube-prometheus-stack/         Legacy Prometheus/Grafana stack (being retired)
 10-victoria-metrics/              VictoriaMetrics (vmsingle, vmagent, kube-state-metrics, vmui via web-access, restic-backup)
 11-victoria-logs/                 VictoriaLogs single-node store, UI via web-access, and restic-backup
 12-victoria-logs-collector/       PSA-isolated VictoriaLogs DaemonSet log collector
@@ -91,6 +90,7 @@ See [tests/README.md](tests/README.md) for local commands and scope details.
 - [Architecture & design decisions](docs/architecture.md)
 - [Reusable Restic backup chart (`charts/restic-backup`)](charts/restic-backup/README.md)
 - [Backup destinations & recovery contract](docs/backup-contract.md)
+- [Retired Prometheus stack cleanup](docs/prometheus-tsdb-backup-runbook.md#clean-up-retired-resources)
 - [PostgreSQL WAL recovery](docs/postgresql-wal-recovery.md)
 - [Service credentials & custody](docs/service-credentials.md)
 - [Platform contracts](docs/platform-contracts.md) & [Compatibility](COMPATIBILITY.md)

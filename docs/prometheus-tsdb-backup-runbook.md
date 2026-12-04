@@ -1,8 +1,52 @@
 # Prometheus snapshot to K8up runbook
 
-> **Legacy / Rollback Only:** Prometheus TSDB backups are migrating to `charts/restic-backup` (`CronJob/prometheus-tsdb-backup` in `09-kube-prometheus-stack/app.yml`). Do **not** submit K8up `Backup`, `Check`, or `Prune` writers while `prometheus-tsdb-backup` is active or under manual acceptance. Before triggering the first manual `prometheus-tsdb-backup` run, verify no legacy `prometheus-backup-pipeline`, `prometheus-restore-test`, or K8up child Jobs/Pods are still running in `kube-prometheus-stack`. Keep this runbook only for rollback and legacy Tar restore reference until K8up is retired.
+> **Retired:** VictoriaMetrics replaced `kube-prometheus-stack`, and K8up was removed. The old backup procedure below is historical reference only. Do not apply those manifests or run old writers against retained repositories.
 
-This workflow backs up only a native Prometheus TSDB snapshot. It must never point K8up at the live Prometheus PVC or copy live block files. K8up 2.16 has no conditional post-backup hook, so source cleanup is deliberately a separate, fail-closed step.
+## Clean up retired resources
+
+The old Argo CD Application lacked a cascading deletion finalizer. Removing the Application did not delete everything it managed. Do not enable pruning on the infra root to clean up these leftovers.
+
+Get separate approval before executing any live deletion. Run the steps in order, one command at a time; stop on error, unexpected references, or pending deletion. Never force-remove a finalizer. Before starting, confirm that no Argo CD Application manages the old stack, that its workloads are gone, that old CronJobs (including `prometheus-tsdb-backup`) are absent or suspended and drained, and that there are no active backup Jobs or remaining clients or routes to its Services. Record the retained PVC/PV bindings for comparison afterward.
+
+1. Remove the admission webhooks that point to the old operator. Verify both are gone before proceeding.
+
+   ```sh
+   kubectl --context k3s-on-omv delete \
+     mutatingwebhookconfiguration/kube-prometheus-stack-admission \
+     validatingwebhookconfiguration/kube-prometheus-stack-admission
+   ```
+
+2. Remove only the old Services. Check each has no endpoints and is no longer in use. Separately, verify that no workload or job references the generated `Secret/grafana-db` before retiring `VaultDynamicSecret/grafana-db`. Deleting the VSO resource stops reconciliation and may garbage-collect the generated Secret if it is owned by that resource. It does not delete the database. Do not inspect Secret payloads.
+
+   ```sh
+   kubectl --context k3s-on-omv -n kube-prometheus-stack delete \
+     service/kube-prometheus-stack-alertmanager service/kube-prometheus-stack-grafana \
+     service/kube-prometheus-stack-kube-state-metrics service/kube-prometheus-stack-operator \
+     service/kube-prometheus-stack-prometheus
+   kubectl --context k3s-on-omv -n kube-prometheus-stack delete vaultdynamicsecret/grafana-db
+   ```
+
+3. The two `pod-executor-namespaced` RoleBindings grant nothing after K8up's `ClusterRole/k8up-executor` was removed. On both bindings, confirm `roleRef` still targets that missing ClusterRole and the sole subject is the same namespace's `ServiceAccount/pod-executor`. The active `backup-validation/postgresql-restore-validation` CronJob uses `ServiceAccount/backup-validation` and separate RBAC. Leave that CronJob and its RBAC in place.
+
+   ```sh
+   kubectl --context k3s-on-omv -n kube-prometheus-stack delete rolebinding/pod-executor-namespaced
+   kubectl --context k3s-on-omv -n backup-validation delete rolebinding/pod-executor-namespaced
+   ```
+
+4. Confirm VictoriaMetrics uses its own `victoria-metrics-prometheus-node-exporter` Service and scrape in place of the old one. Remove the old ServiceMonitor first, then its converted VMServiceScrape if it remains.
+
+   ```sh
+   kubectl --context k3s-on-omv -n node-exporter delete \
+     servicemonitor/kube-prometheus-stack-prometheus-node-exporter
+   kubectl --context k3s-on-omv -n node-exporter delete \
+     vmservicescrape/kube-prometheus-stack-prometheus-node-exporter --ignore-not-found
+   ```
+
+Verify the named resources are gone, VictoriaMetrics still scrapes its own node exporter, and the retained PVC/PV bindings are unchanged. Check that the next normally scheduled PostgreSQL restore succeeds; do not launch a manual restore for this cleanup. Review remaining old RBAC, converted scrapes, and configuration separately for ownership and consumers. Do not delete the namespaces, shared monitoring CRDs, the Grafana database, PVCs or PVs, backup credentials, or backup repositories. Keep the old Prometheus TSDB volumes, existing SMB repository claims and backing volumes (`prometheus-k8up-repository` and `prometheus-tsdb-backup-repository`), and the PostgreSQL validation mirror in place.
+
+## Historical backup procedure (do not run)
+
+This workflow backed up only a native Prometheus TSDB snapshot. It must never point K8up at the live Prometheus PVC or copy live block files. K8up 2.16 has no conditional post-backup hook, so source cleanup is deliberately a separate, fail-closed step.
 
 ## Preconditions
 
