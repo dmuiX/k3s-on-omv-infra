@@ -282,6 +282,95 @@ data:
           "datasource": { "type": "prometheus", "uid": "victoriametrics" },
           "fieldConfig": { "defaults": { "unit": "bytes" } },
           "targets": [{ "refId": "A", "instant": true, "expr": "topk(20, longhorn_volume_actual_size_bytes)", "legendFormat": "{{pvc_namespace}}/{{pvc}}" }]
+        },
+        {
+          "id": 8,
+          "title": "Memory: Used vs Available (cluster)",
+          "type": "piechart",
+          "gridPos": { "h": 9, "w": 6, "x": 0, "y": 23 },
+          "datasource": { "type": "prometheus", "uid": "victoriametrics" },
+          "fieldConfig": { "defaults": { "unit": "bytes" } },
+          "options": { "pieType": "donut", "legend": { "displayMode": "table", "placement": "bottom", "values": ["value", "percent"] }, "reduceOptions": { "calcs": ["lastNotNull"] } },
+          "targets": [
+            { "refId": "A", "instant": true, "expr": "sum(node_memory_MemTotal_bytes - node_memory_MemAvailable_bytes)", "legendFormat": "Used" },
+            { "refId": "B", "instant": true, "expr": "sum(node_memory_MemAvailable_bytes)", "legendFormat": "Available" }
+          ]
+        },
+        {
+          "id": 9,
+          "title": "Memory Used by Node",
+          "type": "piechart",
+          "gridPos": { "h": 9, "w": 6, "x": 6, "y": 23 },
+          "datasource": { "type": "prometheus", "uid": "victoriametrics" },
+          "fieldConfig": { "defaults": { "unit": "bytes" } },
+          "options": { "pieType": "pie", "legend": { "displayMode": "table", "placement": "bottom", "values": ["value", "percent"] }, "reduceOptions": { "calcs": ["lastNotNull"] } },
+          "targets": [{ "refId": "A", "instant": true, "expr": "sum by (instance) (node_memory_MemTotal_bytes - node_memory_MemAvailable_bytes)", "legendFormat": "{{instance}}" }]
+        },
+        {
+          "id": 10,
+          "title": "CPU Time by Mode (cluster)",
+          "type": "piechart",
+          "gridPos": { "h": 9, "w": 6, "x": 12, "y": 23 },
+          "datasource": { "type": "prometheus", "uid": "victoriametrics" },
+          "fieldConfig": { "defaults": { "unit": "percentunit" } },
+          "options": { "pieType": "donut", "legend": { "displayMode": "table", "placement": "bottom", "values": ["percent"] }, "reduceOptions": { "calcs": ["lastNotNull"] } },
+          "targets": [{ "refId": "A", "instant": true, "expr": "sum by (mode) (rate(node_cpu_seconds_total[5m]))", "legendFormat": "{{mode}}" }]
+        },
+        {
+          "id": 11,
+          "title": "CPU Used by Node",
+          "type": "piechart",
+          "gridPos": { "h": 9, "w": 6, "x": 18, "y": 23 },
+          "datasource": { "type": "prometheus", "uid": "victoriametrics" },
+          "fieldConfig": { "defaults": { "unit": "short" } },
+          "options": { "pieType": "pie", "legend": { "displayMode": "table", "placement": "bottom", "values": ["value", "percent"] }, "reduceOptions": { "calcs": ["lastNotNull"] } },
+          "targets": [{ "refId": "A", "instant": true, "expr": "sum by (instance) (rate(node_cpu_seconds_total{mode!=\"idle\"}[5m]))", "legendFormat": "{{instance}} (cores)" }]
+        },
+        {
+          "id": 12,
+          "title": "Disk: Used vs Free (all node filesystems)",
+          "type": "piechart",
+          "gridPos": { "h": 9, "w": 6, "x": 0, "y": 32 },
+          "datasource": { "type": "prometheus", "uid": "victoriametrics" },
+          "fieldConfig": { "defaults": { "unit": "bytes" } },
+          "options": { "pieType": "donut", "legend": { "displayMode": "table", "placement": "bottom", "values": ["value", "percent"] }, "reduceOptions": { "calcs": ["lastNotNull"] } },
+          "targets": [
+            { "refId": "A", "instant": true, "expr": "sum(node_filesystem_size_bytes{fstype=~\"ext4|btrfs|xfs\"} - node_filesystem_avail_bytes{fstype=~\"ext4|btrfs|xfs\"})", "legendFormat": "Used" },
+            { "refId": "B", "instant": true, "expr": "sum(node_filesystem_avail_bytes{fstype=~\"ext4|btrfs|xfs\"})", "legendFormat": "Free" }
+          ]
+        },
+        {
+          "id": 13,
+          "title": "Disk Used by Node / Mount",
+          "type": "piechart",
+          "gridPos": { "h": 9, "w": 6, "x": 6, "y": 32 },
+          "datasource": { "type": "prometheus", "uid": "victoriametrics" },
+          "fieldConfig": { "defaults": { "unit": "bytes" } },
+          "options": { "pieType": "pie", "legend": { "displayMode": "table", "placement": "bottom", "values": ["value", "percent"] }, "reduceOptions": { "calcs": ["lastNotNull"] } },
+          "targets": [{ "refId": "A", "instant": true, "expr": "node_filesystem_size_bytes{fstype=~\"ext4|btrfs|xfs\"} - node_filesystem_avail_bytes{fstype=~\"ext4|btrfs|xfs\"}", "legendFormat": "{{instance}} {{mountpoint}}" }]
+        },
+        {
+          "id": 14,
+          "title": "Longhorn Storage: Used vs Free",
+          "type": "piechart",
+          "gridPos": { "h": 9, "w": 6, "x": 12, "y": 32 },
+          "datasource": { "type": "prometheus", "uid": "victoriametrics" },
+          "fieldConfig": { "defaults": { "unit": "bytes" } },
+          "options": { "pieType": "donut", "legend": { "displayMode": "table", "placement": "bottom", "values": ["value", "percent"] }, "reduceOptions": { "calcs": ["lastNotNull"] } },
+          "targets": [
+            { "refId": "A", "instant": true, "expr": "sum(longhorn_node_storage_usage_bytes)", "legendFormat": "Used" },
+            { "refId": "B", "instant": true, "expr": "sum(longhorn_node_storage_capacity_bytes - longhorn_node_storage_usage_bytes)", "legendFormat": "Free" }
+          ]
+        },
+        {
+          "id": 15,
+          "title": "PVC Used by Namespace",
+          "type": "piechart",
+          "gridPos": { "h": 9, "w": 6, "x": 18, "y": 32 },
+          "datasource": { "type": "prometheus", "uid": "victoriametrics" },
+          "fieldConfig": { "defaults": { "unit": "bytes" } },
+          "options": { "pieType": "pie", "legend": { "displayMode": "table", "placement": "bottom", "values": ["value", "percent"] }, "reduceOptions": { "calcs": ["lastNotNull"] } },
+          "targets": [{ "refId": "A", "instant": true, "expr": "sum by (namespace) (kubelet_volume_stats_used_bytes)", "legendFormat": "{{namespace}}" }]
         }
       ]
     }
