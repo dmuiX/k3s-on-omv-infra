@@ -32,6 +32,9 @@ spec:
           enabled: false
         victoria-metrics-operator:
           enabled: true
+          admissionWebhooks:
+            certManager:
+              enabled: true
           crds:
             plain: true
             cleanup:
