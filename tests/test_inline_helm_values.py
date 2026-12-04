@@ -148,11 +148,6 @@ class InlineHelmValuesTest(unittest.TestCase):
         monitoring = app['spec']['syncPolicy']['managedNamespaceMetadata']
         self.assertEqual(monitoring['labels']['pod-security.kubernetes.io/enforce'], 'restricted')
 
-    def test_prometheus_backup_podconfig_uses_a_boolean(self):
-        docs = yaml.safe_load_all((LIVE / 'infra/kube-prometheus-stack/prometheus-k8up-omv.yaml').read_text())
-        config = next(d for d in docs if d['kind'] == 'PodConfig')
-        self.assertIs(config['spec']['template']['spec']['securityContext']['runAsNonRoot'], True)
-
     def test_public_defaults_are_inline_and_private_values_are_component_local(self):
         referenced = {value.removeprefix('$live/') for app_path in INFRA.glob('**/app.yml')
                       for source in yaml.safe_load(app_path.read_text())['spec'].get('sources', [])
@@ -186,7 +181,6 @@ class InlineHelmValuesTest(unittest.TestCase):
             'cert-manager': ('cert-manager', ambient),
             'cloudnative-pg': ('cloudnative-pg', ambient),
             'crossplane-system': ('crossplane', ambient),
-            'k8up': ('k8up', ambient),
             'kyverno': ('kyverno', ambient),
             'longhorn': ('longhorn', {**privileged, **warnings}),
             'tetragon': ('tetragon', {**privileged, **warnings}),
@@ -206,9 +200,6 @@ class InlineHelmValuesTest(unittest.TestCase):
             },
             'cloudnative-pg': {
                 'radarhq.io/ignore-checks': 'automountServiceAccountToken',
-            },
-            'k8up': {
-                'radarhq.io/ignore-checks': 'readinessProbeMissing,automountServiceAccountToken',
             },
             'kyverno': {
                 'radarhq.io/ignore-checks': (

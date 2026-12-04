@@ -21,7 +21,6 @@ EXPECTED_INFRA = {
   "cert-manager" => -5,
   "letsencrypt-dns01-issuer" => -4,
   "csi-driver-smb" => 2,
-  "k8up" => 2,
   "longhorn" => 2,
   "crossplane" => 2,
   "vault-secrets-operator" => 2,
@@ -608,8 +607,7 @@ class PlatformContractTest < Minitest::Test
     assert_includes runbook, "reason=Succeeded"
     assert_includes runbook, "keepDaily: 7"
     assert_includes runbook, "keepWeekly: 4"
-    assert_equal %w[k8up-restore], (INFRA / "adapters").children.select(&:directory?).map { |path| path.basename.to_s }.sort
-    assert_equal 1, (INFRA / "adapters").glob("**/*.py").length
+    refute (INFRA / "adapters/k8up-restore").exist?
   end
 
   def test_native_chart_routes_are_preferred_over_duplicate_live_manifests
@@ -744,22 +742,13 @@ class PlatformContractTest < Minitest::Test
     end
     assert_equal "Retain", storage_class["reclaimPolicy"]
 
-    targets = yaml_documents(LIVE / "infra/backup-validation/targets.yaml")
-    schedule = targets.find { |doc| doc["kind"] == "Schedule" }.fetch("spec")
-    assert_equal({"mountPath" => "/repository"}, schedule.dig("backend", "local"))
-    assert_equal %w[local repoPasswordSecretRef volumeMounts], schedule.fetch("backend").keys.sort
-    assert_equal({"keepDaily" => 7, "keepWeekly" => 4, "keepMonthly" => 6}, schedule.dig("prune", "retention"))
-
-    ["infra/backup-validation/k8up-omv.yaml", "infra/kube-prometheus-stack/prometheus-k8up-omv.yaml"].each do |relative|
-      docs = yaml_documents(LIVE / relative)
-      pvc = docs.find { |doc| doc["kind"] == "PersistentVolumeClaim" }
-      pod = docs.find { |doc| doc["kind"] == "PodConfig" }
-      assert_equal "smb", pvc.dig("spec", "storageClassName")
-      assert_equal ["ReadWriteMany"], pvc.dig("spec", "accessModes")
-      assert_equal "false", pvc.dig("metadata", "annotations", "k8up.io/backup")
-      assert_equal pvc.dig("metadata", "name"), pod.dig("spec", "template", "spec", "volumes", 0, "persistentVolumeClaim", "claimName")
-      refute docs.any? { |doc| doc["kind"] == "PersistentVolume" }
-    end
+    refute (LIVE / "infra/backup-validation/k8up-omv.yaml").exist?
+    docs = yaml_documents(LIVE / "infra/kube-prometheus-stack/prometheus-k8up-omv.yaml")
+    pvc = docs.find { |doc| doc["kind"] == "PersistentVolumeClaim" }
+    assert_equal "smb", pvc.dig("spec", "storageClassName")
+    assert_equal ["ReadWriteMany"], pvc.dig("spec", "accessModes")
+    refute docs.any? { |doc| doc["kind"] == "PodConfig" }
+    refute docs.any? { |doc| doc["kind"] == "PersistentVolume" }
 
     corpus = [INFRA, LIVE].flat_map { |repo| yaml_files(repo) }.map(&:read).join("\n")
     refute_match(/kind:\s*PersistentVolume\s.*\bnfs:/m, corpus)

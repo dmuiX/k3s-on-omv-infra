@@ -184,7 +184,6 @@ class RepositoryWorkloads(unittest.TestCase):
             "cloudnative-pg",
             "crossplane",
             "csi-driver-smb",
-            "k8up",
             "kyverno",
             "longhorn",
             "tetragon",
@@ -228,20 +227,6 @@ class RepositoryWorkloads(unittest.TestCase):
                     )
                     for d in docs
                 ]
-                seed_job = (
-                    "batch/v1",
-                    "Job",
-                    "backup-validation",
-                    "k8up-canary-seed-v1",
-                )
-                if name == "backup-validation":
-                    self.assertIn(seed_job, identities)
-                else:
-                    self.assertNotIn(
-                        seed_job,
-                        identities,
-                        "Only backup-validation may own the canary seed hook",
-                    )
                 if name == "longhorn":
                     # Helm and the later raw override must each supply this exact UI.
                     ui = ("apps/v1", "Deployment", "longhorn", "longhorn-ui")
@@ -585,22 +570,6 @@ class RepositoryWorkloads(unittest.TestCase):
         self.assertEqual(helper["metadata"]["name"], "required-openbao-value")
         self.assertTrue(helper["spec"]["sourceTemplates"])
 
-    def test_k8up_leader_election_and_native_metrics_have_a_real_controller(
-        self,
-    ) -> None:
-        from workload_contracts import Repository
-
-        docs = Repository().render("k8up")
-        deployment = next(d for d in docs if d["kind"] == "Deployment")
-        self.assertEqual(deployment["spec"]["replicas"], 2)
-        env = [
-            e
-            for c in deployment["spec"]["template"]["spec"]["containers"]
-            for e in c.get("env", [])
-        ]
-        self.assertIn({"name": "BACKUP_ENABLE_LEADER_ELECTION", "value": "true"}, env)
-        self.assertTrue(any(d["kind"] == "ServiceMonitor" for d in docs))
-
     def test_monitoring_is_ha_and_grafana_uses_secret_refs_not_a_generated_admin(
         self,
     ) -> None:
@@ -672,17 +641,13 @@ class RepositoryWorkloads(unittest.TestCase):
                 "openbao-snapshot",
                 "postgresql-r2-backup-budget-preview",
                 "postgresql-restore-validation",
-                "k8up-backup-validation",
             },
         )
         for job in jobs:
             with self.subTest(job=job["metadata"]["name"]):
                 self.assertEqual(job["spec"]["concurrencyPolicy"], "Forbid")
                 pod = job["spec"]["jobTemplate"]["spec"]["template"]["spec"]
-                if job["metadata"]["name"] == "k8up-backup-validation":
-                    self.assertIs(pod["automountServiceAccountToken"], False)
-                else:
-                    self.assertNotEqual(pod["serviceAccountName"], "default")
+                self.assertNotEqual(pod["serviceAccountName"], "default")
                 self.assertTrue(
                     job["spec"]["jobTemplate"]["spec"].get("activeDeadlineSeconds")
                 )

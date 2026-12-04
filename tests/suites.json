@@ -3,9 +3,6 @@
     "test_barman_sidecar_resources",
     "test_ci_dependencies",
     "test_k3s_component_metrics",
-    "test_k8up_restore_manifests",
-    "test_k8up_restore_selection",
-    "test_k8up_restore_verify",
     "test_kyverno",
     "test_longhorn_discard",
     "test_longhorn_discard_processes",
@@ -63,7 +60,6 @@
       "InlineHelmValuesTest.test_vso_native_monitor_preserves_authentication_and_mesh_transport"
     ],
     "test_native_chart_migrations": [
-      "NativeChartMigrations.test_k8up_leader_and_monitor",
       "NativeChartMigrations.test_cert_manager_and_cnpg",
       "NativeChartMigrations.test_longhorn_only_adds_restricted_scrape_rule",
       "LonghornUIOverride.test_only_ui_deployment_overrides_helm",

@@ -14,8 +14,7 @@ LIVE = Path(os.environ.get('PLATFORM_LIVE_REPO', INFRA.parent / 'k3s-on-omv-live
 APPS = Path(os.environ.get('PLATFORM_APPS_REPO', INFRA.parent / 'k3s-on-omv-apps'))
 
 
-NON_RESTORE_TEST_PODS = {'matchExpressions': [
-    {'key': 'app.kubernetes.io/name', 'operator': 'NotIn', 'values': ['k8up-restore-test']}]}
+NON_RESTORE_TEST_PODS = {}
 
 
 def load(path):

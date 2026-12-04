@@ -14,7 +14,6 @@ resources:
 - 02-controllers/cloudnative-pg/app.yml
 - 02-controllers/crossplane/app.yml
 - 02-controllers/csi-driver-smb/app.yml
-- 02-controllers/k8up/app.yml
 - 02-controllers/kyverno/app.yml
 - 02-controllers/longhorn/app.yml
 - 02-controllers/tetragon/app.yml
