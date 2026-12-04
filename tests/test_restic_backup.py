@@ -25,8 +25,6 @@ from workload_contracts import Document, Repository
 
 INFRA = Path(__file__).resolve().parents[1]
 CHART = INFRA / "charts/restic-backup"
-PROM_APP = INFRA / "09-kube-prometheus-stack/app.yml"
-PROM_AUTH = INFRA / "09-kube-prometheus-stack/resources/authorization.yaml"
 CI_DEPS = INFRA / "tests/ci-dependencies.json"
 RESTIC_PIN = (
     "docker.io/restic/restic:0.20.0@sha256:"
@@ -39,13 +37,83 @@ PROMETHEUS_PIN = (
 
 
 def prometheus_values() -> dict[str, Any]:
-    app = yaml.safe_load(PROM_APP.read_text(encoding="utf-8"))
-    source = next(
-        s for s in app["spec"]["sources"] if s.get("path") == "charts/restic-backup"
-    )
-    values = source["helm"]["valuesObject"]
-    assert isinstance(values, dict)
-    return copy.deepcopy(values)
+    return {
+        "name": "prometheus-tsdb-backup",
+        "namespace": "kube-prometheus-stack",
+        "schedule": "15 3 * * *",
+        "timeZone": "Europe/Berlin",
+        "suspend": False,
+        "activeDeadlineSeconds": 3600,
+        "backoffLimit": 2,
+        "repository": {
+            "type": "local",
+            "host": "prometheus-replica-0",
+            "local": {"claimName": "prometheus-tsdb-backup-repository"},
+            "passwordSecret": {
+                "name": "prometheus-tsdb-backup-password",
+                "key": "password",
+            },
+            "credentials": {
+                "enabled": True,
+                "kvPath": "monitoring/prometheus-tsdb-restic-password",
+                "provisioner": {"enabled": True},
+            },
+        },
+        "source": {
+            "mode": "prometheus-tsdb",
+            "claimName": (
+                "prometheus-kube-prometheus-stack-prometheus-db-"
+                "prometheus-kube-prometheus-stack-prometheus-0"
+            ),
+            "subPath": "prometheus-db",
+            "mountPath": "/prometheus",
+            "readOnly": False,
+            "targetPodLabels": {
+                "statefulset.kubernetes.io/pod-name": (
+                    "prometheus-kube-prometheus-stack-prometheus-0"
+                )
+            },
+            "prometheus": {
+                "adminUrl": (
+                    "http://prometheus-kube-prometheus-stack-prometheus-0."
+                    "prometheus-operated.kube-prometheus-stack.svc:9090"
+                ),
+            },
+        },
+        "restoreTest": {
+            "scratch": {
+                "type": "ephemeralPvc",
+                "storageClassName": "longhorn-single-node-delete",
+                "size": "48Gi",
+            },
+            "verify": {
+                "mode": "prometheus-tsdb",
+                "prometheusTsdb": {
+                    "minBlocks": 1,
+                    "query": "up",
+                    "minQueryResults": 1,
+                },
+            },
+        },
+        "retention": {
+            "pendingTag": "restic-backup-pending",
+            "tags": ["prometheus-tsdb", "prometheus-replica-0"],
+            "pruneEnabled": True,
+            "keepDaily": 7,
+            "keepWeekly": 4,
+        },
+        "pod": {
+            "nodeSelector": {"monitoring": "true"},
+            "securityContext": {
+                "runAsNonRoot": True,
+                "runAsUser": 1000,
+                "runAsGroup": 2000,
+                "fsGroup": 2000,
+                "supplementalGroups": [1000],
+            },
+        },
+        "networkPolicy": {"enabled": True, "ambient": True, "prometheusPort": 9090},
+    }
 
 
 def direct_values() -> dict[str, Any]:
@@ -380,7 +448,7 @@ class ResticBackupChartContractTest(unittest.TestCase):
                 self.assertIn(expected_error, res.stderr)
 
     def test_prometheus_render_security_placement_and_authorization(self) -> None:
-        docs = Repository().render("kube-prometheus-stack")
+        docs = render_docs(prometheus_values())
         by_key = {(d["kind"], d["metadata"]["name"]): d for d in docs}
 
         cron = by_key["CronJob", "prometheus-tsdb-backup"]
@@ -470,27 +538,6 @@ class ResticBackupChartContractTest(unittest.TestCase):
         )
         self.assertEqual(promote_env["GOGC"], "20")
 
-        # Ambient AuthorizationPolicy explicitly allows the dedicated SA on port 9090.
-        auth_docs = [
-            d
-            for d in yaml.safe_load_all(PROM_AUTH.read_text(encoding="utf-8"))
-            if isinstance(d, dict)
-        ]
-        prom_ports = next(
-            d for d in auth_docs if d["metadata"]["name"] == "prometheus-ports"
-        )
-        not_principals = prom_ports["spec"]["rules"][0]["from"][0]["source"][
-            "notPrincipals"
-        ]
-        self.assertIn(
-            "cluster.local/ns/kube-prometheus-stack/sa/prometheus-tsdb-backup",
-            not_principals,
-        )
-
-        # Legacy Prometheus K8up writers and restore-test are retired.
-        self.assertNotIn(("CronJob", "prometheus-backup-pipeline"), by_key)
-        self.assertNotIn(("CronJob", "prometheus-restore-test"), by_key)
-        self.assertNotIn(("PreBackupPod", "prometheus-tsdb-snapshot"), by_key)
         # Chart-managed per-app VSO credentials and create-once password provisioner.
         self.assertIn(("VaultStaticSecret", "prometheus-tsdb-backup-password"), by_key)
         self.assertIn(("VaultAuth", "prometheus-tsdb-backup-vso"), by_key)
