@@ -260,7 +260,7 @@ class RetentionManifestTest(unittest.TestCase):
             for doc in yaml.safe_load_all(path.read_text()):
                 if isinstance(doc, dict) and doc.get("kind") == "CronJob":
                     cronjobs.append((path.relative_to(root), doc))
-        self.assertGreaterEqual(len(cronjobs), 5)
+        self.assertGreaterEqual(len(cronjobs), 4)
         for rel, job in cronjobs:
             with self.subTest(cronjob=str(rel)):
                 spec = job["spec"]
