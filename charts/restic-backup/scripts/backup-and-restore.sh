@@ -342,6 +342,36 @@ case "$SOURCE_MODE" in
             exit 1
         fi
         backup_target="$snap_dir"
+        vm_files="$SCRATCH_DIR/tmp/vm-snapshots.txt"
+        vm_map="$SCRATCH_DIR/tmp/vm-map.txt"
+        : >"$vm_files"
+        : >"$vm_map"
+        find "$snap_dir" \( -type l -o -type f \) | sort | while IFS= read -r entry; do
+            rel="${entry#"${snap_dir}/"}"
+            if [ -L "$entry" ]; then
+                real_target=$(readlink -f "$entry")
+                case "$real_target" in
+                    "${SOURCE_PATH}/"*) ;;
+                    *)
+                        log_err "stage=capture-victoria error=symlink-escapes-source path=$rel result=FAIL"
+                        exit 1
+                        ;;
+                esac
+                if [ ! -e "$real_target" ]; then
+                    log_err "stage=capture-victoria error=dangling-snapshot-symlink path=$rel result=FAIL"
+                    exit 1
+                fi
+                printf '%s\n' "$real_target" >>"$vm_files"
+                printf '%s|%s\n' "$rel" "$real_target" >>"$vm_map"
+            else
+                printf '%s\n' "$entry" >>"$vm_files"
+                printf '%s|%s\n' "$rel" "$entry" >>"$vm_map"
+            fi
+        done
+        if [ ! -s "$vm_files" ]; then
+            log_err "stage=capture-victoria error=empty-snapshot-manifest snapshot=$snap_name result=FAIL"
+            exit 1
+        fi
         snapshot_seconds=$(date -u +%s)
         log_info "stage=capture-victoria snapshot=$snap_name result=PASS"
         ;;
@@ -403,6 +433,12 @@ if [ "$SOURCE_MODE" = "victoria-logs-snapshot" ]; then
         --host "$BACKUP_HOST" \
         --tag "$PENDING_TAG" \
         --files-from "$active_vlogs_list" >"$backup_out"
+elif [ "$SOURCE_MODE" = "victoria-snapshot" ]; then
+    "$RESTIC_BIN" --repo "local:$RESTIC_REPOSITORY" backup \
+        --json \
+        --host "$BACKUP_HOST" \
+        --tag "$PENDING_TAG" \
+        --files-from "$SCRATCH_DIR/tmp/vm-snapshots.txt" >"$backup_out"
 else
     "$RESTIC_BIN" --repo "local:$RESTIC_REPOSITORY" backup \
         --json \
@@ -433,6 +469,8 @@ stage="restore"
 
 if [ "$SOURCE_MODE" = "victoria-logs-snapshot" ]; then
     restored_root="${SCRATCH_DIR%/}/restored/${SOURCE_PATH#/}/partitions"
+elif [ "$SOURCE_MODE" = "victoria-snapshot" ]; then
+    restored_root="${SCRATCH_DIR%/}/restored/${SOURCE_PATH#/}"
 else
     restored_root="${SCRATCH_DIR%/}/restored/${backup_target#/}"
 fi
@@ -479,6 +517,16 @@ case "$VERIFY_MODE" in
                 [ -d "$restored_part" ] && [ ! -L "$restored_part" ]
                 mv "$restored_part" "$SCRATCH_DIR/victoria-data/partitions/$part_name"
             done <"$active_vlogs_list"
+        elif [ "$SOURCE_MODE" = "victoria-snapshot" ]; then
+            mkdir -p "$SCRATCH_DIR/victoria-data"
+            while IFS='|' read -r rel_entry real_entry || [ -n "$rel_entry" ]; do
+                [ -n "$rel_entry" ] || continue
+                restored_entry="${SCRATCH_DIR%/}/restored/${real_entry#/}"
+                [ -e "$restored_entry" ] && [ ! -L "$restored_entry" ]
+                dest_entry="$SCRATCH_DIR/victoria-data/$rel_entry"
+                mkdir -p "$(dirname "$dest_entry")"
+                mv "$restored_entry" "$dest_entry"
+            done <"$SCRATCH_DIR/tmp/vm-map.txt"
         else
             mv "$restored_root" "$SCRATCH_DIR/victoria-data"
         fi
