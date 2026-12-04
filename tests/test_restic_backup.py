@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 from collections.abc import Callable
-import copy
 import datetime as dt
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
@@ -21,7 +20,7 @@ import unittest
 
 import yaml
 
-from workload_contracts import Document, Repository
+from workload_contracts import Document
 
 INFRA = Path(__file__).resolve().parents[1]
 CHART = INFRA / "charts/restic-backup"
