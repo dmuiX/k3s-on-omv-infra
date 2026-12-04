@@ -28,6 +28,7 @@ resources:
 - 06-platform/openbao-config/app.yml
 - 06-platform/backup-credentials/app.yml
 - 06-platform/shutdown-pod-preview/app.yml
+- 06-platform/job-retry-cleanup/app.yml
 - 07-k3s-postgres/app.yml
 - 08-backup-validation/app.yml
 - 10-victoria-metrics/app.yml
