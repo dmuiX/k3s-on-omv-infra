@@ -2,7 +2,7 @@
 
 [![Repository workload contracts](https://github.com/dmuiX/k3s-on-omv-infra/actions/workflows/bootstrap-order.yml/badge.svg?branch=main)](https://github.com/dmuiX/k3s-on-omv-infra/actions/workflows/bootstrap-order.yml)
 
-The public infrastructure layer of my **K3s homelab on Debian and OpenMediaVault**. Argo CD manages the platform stack (Istio Ambient, OpenBao, Crossplane, Longhorn, CloudNativePG, Prometheus/Grafana, Kyverno, Tetragon, Trivy Operator) with minimal imperative host bootstrap.
+The public infrastructure layer of my **K3s homelab on Debian and OpenMediaVault**. Argo CD manages the platform stack (Istio Ambient, OpenBao, Crossplane, Longhorn, CloudNativePG, VictoriaMetrics/VictoriaLogs, Grafana, Kyverno, Tetragon, Trivy Operator) with minimal imperative host bootstrap.
 
 Configuration follows a native-first order: upstream Helm chart values first, then native Kubernetes resources and operator CRDs, with small charts only for real API gaps (see [docs/architecture.md](docs/architecture.md)).
 
@@ -29,7 +29,7 @@ Configuration follows a native-first order: upstream Helm chart values first, th
 [![Backup paths: PostgreSQL, OpenBao and etcd use separate native R2 backups and host-side OMV copies; Restic SMB backups stay on OMV.](docs/images/backup-architecture.svg)](docs/images/backup-architecture.svg)
 
 - **PostgreSQL, OpenBao, and etcd** write native backups to Cloudflare R2 with local `rclone copy` mirrors on OMV.
-- **Prometheus TSDB & workload PVCs** use the reusable [`charts/restic-backup`](charts/restic-backup/) chart: a tokenless 3-stage Pod (`backup-and-restore` → isolated `verify` → `promote-and-prune`) writing to per-app SMB/OMV PVCs, with opt-in per-app OpenBao VSO credentials + create-once (`cas: 0`) password provisioning and a default-on `autoInit` Sync-Hook (`restic init` only on empty mountpoints). Legacy K8up has been retired.
+- **VictoriaMetrics/VictoriaLogs online snapshots & workload PVCs** use the reusable [`charts/restic-backup`](charts/restic-backup/) chart: a tokenless 3-stage Pod (`backup-and-restore` → isolated `verify` / `verify-server` sidecar → `promote-and-prune`) writing to per-app SMB/OMV PVCs, with opt-in per-app OpenBao VSO credentials + create-once (`cas: 0`) password provisioning and a default-on `autoInit` Sync-Hook (`restic init` only on empty mountpoints). Legacy K8up has been retired.
 - See [docs/backup-contract.md](docs/backup-contract.md) for destinations, retention, and recovery procedures.
 
 ## 📦 Platform components
@@ -43,7 +43,7 @@ Configuration follows a native-first order: upstream Helm chart values first, th
 | Block storage | [Longhorn](02-controllers/longhorn/app.yml), [late config](06-platform/longhorn-config/app.yml) | Encrypted storage classes and hardened UI/OIDC proxy via `charts/web-access` |
 | Databases | [CloudNativePG](02-controllers/cloudnative-pg/app.yml), [Barman Cloud](02-controllers/barman-cloud/app.yml), [PostgreSQL](07-k3s-postgres/app.yml) | 3-instance HA PostgreSQL 19 with R2 WAL/base backups |
 | Backup & restore | [`charts/restic-backup`](charts/restic-backup/), [SMB CSI](02-controllers/csi-driver-smb/app.yml), [OpenBao snapshots](06-platform/openbao-backups/app.yml), [validation](08-backup-validation/app.yml) | Fail-closed exact-ID restore verification, per-app Restic SMB backups, and PostgreSQL restore validation |
-| Metrics & observability | [Metrics Server](01-bootstrap/metrics-server/app.yml), [Prometheus CRDs](01-bootstrap/prometheus-operator-crds/app.yml), [kube-prometheus-stack](09-kube-prometheus-stack/app.yml) | Resource metrics, 2-replica HA Prometheus, Grafana, and platform alerts (Alertmanager `replicas: 0`) |
+| Metrics & observability | [Metrics Server](01-bootstrap/metrics-server/app.yml), [Prometheus CRDs](01-bootstrap/prometheus-operator-crds/app.yml), [VictoriaMetrics](10-victoria-metrics/app.yml), [VictoriaLogs](11-victoria-logs/app.yml), [Log Collector](12-victoria-logs-collector/app.yml) | Resource metrics, VictoriaMetrics (`vmsingle`/`vmagent` + `vmui` via OIDC), VictoriaLogs + PSA-isolated log collector, and Grafana dashboards (retiring Prometheus & Alertmanager) |
 | Security & policy | [Trivy Operator](02-controllers/trivy-operator/app.yml), [Tetragon](02-controllers/tetragon/app.yml), [Kyverno](02-controllers/kyverno/app.yml) | In-cluster CVE/config scanning, eBPF runtime observability, and image/Cosign admission policies |
 | Admission defaults | [Timezone defaults](01-bootstrap/timezone-defaults/app.yml), [resource defaults](01-bootstrap/resource-defaults/app.yml) | Native Kubernetes Mutating/ValidatingAdmissionPolicies |
 | Shared integration charts | [`charts/web-access`](charts/web-access/), [`charts/postgres-consumer`](charts/postgres-consumer/), [`charts/restic-backup`](charts/restic-backup/), [`charts/openbao-secrets-helper`](charts/openbao-secrets-helper/) | Reusable Gateway routes, OIDC/PKCE/CORS, proxy + pod-scoped OpenBao ingress, PostgreSQL consumers, Restic backups, and `cas: 0` secret provisioning |
@@ -63,7 +63,10 @@ infra.yml                         Argo CD Infra root
 06-platform/                      Shared backup credentials and late platform config
 07-k3s-postgres/                  CloudNativePG PostgreSQL cluster
 08-backup-validation/             Automated restore-validation jobs
-09-kube-prometheus-stack/         Prometheus, Grafana, alerts, and TSDB backup CronJob
+09-kube-prometheus-stack/         Legacy Prometheus/Grafana stack (being retired)
+10-victoria-metrics/              VictoriaMetrics (vmsingle, vmagent, kube-state-metrics, vmui via web-access, restic-backup)
+11-victoria-logs/                 VictoriaLogs single-node store, UI via web-access, and restic-backup
+12-victoria-logs-collector/       PSA-isolated VictoriaLogs DaemonSet log collector
 charts/                           Reusable charts (web-access, postgres-consumer, restic-backup, openbao-secrets-helper)
 adapters/                         Small helpers for API gaps
 tests/                            Public fixtures, render, binary, and admission tests
@@ -76,8 +79,8 @@ Automatic pruning (`automated.prune: true`) is restricted to an explicit allowli
 
 The [Repository workload contracts workflow](.github/workflows/bootstrap-order.yml) runs on non-doc PRs and pushes to `main` (`paths-ignore: ['**.md', 'docs/**']`):
 
-- Downloads pinned binaries (`helm`, `restic`, `prometheus`, `argocd`, etc.) and official Helm charts with SHA-256 verification.
-- Renders charts and Kustomize overlays with synthetic public values and runs contract, security, network-policy, and binary tests (e.g. real `restic` + `prometheus` loops for `charts/restic-backup`, real `argocd` Lua health checks).
+- Downloads pinned binaries (`helm`, `restic`, `argocd`, etc.) and official Helm charts with SHA-256 verification.
+- Renders charts and Kustomize overlays with synthetic public values and runs contract, security, network-policy, and binary tests (e.g. real `restic` + Victoria snapshot/script tests for `charts/restic-backup`, real `argocd` Lua health checks).
 - Runs native timezone, resource, and RAM-cap admission tests against a disposable network-isolated K3s API (`timezone-admission`, path-filtered on PRs, always run on `main`).
 - Checks maintained Python helpers with `black`, `ruff`, and `mypy --strict` alongside the parallel `Security Gate`.
 
@@ -89,7 +92,6 @@ See [tests/README.md](tests/README.md) for local commands and scope details.
 - [Reusable Restic backup chart (`charts/restic-backup`)](charts/restic-backup/README.md)
 - [Backup destinations & recovery contract](docs/backup-contract.md)
 - [PostgreSQL WAL recovery](docs/postgresql-wal-recovery.md)
-- [Legacy Prometheus K8up runbook (rollback/archive)](docs/prometheus-tsdb-backup-runbook.md)
 - [Service credentials & custody](docs/service-credentials.md)
 - [Platform contracts](docs/platform-contracts.md) & [Compatibility](COMPATIBILITY.md)
 - [Mesh chart evidence](docs/mesh-chart-evidence.md) & [Network policy rollout](docs/network-policy-rollout.md)
