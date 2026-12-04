@@ -4,7 +4,7 @@
 
 The public infrastructure layer of my **K3s homelab on Debian and OpenMediaVault**. Argo CD manages the platform stack (Istio Ambient, OpenBao, Crossplane, Longhorn, CloudNativePG, Prometheus/Grafana, Kyverno, Tetragon, Trivy Operator) with minimal imperative host bootstrap.
 
-Configuration follows a native-first order: upstream Helm chart values first, then native Kubernetes resources and operator CRDs, with small adapters only for real API gaps (see [docs/architecture.md](docs/architecture.md)).
+Configuration follows a native-first order: upstream Helm chart values first, then native Kubernetes resources and operator CRDs, with small charts only for real API gaps (see [docs/architecture.md](docs/architecture.md)).
 
 [🧱 Architecture](#-architecture) · [🧭 Design decisions](docs/architecture.md) · [📦 Components](#-platform-components) · [📂 Repository layout](#-repository-layout) · [🧪 Validation](#-validation) · [🛡️ Security](#supply-chain-security--ci-scanning) · [📚 Docs](#-operational-documentation)
 
