@@ -1,0 +1,282 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: victoria-metrics
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: '10'
+spec:
+  project: default
+  destination:
+    name: in-cluster
+    namespace: victoria-metrics
+  sources:
+  - repoURL: https://victoriametrics.github.io/helm-charts/
+    chart: victoria-metrics-k8s-stack
+    targetRevision: 0.99.1
+    helm:
+      releaseName: victoria-metrics
+      valuesObject:
+        fullnameOverride: victoria-metrics
+        grafana:
+          enabled: false
+        defaultDashboards:
+          enabled: false
+        defaultRules:
+          create: false
+        alertmanager:
+          enabled: false
+        vmalert:
+          enabled: false
+        victoria-metrics-operator:
+          enabled: true
+          crds:
+            plain: true
+            cleanup:
+              enabled: false
+          operator:
+            disable_prometheus_converter: false
+          resources:
+            requests:
+              cpu: 10m
+              memory: 128Mi
+            limits:
+              memory: 256Mi
+        vmsingle:
+          enabled: true
+          spec:
+            port: '8428'
+            retentionPeriod: 30d
+            replicaCount: 1
+            nodeSelector:
+              monitoring: 'true'
+            storage:
+              storageClassName: longhorn-single-node-omv-wyse-retain
+              accessModes:
+              - ReadWriteOnce
+              resources:
+                requests:
+                  storage: 20Gi
+            resources:
+              requests:
+                cpu: 100m
+                memory: 256Mi
+              limits:
+                memory: 1Gi
+            securityContext:
+              runAsNonRoot: true
+              runAsUser: 1000
+              runAsGroup: 2000
+              fsGroup: 2000
+              seccompProfile:
+                type: RuntimeDefault
+        vmagent:
+          enabled: true
+          spec:
+            port: '8429'
+            replicaCount: 1
+            selectAllByDefault: true
+            scrapeInterval: 30s
+            nodeSelector:
+              monitoring: 'true'
+            affinity:
+              podAntiAffinity:
+                preferredDuringSchedulingIgnoredDuringExecution:
+                - weight: 100
+                  podAffinityTerm:
+                    labelSelector:
+                      matchLabels:
+                        app.kubernetes.io/name: vmsingle
+                        app.kubernetes.io/instance: victoria-metrics
+                    topologyKey: kubernetes.io/hostname
+            extraArgs:
+              promscrape.streamParse: 'true'
+              remoteWrite.maxDiskUsagePerURL: 1500MiB
+              remoteWrite.tmpDataPath: /vmagent-buffer
+            volumes:
+            - name: vmagent-buffer
+              emptyDir:
+                sizeLimit: 2Gi
+            volumeMounts:
+            - name: vmagent-buffer
+              mountPath: /vmagent-buffer
+            resources:
+              requests:
+                cpu: 50m
+                memory: 128Mi
+              limits:
+                memory: 512Mi
+            securityContext:
+              runAsNonRoot: true
+              runAsUser: 1000
+              runAsGroup: 2000
+              fsGroup: 2000
+              seccompProfile:
+                type: RuntimeDefault
+        # Kept disabled during parallel rollout while 09-kube-prometheus-stack
+        # still owns the node-exporter DaemonSet on hostPort 9100; vmagent
+        # scrapes the existing node-exporter ServiceMonitor until cutover.
+        prometheus-node-exporter:
+          enabled: false
+        kubeControllerManager:
+          enabled: false
+        kubeScheduler:
+          enabled: false
+        kubeProxy:
+          enabled: false
+        kubeEtcd:
+          enabled: false
+        kube-state-metrics:
+          enabled: true
+          resources:
+            requests:
+              cpu: 10m
+              memory: 128Mi
+            limits:
+              memory: 256Mi
+          customResourceState:
+            enabled: true
+            config:
+              spec:
+                resources:
+                - groupVersionKind:
+                    group: coordination.k8s.io
+                    version: v1
+                    kind: Lease
+                  labelsFromPath:
+                    result:
+                    - metadata
+                    - annotations
+                    - platform.example.io/result
+                  metricNamePrefix: restore
+                  metrics:
+                  - name: status
+                    help: Restore status lease
+                    each:
+                      type: Info
+                      info:
+                        labelsFromPath:
+                          lease:
+                          - metadata
+                          - name
+  - repoURL: https://github.com/dmuiX/k3s-on-omv-infra.git
+    targetRevision: main
+    path: 10-victoria-metrics/resources
+  - repoURL: https://github.com/dmuiX/k3s-on-omv-infra.git
+    targetRevision: main
+    path: charts/openbao-secrets-helper
+  - repoURL: https://github.com/dmuiX/k3s-on-omv-infra.git
+    targetRevision: main
+    path: charts/web-access
+    helm:
+      releaseName: victoria-metrics-web-access
+      valueFiles:
+      - $live/infra/victoria-metrics/web-access-values.yml
+      valuesObject:
+        name: victoria-metrics
+        namespace: victoria-metrics
+        oidc:
+          enabled: true
+          key:
+            syncWave: '-1'
+          scopes:
+          - name: victoria-metrics
+            syncWave: '-1'
+        proxy:
+          enabled: true
+          credentials: true
+          upstream: http://vmsingle-victoria-metrics.victoria-metrics.svc:8428
+          networkPolicy:
+            enabled: true
+            upstreamPodSelector:
+              app.kubernetes.io/name: vmsingle
+              app.kubernetes.io/instance: victoria-metrics
+            upstreamPort: 8428
+          provisioner:
+            enabled: true
+  - repoURL: https://github.com/dmuiX/k3s-on-omv-infra.git
+    targetRevision: main
+    path: charts/restic-backup
+    helm:
+      releaseName: victoria-metrics-backup
+      valuesObject:
+        name: victoria-metrics-backup
+        namespace: victoria-metrics
+        schedule: '20 3 * * *'
+        timeZone: Europe/Berlin
+        suspend: false
+        activeDeadlineSeconds: 3600
+        backoffLimit: 2
+        repository:
+          type: local
+          host: victoria-metrics
+          local:
+            claimName: victoria-metrics-backup-repository
+          passwordSecret:
+            name: victoria-metrics-backup-password
+            key: password
+          credentials:
+            enabled: true
+            kvPath: monitoring/victoria-metrics-restic-password
+            provisioner:
+              enabled: true
+        source:
+          mode: victoria-snapshot
+          claimName: vmsingle-victoria-metrics
+          mountPath: /victoria-metrics-data
+          readOnly: true
+          targetPodLabels:
+            app.kubernetes.io/name: vmsingle
+            app.kubernetes.io/instance: victoria-metrics
+          victoria:
+            apiUrl: http://vmsingle-victoria-metrics.victoria-metrics.svc:8428
+        restoreTest:
+          scratch:
+            type: ephemeralPvc
+            storageClassName: longhorn-single-node-delete
+            size: 22Gi
+          verify:
+            mode: victoria-metrics
+            victoriaMetrics:
+              query: up
+        retention:
+          pendingTag: restic-backup-pending
+          tags:
+          - victoria-metrics
+          pruneEnabled: false
+          keepDaily: 7
+          keepWeekly: 4
+        pod:
+          nodeSelector:
+            monitoring: 'true'
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 1000
+            runAsGroup: 2000
+            fsGroup: 2000
+            supplementalGroups:
+            - 1000
+        networkPolicy:
+          enabled: true
+          ambient: true
+          victoriaPort: 8428
+  - repoURL: https://github.com/dmuiX/k3s-on-omv-live.git
+    targetRevision: main
+    path: infra/victoria-metrics
+    ref: live
+    directory:
+      exclude: '*values.y*ml'
+  syncPolicy:
+    managedNamespaceMetadata:
+      labels:
+        istio.io/dataplane-mode: ambient
+        pod-security.kubernetes.io/enforce: restricted
+    automated:
+      enabled: true
+      prune: false
+      selfHeal: true
+      allowEmpty: false
+    syncOptions:
+    - CreateNamespace=true
+    - ServerSideApply=true
+    - SkipDryRunOnMissingResource=true

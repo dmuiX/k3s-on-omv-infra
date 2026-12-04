@@ -31,3 +31,6 @@ resources:
 - 07-k3s-postgres/app.yml
 - 08-backup-validation/app.yml
 - 09-kube-prometheus-stack/app.yml
+- 10-victoria-metrics/app.yml
+- 11-victoria-logs/app.yml
+- 12-victoria-logs-collector/app.yml

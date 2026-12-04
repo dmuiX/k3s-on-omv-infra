@@ -30,6 +30,12 @@ spec:
               matchLabels:
                 app.kubernetes.io/name: prometheus
                 prometheus: kube-prometheus-stack-prometheus
+          - namespaceSelector:
+              matchLabels:
+                kubernetes.io/metadata.name: victoria-metrics
+            podSelector:
+              matchLabels:
+                app.kubernetes.io/name: vmagent
         defaultSettings:
           defaultReplicaCount: '{"v1":"3","v2":"3"}'
           defaultDataLocality: disabled

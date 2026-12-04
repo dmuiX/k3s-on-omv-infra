@@ -201,6 +201,9 @@ class RepositoryWorkloads(unittest.TestCase):
             "k3s-postgres",
             "backup-validation",
             "kube-prometheus-stack",
+            "victoria-metrics",
+            "victoria-logs",
+            "victoria-logs-collector",
         }
         self.assertEqual(
             set(repo.apps),

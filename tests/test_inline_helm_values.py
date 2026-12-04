@@ -189,6 +189,12 @@ class InlineHelmValuesTest(unittest.TestCase):
             'openbao': ('openbao', ambient),
             'backup-validation': ('backup-validation', ambient),
             'kube-prometheus-stack': ('kube-prometheus-stack', ambient),
+            'victoria-metrics': ('victoria-metrics', ambient),
+            'victoria-logs': ('victoria-logs', ambient),
+            'victoria-logs-collector': (
+                'victoria-logs-collector',
+                {**privileged, **warnings, 'istio.io/dataplane-mode': 'ambient'},
+            ),
             'argocd': ('argocd-config', {**restricted, **warnings}),
         }
         expected_steward_annotations = {
@@ -238,6 +244,9 @@ class InlineHelmValuesTest(unittest.TestCase):
                     'livenessProbeMissing,readinessProbeMissing,'
                     'automountServiceAccountToken,serviceNoMatchingPods'
                 ),
+            },
+            'victoria-logs-collector': {
+                'radarhq.io/ignore-checks': 'sensitiveHostPath',
             },
             'argocd': {
                 'radarhq.io/ignore-checks': 'livenessProbeMissing,readinessProbeMissing,automountServiceAccountToken',

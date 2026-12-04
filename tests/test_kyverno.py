@@ -92,7 +92,8 @@ class KyvernoContractTest(unittest.TestCase):
             authz["spec"]["rules"][0]["from"][0]["source"]["notPrincipals"],
             [
                 "cluster.local/ns/kube-prometheus-stack/"
-                "sa/kube-prometheus-stack-prometheus"
+                "sa/kube-prometheus-stack-prometheus",
+                "cluster.local/ns/victoria-metrics/sa/vmagent-victoria-metrics",
             ],
         )
         self.assertEqual(

@@ -1,0 +1,181 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: victoria-logs
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: '11'
+spec:
+  project: default
+  destination:
+    name: in-cluster
+    namespace: victoria-logs
+  sources:
+  - repoURL: https://victoriametrics.github.io/helm-charts/
+    chart: victoria-logs-single
+    targetRevision: 0.13.14
+    helm:
+      releaseName: victoria-logs
+      valuesObject:
+        serviceAccount:
+          create: true
+          name: victoria-logs
+          automountToken: false
+        server:
+          fullnameOverride: victoria-logs-server
+          replicaCount: 1
+          retentionPeriod: 30d
+          nodeSelector:
+            monitoring: 'true'
+          persistentVolume:
+            enabled: true
+            size: 20Gi
+            storageClassName: longhorn-single-node-omv-wyse-retain
+            accessModes:
+            - ReadWriteOnce
+          resources:
+            requests:
+              cpu: 100m
+              memory: 256Mi
+            limits:
+              memory: 1Gi
+          podSecurityContext:
+            enabled: true
+            runAsNonRoot: true
+            runAsUser: 1000
+            runAsGroup: 2000
+            fsGroup: 2000
+            seccompProfile:
+              type: RuntimeDefault
+          securityContext:
+            enabled: true
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop:
+              - ALL
+          vmServiceScrape:
+            enabled: true
+  - repoURL: https://github.com/dmuiX/k3s-on-omv-infra.git
+    targetRevision: main
+    path: 11-victoria-logs/resources
+  - repoURL: https://github.com/dmuiX/k3s-on-omv-infra.git
+    targetRevision: main
+    path: charts/openbao-secrets-helper
+  - repoURL: https://github.com/dmuiX/k3s-on-omv-infra.git
+    targetRevision: main
+    path: charts/web-access
+    helm:
+      releaseName: victoria-logs-web-access
+      valueFiles:
+      - $live/infra/victoria-logs/web-access-values.yml
+      valuesObject:
+        name: victoria-logs
+        namespace: victoria-logs
+        oidc:
+          enabled: true
+          key:
+            syncWave: '-1'
+          scopes:
+          - name: victoria-logs
+            syncWave: '-1'
+        proxy:
+          enabled: true
+          credentials: true
+          upstream: http://victoria-logs-server.victoria-logs.svc:9428
+          networkPolicy:
+            enabled: true
+            upstreamPodSelector:
+              app: server
+              app.kubernetes.io/name: victoria-logs-single
+              app.kubernetes.io/instance: victoria-logs
+            upstreamPort: 9428
+          provisioner:
+            enabled: true
+  - repoURL: https://github.com/dmuiX/k3s-on-omv-infra.git
+    targetRevision: main
+    path: charts/restic-backup
+    helm:
+      releaseName: victoria-logs-backup
+      valuesObject:
+        name: victoria-logs-backup
+        namespace: victoria-logs
+        schedule: '35 3 * * *'
+        timeZone: Europe/Berlin
+        suspend: false
+        activeDeadlineSeconds: 3600
+        backoffLimit: 2
+        repository:
+          type: local
+          host: victoria-logs
+          local:
+            claimName: victoria-logs-backup-repository
+          passwordSecret:
+            name: victoria-logs-backup-password
+            key: password
+          credentials:
+            enabled: true
+            kvPath: monitoring/victoria-logs-restic-password
+            provisioner:
+              enabled: true
+        source:
+          mode: victoria-snapshot
+          claimName: server-volume-victoria-logs-server-0
+          mountPath: /storage
+          readOnly: true
+          targetPodLabels:
+            app: server
+            app.kubernetes.io/name: victoria-logs-single
+            app.kubernetes.io/instance: victoria-logs
+          victoria:
+            apiUrl: http://victoria-logs-server.victoria-logs.svc:9428
+        restoreTest:
+          scratch:
+            type: ephemeralPvc
+            storageClassName: longhorn-single-node-delete
+            size: 22Gi
+          verify:
+            mode: victoria-logs
+            victoriaLogs:
+              query: '*'
+        retention:
+          pendingTag: restic-backup-pending
+          tags:
+          - victoria-logs
+          pruneEnabled: false
+          keepDaily: 7
+          keepWeekly: 4
+        pod:
+          nodeSelector:
+            monitoring: 'true'
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 1000
+            runAsGroup: 2000
+            fsGroup: 2000
+            supplementalGroups:
+            - 1000
+        networkPolicy:
+          enabled: true
+          ambient: true
+          victoriaPort: 9428
+  - repoURL: https://github.com/dmuiX/k3s-on-omv-live.git
+    targetRevision: main
+    path: infra/victoria-logs
+    ref: live
+    directory:
+      exclude: '*values.y*ml'
+  syncPolicy:
+    managedNamespaceMetadata:
+      labels:
+        istio.io/dataplane-mode: ambient
+        pod-security.kubernetes.io/enforce: restricted
+    automated:
+      enabled: true
+      prune: false
+      selfHeal: true
+      allowEmpty: false
+    syncOptions:
+    - CreateNamespace=true
+    - ServerSideApply=true
+    - SkipDryRunOnMissingResource=true
