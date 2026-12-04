@@ -112,15 +112,21 @@ spec:
                   value: {{ $source.prometheus.staleSnapshotMinutes | quote }}
                 - name: PROMETHEUS_SNAPSHOT_TIMEOUT
                   value: {{ $source.prometheus.snapshotTimeoutSeconds | quote }}
-                {{- else if eq $source.mode "victoria-snapshot" }}
+                {{- else if has $source.mode (list "victoria-snapshot" "victoria-logs-snapshot") }}
                 - name: VICTORIA_API_URL
                   value: {{ $source.victoria.apiUrl | quote }}
                 - name: VICTORIA_CREATE_PATH
                   value: {{ $source.victoria.createPath | quote }}
                 - name: VICTORIA_DELETE_PATH
                   value: {{ $source.victoria.deletePath | quote }}
+                - name: VICTORIA_LIST_PATH
+                  value: {{ $source.victoria.listPath | quote }}
+                - name: VICTORIA_DELETE_STALE_PATH
+                  value: {{ $source.victoria.deleteStalePath | quote }}
                 - name: VICTORIA_SNAPSHOTS_SUBDIR
                   value: {{ $source.victoria.snapshotsSubdir | quote }}
+                - name: VICTORIA_STALE_MINUTES
+                  value: {{ $source.victoria.staleSnapshotMinutes | quote }}
                 - name: VICTORIA_SNAPSHOT_TIMEOUT
                   value: {{ $source.victoria.snapshotTimeoutSeconds | quote }}
                 {{- end }}
@@ -200,12 +206,6 @@ spec:
                 - -storageDataPath=/scratch/victoria-data
                 - -httpListenAddr=127.0.0.1:{{ $victoriaPort }}
                 - -retentionPeriod=100y
-              readinessProbe:
-                httpGet:
-                  path: /health
-                  port: {{ $victoriaPort }}
-                initialDelaySeconds: 1
-                periodSeconds: 2
               resources:
                 {{- toYaml $victoriaCfg.resources | nindent 16 }}
               securityContext:
@@ -216,7 +216,8 @@ spec:
                     - ALL
               volumeMounts:
                 - name: scratch
-                  mountPath: /scratch
+                  mountPath: /scratch/victoria-data
+                  subPath: victoria-data
                   readOnly: false
             - name: verify
               image: {{ .Values.images.alpine | quote }}

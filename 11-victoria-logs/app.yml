@@ -119,7 +119,7 @@ spec:
             provisioner:
               enabled: true
         source:
-          mode: victoria-snapshot
+          mode: victoria-logs-snapshot
           claimName: server-volume-victoria-logs-server-0
           mountPath: /storage
           readOnly: true
@@ -129,6 +129,9 @@ spec:
             app.kubernetes.io/instance: victoria-logs
           victoria:
             apiUrl: http://victoria-logs-server.victoria-logs.svc:9428
+            createPath: /internal/partition/snapshot/create
+            deletePath: /internal/partition/snapshot/delete
+            deleteStalePath: /internal/partition/snapshot/delete_stale
         restoreTest:
           scratch:
             type: ephemeralPvc

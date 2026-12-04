@@ -3,6 +3,8 @@ kind: NetworkPolicy
 metadata:
   name: default-deny
   namespace: victoria-logs
+  annotations:
+    argocd.argoproj.io/sync-wave: '-5'
 spec:
   podSelector: {}
   policyTypes:
@@ -14,6 +16,8 @@ kind: NetworkPolicy
 metadata:
   name: allow-victoria-logs-server
   namespace: victoria-logs
+  annotations:
+    argocd.argoproj.io/sync-wave: '-5'
 spec:
   podSelector:
     matchLabels:
@@ -47,3 +51,10 @@ spec:
           port: 9428
         - protocol: TCP
           port: 15008
+    # Ambient kubelet probe SNAT source (ztunnel)
+    - from:
+        - ipBlock:
+            cidr: 169.254.7.127/32
+      ports:
+        - protocol: TCP
+          port: 9428
