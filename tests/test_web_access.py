@@ -131,6 +131,7 @@ class WebAccessChartTests(unittest.TestCase):
                 "ConfigMap",
                 "Job",
                 "NetworkPolicy",
+                "NetworkPolicy",
                 "AuthorizationPolicy",
             ],
         )
@@ -599,8 +600,11 @@ class WebAccessChartTests(unittest.TestCase):
             },
         }
         docs = render_docs(values)
-        (netpol,) = by_kind(docs, "NetworkPolicy")
-        self.assertEqual(netpol["metadata"]["name"], "demo-oidc-proxy")
+        netpols = {d["metadata"]["name"]: d for d in by_kind(docs, "NetworkPolicy")}
+        self.assertEqual(
+            set(netpols), {"demo-oidc-proxy", "allow-demo-oidc-proxy-openbao"}
+        )
+        netpol = netpols["demo-oidc-proxy"]
         self.assertEqual(
             netpol["metadata"]["annotations"]["argocd.argoproj.io/sync-wave"], "-1"
         )
@@ -619,6 +623,27 @@ class WebAccessChartTests(unittest.TestCase):
             {p["port"] for p in rule["ports"]} for rule in netpol["spec"]["egress"]
         ]
         self.assertEqual(egress_ports, [{53}, {8200, 15008}, {8000, 15008}])
+
+        openbao_ingress = netpols["allow-demo-oidc-proxy-openbao"]
+        self.assertEqual(openbao_ingress["metadata"]["namespace"], "openbao")
+        self.assertEqual(openbao_ingress["spec"]["policyTypes"], ["Ingress"])
+        self.assertEqual(
+            openbao_ingress["spec"]["ingress"][0]["from"],
+            [
+                {
+                    "namespaceSelector": {
+                        "matchLabels": {"kubernetes.io/metadata.name": "demo-ns"}
+                    },
+                    "podSelector": {
+                        "matchLabels": {"app.kubernetes.io/name": "demo-oidc-proxy"}
+                    },
+                }
+            ],
+        )
+        self.assertEqual(
+            {p["port"] for p in openbao_ingress["spec"]["ingress"][0]["ports"]},
+            {8200, 15008},
+        )
 
 
 if __name__ == "__main__":
