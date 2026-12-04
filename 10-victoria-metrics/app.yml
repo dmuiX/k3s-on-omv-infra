@@ -22,6 +22,8 @@ spec:
           enabled: false
         defaultDashboards:
           enabled: false
+        syncJob:
+          enabled: false
         defaultRules:
           create: false
         alertmanager:
@@ -36,6 +38,13 @@ spec:
               enabled: false
           operator:
             disable_prometheus_converter: false
+          podSecurityContext:
+            enabled: true
+            fsGroup: 2000
+            runAsNonRoot: true
+            runAsUser: 1000
+            seccompProfile:
+              type: RuntimeDefault
           resources:
             requests:
               cpu: 10m
