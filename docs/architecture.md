@@ -140,7 +140,7 @@ The checked-in [StorageClasses](../02-controllers/longhorn/resources/storageclas
 
 ### Native backups and independent custody
 
-[![Backup architecture: native PostgreSQL, OpenBao and etcd backups use distinct R2 buckets and verified host copies to OMV; charts/restic-backup application and Prometheus TSDB backups use per-app SMB/OMV repositories only.](images/backup-architecture.svg)](images/backup-architecture.svg)
+[![Backup architecture: native PostgreSQL, OpenBao and etcd backups use distinct R2 buckets and verified host copies to OMV; charts/restic-backup application and VictoriaMetrics/VictoriaLogs online snapshots use per-app SMB/OMV repositories only.](images/backup-architecture.svg)](images/backup-architecture.svg)
 
 **Longhorn replication is not backup.** Each data system uses its supported recovery format:
 
@@ -148,13 +148,13 @@ The checked-in [StorageClasses](../02-controllers/longhorn/resources/storageclas
 - OpenBao: native Raft snapshots and verified external seal/recovery custody.
 - etcd: native K3s snapshots and a recovery path that does not depend on OpenBao already running.
 - Suitable application PVCs: `charts/restic-backup` (3-stage fail-closed backup/restore/verify CronJob, per-app `CAS=0` OpenBao password + isolated VSO secret, pod-scoped `openbao/allow-*` NetworkPolicy, and empty-mount `autoInit` Sync-Hook) through per-app retained SMB CSI repository PVCs, on OMV only. Reconstructible data is classified separately rather than backed up generically.
-- Prometheus: create a native TSDB snapshot first via the Admin API, then back up and verify that snapshot through `charts/restic-backup`. Never copy the live TSDB; remove only that run's intermediate snapshot after verified backup/check success.
+- VictoriaMetrics & VictoriaLogs: trigger native online hard-link snapshots via `/snapshot/create`, back up and restore-verify through `charts/restic-backup` (using an isolated `verify-server` sidecar that queries real stored samples/logs), and delete the temporary snapshot via `/snapshot/delete`.
 
 Native PostgreSQL, OpenBao and etcd backups use separate object-store buckets. Host-side systemd jobs use **`rclone copy` plus verification, never `sync`**, to preserve local OMV copies without propagating source deletion. An unavailable verified backup disk/share must stop the operation, not create a replacement directory on the root filesystem. `charts/restic-backup` has no R2, NFS or hostPath fallback (legacy K8up has been retired).
 
 One R2 credential pair is shared across the three native backup categories to simplify custody. The accepted object-store blast radius spans those buckets even though Kubernetes roles are namespace/ServiceAccount-bound. Independent credentials or reissuance access must make recovery possible when both Kubernetes and OpenBao are unavailable.
 
-Restore tests use isolated new targets and never overwrite production data. A successful Job or readable backup is not a restore demonstration. Native copy, snapshot, retention and cleanup behavior still need their own runtime evidence. See [backup contracts](backup-contract.md), [PostgreSQL recovery](postgresql-wal-recovery.md) and the [Prometheus runbook](prometheus-tsdb-backup-runbook.md).
+Restore tests use isolated new targets and never overwrite production data. A successful Job or readable backup is not a restore demonstration. Native copy, snapshot, retention and cleanup behavior still need their own runtime evidence. See [backup contracts](backup-contract.md) and [PostgreSQL recovery](postgresql-wal-recovery.md).
 
 ### Bounded exceptions, not blanket permission for custom code
 
@@ -165,7 +165,7 @@ Restore tests use isolated new targets and never overwrite production data. A su
 | Protected credential issuance/custody helpers | Certain consumer APIs require bounded credential creation or handoff | Consumer-owned resources, scoped identities, no secret output and no parallel steady-state writer |
 | Encrypted Longhorn discard helper | The reviewed upstream interface lacks the required global encrypted-discard behavior | Explicit storage-admin privilege and allocation-pattern leakage trade-offs; native Longhorn trim remains the scheduler |
 
-Argo manages the complete Barman ObjectStore without an endpoint literal. Barman gets its R2 endpoint through a required environment reference to the existing VSO Secret. The [two-phase adoption](backup-contract.md#ordered-adoption-not-authorization) protects existing Pods from falling back to AWS S3; a public render does not prove adoption. Prometheus tool-image and success-gated cleanup requirements remain explicit deployment gates. Adding a manifest around a missing mechanism is not proof that it works.
+Argo manages the complete Barman ObjectStore without an endpoint literal. Barman gets its R2 endpoint through a required environment reference to the existing VSO Secret. The [two-phase adoption](backup-contract.md#ordered-adoption-not-authorization) protects existing Pods from falling back to AWS S3; a public render does not prove adoption. Snapshot-verification tool image pins and success-gated cleanup requirements remain explicit deployment gates. Adding a manifest around a missing mechanism is not proof that it works.
 
 See [service credential ownership](service-credentials.md), [backup contracts](backup-contract.md), [encrypted discard](longhorn-encrypted-discard.md) and [its security review](longhorn-encrypted-discard-review.md).
 
@@ -175,9 +175,9 @@ HA means readiness, distribution, disruption protection and demonstrated failure
 
 Small-node placement is deliberate. Monitoring and normal application workloads stay on suitable nodes; required node-local/system components and selected stateful replicas use explicit placement. Requests, limits, actual usage, daemon reservations and failure/recovery headroom are separate measurements. Validate warm, whole-system behavior rather than treating cold process memory or request arithmetic as peak-capacity evidence.
 
-The monitoring design uses independent Prometheus replicas and PostgreSQL-backed Grafana rather than a shared RWO volume. Public defaults currently disable Alertmanager replicas, so do not describe complete alerting HA as already configured. Any metric reduction must preserve the rules and dashboards that consume those series.
+Observability uses lightweight **VictoriaMetrics** (`vmsingle` + `vmagent` with Prometheus CRD converter, `kube-state-metrics`, and `node-exporter`) and **VictoriaLogs** (`victoria-logs-single` + PSA-isolated `victoria-logs-collector` DaemonSet) on strict-local monitoring storage (`longhorn-single-node-omv-wyse-retain`), paired with **Grafana** for log/metrics dashboards and `charts/web-access` (`oauth2-proxy` + OpenBao OIDC) for `vmui` and VictoriaLogs UI. Legacy Prometheus and Alertmanager (`kube-prometheus-stack`) are retired.
 
-Use [small-node placement](small-node-placement.md), [request profiles](resource-request-profile.md), [admission defaults](scoped-resource-admission.md) and the [monitoring Application](../09-kube-prometheus-stack/app.yml) for current contracts.
+Use [small-node placement](small-node-placement.md), [request profiles](resource-request-profile.md) and [admission defaults](scoped-resource-admission.md) for current placement and resource contracts.
 
 Redis is optional and consumer-driven: supported application chart values first, then an appropriate maintained chart, and an operator only when that simpler mechanism demonstrably fails the actual requirement. Argo's internal Redis is not shared application infrastructure.
 
@@ -194,7 +194,7 @@ The original specification records intent and trade-offs. Current manifests and 
 | A compact fixed wave/layout table | Certificate-first negative waves, consolidated Istio Applications, later monitoring and separated credentials changed the layout; actual annotations are authoritative |
 | Whole-object create-once ownership for the Barman ObjectStore | Argo manages the complete ObjectStore in the existing PostgreSQL Application; Bootstrap owns credentials and host mirror setup, not the ObjectStore |
 | Only the original two runtime adapters | Later narrowly scoped credential/discard helpers exist and require their own justification and security boundaries |
-| Full monitoring HA as a target | Prometheus/Grafana configuration does not establish alerting HA while Alertmanager replicas remain disabled |
+| Full Prometheus/Alertmanager HA stack | Replaced by lightweight VictoriaMetrics (`vmsingle` + `vmagent`), VictoriaLogs (`victoria-logs-single` + collector), and Grafana dashboards; Prometheus and Alertmanager are retired |
 | Original hardware/resource/storage figures | Placement, server roles, storage sizes and resource profiles evolved; use consumed manifests and fresh evidence |
 | Older ADR wording about in-cluster backup mirrors | The later specification/current contract uses host-side systemd `rclone copy` jobs |
 

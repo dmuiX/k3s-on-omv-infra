@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1280" height="880" viewBox="0 0 1280 880" role="img" aria-labelledby="title description">
   <title id="title">K3s backup destinations, charts/restic-backup encapsulation, and host custody</title>
-  <desc id="description">PostgreSQL with Barman Cloud, OpenBao native Raft snapshots, and native K3s etcd snapshots each write to a separate Cloudflare R2 bucket. Bootstrap configures separate host rclone copy and check jobs (outside Argo CD, never sync) from those three buckets to separate destinations on a verified, mounted OMV backup filesystem with no root-filesystem fallback. A separate OMV-only path routes application PVCs and Prometheus native TSDB snapshots through the reusable charts/restic-backup chart, which encapsulates per-app CAS=0 OpenBao password provisioning, isolated VSO read-only secret delivery, pod-scoped openbao/allow-* ingress NetworkPolicies, a default-on empty-mount autoInit Sync-Hook, and a 3-stage fail-closed CronJob (backup+restore, isolated verify, promote+prune) writing to per-app retained SMB CSI repository PVCs on OMV. Legacy K8up has been retired. These repositories stay on OMV and never go to R2. PostgreSQL and OpenBao are not backed up as generic PVCs. Longhorn replication is not backup.</desc>
+  <desc id="description">PostgreSQL with Barman Cloud, OpenBao native Raft snapshots, and native K3s etcd snapshots each write to a separate Cloudflare R2 bucket. Bootstrap configures separate host rclone copy and check jobs (outside Argo CD, never sync) from those three buckets to separate destinations on a verified, mounted OMV backup filesystem with no root-filesystem fallback. A separate OMV-only path routes application PVCs and VictoriaMetrics/VictoriaLogs online snapshots (/snapshot/create and /snapshot/delete) through the reusable charts/restic-backup chart, which encapsulates per-app CAS=0 OpenBao password provisioning, isolated VSO read-only secret delivery, pod-scoped openbao/allow-* ingress NetworkPolicies, a default-on empty-mount autoInit Sync-Hook, and a 3-stage fail-closed CronJob (backup+restore, isolated verify via verify-server sidecar, promote+prune) writing to per-app retained SMB CSI repository PVCs on OMV. Legacy K8up has been retired. These repositories stay on OMV and never go to R2. PostgreSQL and OpenBao are not backed up as generic PVCs. Longhorn replication is not backup.</desc>
   <defs>
     <style>
       text { font-family: "Avenir Next", -apple-system, "Segoe UI", sans-serif; fill: #f5f7f5; }
@@ -190,25 +190,25 @@
 
   <!-- ==================== BOTTOM SECTION: CHARTS/RESTIC-BACKUP ==================== -->
   <!-- Producers -->
-  <g aria-label="Application PVCs and Prometheus TSDB snapshots">
-    <rect x="40" y="544" width="224" height="92" rx="8" class="card"/>
+  <g aria-label="Application PVCs and VictoriaMetrics/VictoriaLogs online snapshots">
+    <rect x="40" y="544" width="238" height="92" rx="8" class="card"/>
     <rect x="40" y="544" width="4" height="92" rx="2" fill="#66da43"/>
-    <text class="card-head" x="58" y="576">Application PVCs</text>
-    <text class="muted" x="58" y="600">Direct read-only mount</text>
-    <text class="muted" x="58" y="620">Per-app CronJob</text>
+    <text class="card-head" x="56" y="576">Application PVCs</text>
+    <text class="muted" x="56" y="600">Direct read-only mount</text>
+    <text class="muted" x="56" y="620">Per-app CronJob</text>
 
-    <rect x="40" y="654" width="224" height="92" rx="8" class="card"/>
+    <rect x="40" y="654" width="238" height="92" rx="8" class="card"/>
     <rect x="40" y="654" width="4" height="92" rx="2" fill="#66da43"/>
-    <text class="card-head" x="58" y="686">Prometheus TSDB</text>
-    <text class="muted" x="58" y="710">Admin API snapshot</text>
-    <text class="muted" x="58" y="730">Cleaned on verify pass</text>
+    <text class="card-head" x="56" y="686">VictoriaMetrics / Logs</text>
+    <text class="mono muted" x="56" y="710">/snapshot/create</text>
+    <text class="muted" x="56" y="730">Online snapshot + cleanup</text>
 
     <!-- Clean elbow merge connectors into charts/restic-backup -->
-    <circle cx="264" cy="590" r="3" fill="#66da43"/>
-    <path d="M 267 590 H 286 Q 294 590 294 598 V 638 Q 294 646 302 646 H 312" class="flow-green" marker-end="url(#arrow-green)"/>
+    <circle cx="278" cy="590" r="3" fill="#66da43"/>
+    <path d="M 281 590 H 292 Q 299 590 299 598 V 638 Q 299 646 306 646 H 312" class="flow-green" marker-end="url(#arrow-green)"/>
 
-    <circle cx="264" cy="700" r="3" fill="#66da43"/>
-    <path d="M 267 700 H 286 Q 294 700 294 692 V 654 Q 294 646 302 646 H 312" class="flow-green"/>
+    <circle cx="278" cy="700" r="3" fill="#66da43"/>
+    <path d="M 281 700 H 292 Q 299 700 299 692 V 654 Q 299 646 306 646 H 312" class="flow-green"/>
   </g>
 
   <!-- Centerpiece: charts/restic-backup -->
