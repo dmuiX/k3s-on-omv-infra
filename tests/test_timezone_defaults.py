@@ -477,6 +477,7 @@ class NativeTimezoneAdmissionTest(unittest.TestCase):
             {
                 ("backup-validation", "postgresql-restore-validation"),
                 ("cloudnative-pg", "postgresql-r2-backup-budget-preview"),
+                ("job-retry-cleanup", "job-retry-cleanup"),
                 ("openbao", "openbao-snapshot"),
                 ("shutdown-pod-preview", "shutdown-pod-preview"),
             },

@@ -36,6 +36,7 @@ EXPECTED_INFRA = {
   "platform-credentials" => 6,
   "openbao-backups" => 6,
   "letsencrypt-dns01-credentials" => 6,
+  "job-retry-cleanup" => 6,
   "k3s-postgres" => 7,
   "kube-prometheus-stack" => 9,
   "backup-validation" => 8
@@ -709,7 +710,7 @@ class PlatformContractTest < Minitest::Test
     namespaces += shared_documents.map do |_path, doc|
       doc.dig('metadata', 'namespace') if doc['kind'] == 'NetworkPolicy' && doc.dig('metadata', 'name') == 'default-deny'
     end.compact
-    assert_equal %w[backup-validation cloudnative-pg openbao radar], namespaces.sort
+    assert_equal %w[backup-validation cloudnative-pg job-retry-cleanup openbao radar], namespaces.sort
   end
 
   def test_official_smb_driver_and_dynamic_local_k8up_repositories
