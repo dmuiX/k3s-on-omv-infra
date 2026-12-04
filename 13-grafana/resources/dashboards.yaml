@@ -195,3 +195,305 @@ data:
         }
       ]
     }
+  nodes-storage.json: |
+    {
+      "uid": "nodes-storage",
+      "title": "Nodes & Storage",
+      "tags": ["nodes", "storage", "longhorn"],
+      "timezone": "browser",
+      "schemaVersion": 40,
+      "version": 1,
+      "refresh": "30s",
+      "time": { "from": "now-6h", "to": "now" },
+      "panels": [
+        {
+          "id": 1,
+          "title": "Node CPU Usage (%)",
+          "type": "timeseries",
+          "gridPos": { "h": 7, "w": 8, "x": 0, "y": 0 },
+          "datasource": { "type": "prometheus", "uid": "victoriametrics" },
+          "fieldConfig": { "defaults": { "unit": "percent", "min": 0, "max": 100 } },
+          "targets": [{ "refId": "A", "expr": "100 - (avg by (instance) (rate(node_cpu_seconds_total{mode=\"idle\"}[5m])) * 100)", "legendFormat": "{{instance}}" }]
+        },
+        {
+          "id": 2,
+          "title": "Node Load (1m)",
+          "type": "timeseries",
+          "gridPos": { "h": 7, "w": 8, "x": 8, "y": 0 },
+          "datasource": { "type": "prometheus", "uid": "victoriametrics" },
+          "targets": [{ "refId": "A", "expr": "node_load1", "legendFormat": "{{instance}}" }]
+        },
+        {
+          "id": 3,
+          "title": "Node Memory Usage (%)",
+          "type": "timeseries",
+          "gridPos": { "h": 7, "w": 8, "x": 16, "y": 0 },
+          "datasource": { "type": "prometheus", "uid": "victoriametrics" },
+          "fieldConfig": { "defaults": { "unit": "percent", "min": 0, "max": 100 } },
+          "targets": [{ "refId": "A", "expr": "(1 - (node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes)) * 100", "legendFormat": "{{instance}}" }]
+        },
+        {
+          "id": 4,
+          "title": "Node Disk I/O (Read / Write)",
+          "type": "timeseries",
+          "gridPos": { "h": 7, "w": 12, "x": 0, "y": 7 },
+          "datasource": { "type": "prometheus", "uid": "victoriametrics" },
+          "fieldConfig": { "defaults": { "unit": "Bps" } },
+          "targets": [
+            { "refId": "A", "expr": "sum by (instance) (rate(node_disk_read_bytes_total[5m]))", "legendFormat": "{{instance}} read" },
+            { "refId": "B", "expr": "sum by (instance) (rate(node_disk_written_bytes_total[5m]))", "legendFormat": "{{instance}} write" }
+          ]
+        },
+        {
+          "id": 5,
+          "title": "Node Network I/O (RX / TX)",
+          "type": "timeseries",
+          "gridPos": { "h": 7, "w": 12, "x": 12, "y": 7 },
+          "datasource": { "type": "prometheus", "uid": "victoriametrics" },
+          "fieldConfig": { "defaults": { "unit": "Bps" } },
+          "targets": [
+            { "refId": "A", "expr": "sum by (instance) (rate(node_network_receive_bytes_total{device!~\"lo|cali.*|flannel.*|veth.*|docker.*|cni.*\"}[5m]))", "legendFormat": "{{instance}} rx" },
+            { "refId": "B", "expr": "sum by (instance) (rate(node_network_transmit_bytes_total{device!~\"lo|cali.*|flannel.*|veth.*|docker.*|cni.*\"}[5m]))", "legendFormat": "{{instance}} tx" }
+          ]
+        },
+        {
+          "id": 6,
+          "title": "PVC Usage (%)",
+          "type": "bargauge",
+          "gridPos": { "h": 9, "w": 12, "x": 0, "y": 14 },
+          "datasource": { "type": "prometheus", "uid": "victoriametrics" },
+          "fieldConfig": {
+            "defaults": {
+              "unit": "percent",
+              "min": 0,
+              "max": 100,
+              "thresholds": { "mode": "absolute", "steps": [{ "color": "green", "value": null }, { "color": "yellow", "value": 75 }, { "color": "red", "value": 90 }] }
+            }
+          },
+          "targets": [{ "refId": "A", "instant": true, "expr": "topk(20, (kubelet_volume_stats_used_bytes / kubelet_volume_stats_capacity_bytes) * 100)", "legendFormat": "{{namespace}}/{{persistentvolumeclaim}}" }]
+        },
+        {
+          "id": 7,
+          "title": "Longhorn Volumes Actual Size",
+          "type": "bargauge",
+          "gridPos": { "h": 9, "w": 12, "x": 12, "y": 14 },
+          "datasource": { "type": "prometheus", "uid": "victoriametrics" },
+          "fieldConfig": { "defaults": { "unit": "bytes" } },
+          "targets": [{ "refId": "A", "instant": true, "expr": "topk(20, longhorn_volume_actual_size_bytes)", "legendFormat": "{{pvc_namespace}}/{{pvc}}" }]
+        }
+      ]
+    }
+  workloads-pods.json: |
+    {
+      "uid": "workloads-pods",
+      "title": "Workloads & Pods",
+      "tags": ["workloads", "pods"],
+      "timezone": "browser",
+      "schemaVersion": 40,
+      "version": 1,
+      "refresh": "30s",
+      "time": { "from": "now-6h", "to": "now" },
+      "templating": {
+        "list": [
+          {
+            "name": "namespace",
+            "label": "Namespace",
+            "type": "query",
+            "datasource": { "type": "prometheus", "uid": "victoriametrics" },
+            "query": "label_values(kube_pod_info, namespace)",
+            "includeAll": false,
+            "multi": false,
+            "refresh": 2,
+            "sort": 1
+          }
+        ]
+      },
+      "panels": [
+        {
+          "id": 1,
+          "title": "Pod Memory Working Set ($namespace)",
+          "type": "timeseries",
+          "gridPos": { "h": 8, "w": 12, "x": 0, "y": 0 },
+          "datasource": { "type": "prometheus", "uid": "victoriametrics" },
+          "fieldConfig": { "defaults": { "unit": "bytes" } },
+          "targets": [{ "refId": "A", "expr": "sum by (pod) (container_memory_working_set_bytes{namespace=\"$namespace\",container!=\"\",image!=\"\"})", "legendFormat": "{{pod}}" }]
+        },
+        {
+          "id": 2,
+          "title": "Pod CPU Usage ($namespace)",
+          "type": "timeseries",
+          "gridPos": { "h": 8, "w": 12, "x": 12, "y": 0 },
+          "datasource": { "type": "prometheus", "uid": "victoriametrics" },
+          "fieldConfig": { "defaults": { "unit": "short" } },
+          "targets": [{ "refId": "A", "expr": "sum by (pod) (rate(container_cpu_usage_seconds_total{namespace=\"$namespace\",container!=\"\",image!=\"\"}[5m]))", "legendFormat": "{{pod}}" }]
+        },
+        {
+          "id": 3,
+          "title": "Container Restarts 24h ($namespace)",
+          "type": "table",
+          "gridPos": { "h": 8, "w": 12, "x": 0, "y": 8 },
+          "datasource": { "type": "prometheus", "uid": "victoriametrics" },
+          "targets": [{ "refId": "A", "instant": true, "format": "table", "expr": "sum by (pod, container) (increase(kube_pod_container_status_restarts_total{namespace=\"$namespace\"}[24h])) > 0" }]
+        },
+        {
+          "id": 4,
+          "title": "OOMKilled Containers (Cluster-wide)",
+          "type": "table",
+          "gridPos": { "h": 8, "w": 12, "x": 12, "y": 8 },
+          "datasource": { "type": "prometheus", "uid": "victoriametrics" },
+          "targets": [{ "refId": "A", "instant": true, "format": "table", "expr": "kube_pod_container_status_last_terminated_reason{reason=\"OOMKilled\"} > 0" }]
+        }
+      ]
+    }
+  postgresql-cnpg.json: |
+    {
+      "uid": "postgresql-cnpg",
+      "title": "PostgreSQL (CloudNativePG)",
+      "tags": ["postgres", "cnpg", "database"],
+      "timezone": "browser",
+      "schemaVersion": 40,
+      "version": 1,
+      "refresh": "30s",
+      "time": { "from": "now-6h", "to": "now" },
+      "panels": [
+        {
+          "id": 1,
+          "title": "Instances Up",
+          "type": "stat",
+          "gridPos": { "h": 4, "w": 6, "x": 0, "y": 0 },
+          "datasource": { "type": "prometheus", "uid": "victoriametrics" },
+          "targets": [{ "refId": "A", "instant": true, "expr": "sum(cnpg_collector_up)" }]
+        },
+        {
+          "id": 2,
+          "title": "Streaming Replicas",
+          "type": "stat",
+          "gridPos": { "h": 4, "w": 6, "x": 6, "y": 0 },
+          "datasource": { "type": "prometheus", "uid": "victoriametrics" },
+          "targets": [{ "refId": "A", "instant": true, "expr": "max(cnpg_pg_replication_streaming_replicas)" }]
+        },
+        {
+          "id": 3,
+          "title": "Active Connections",
+          "type": "stat",
+          "gridPos": { "h": 4, "w": 6, "x": 12, "y": 0 },
+          "datasource": { "type": "prometheus", "uid": "victoriametrics" },
+          "targets": [{ "refId": "A", "instant": true, "expr": "sum(cnpg_backends_total)" }]
+        },
+        {
+          "id": 4,
+          "title": "Replication Lag (s)",
+          "type": "stat",
+          "gridPos": { "h": 4, "w": 6, "x": 18, "y": 0 },
+          "datasource": { "type": "prometheus", "uid": "victoriametrics" },
+          "fieldConfig": { "defaults": { "unit": "s" } },
+          "targets": [{ "refId": "A", "instant": true, "expr": "max(cnpg_pg_replication_lag)" }]
+        },
+        {
+          "id": 5,
+          "title": "Database Sizes",
+          "type": "bargauge",
+          "gridPos": { "h": 8, "w": 12, "x": 0, "y": 4 },
+          "datasource": { "type": "prometheus", "uid": "victoriametrics" },
+          "fieldConfig": { "defaults": { "unit": "bytes" } },
+          "targets": [{ "refId": "A", "instant": true, "expr": "max by (datname) (cnpg_pg_database_size_bytes{datname!~\"template.*\"})", "legendFormat": "{{datname}}" }]
+        },
+        {
+          "id": 6,
+          "title": "Connections by Instance",
+          "type": "timeseries",
+          "gridPos": { "h": 8, "w": 12, "x": 12, "y": 4 },
+          "datasource": { "type": "prometheus", "uid": "victoriametrics" },
+          "targets": [
+            { "refId": "A", "expr": "sum by (pod) (cnpg_backends_total)", "legendFormat": "{{pod}} total" },
+            { "refId": "B", "expr": "sum by (pod) (cnpg_backends_waiting_total)", "legendFormat": "{{pod}} waiting" }
+          ]
+        },
+        {
+          "id": 7,
+          "title": "Transactions / s (Commit vs Rollback)",
+          "type": "timeseries",
+          "gridPos": { "h": 8, "w": 12, "x": 0, "y": 12 },
+          "datasource": { "type": "prometheus", "uid": "victoriametrics" },
+          "targets": [
+            { "refId": "A", "expr": "sum by (datname) (rate(cnpg_pg_stat_database_xact_commit{datname!~\"template.*\"}[5m]))", "legendFormat": "{{datname}} commit" },
+            { "refId": "B", "expr": "sum by (datname) (rate(cnpg_pg_stat_database_xact_rollback{datname!~\"template.*\"}[5m]))", "legendFormat": "{{datname}} rollback" }
+          ]
+        },
+        {
+          "id": 8,
+          "title": "Cache Hit Ratio (%)",
+          "type": "timeseries",
+          "gridPos": { "h": 8, "w": 12, "x": 12, "y": 12 },
+          "datasource": { "type": "prometheus", "uid": "victoriametrics" },
+          "fieldConfig": { "defaults": { "unit": "percent", "min": 0, "max": 100 } },
+          "targets": [{ "refId": "A", "expr": "100 * sum by (datname) (rate(cnpg_pg_stat_database_blks_hit{datname!~\"template.*\"}[5m])) / (sum by (datname) (rate(cnpg_pg_stat_database_blks_hit{datname!~\"template.*\"}[5m])) + sum by (datname) (rate(cnpg_pg_stat_database_blks_read{datname!~\"template.*\"}[5m])) + 0.0001)", "legendFormat": "{{datname}}" }]
+        }
+      ]
+    }
+  platform-backups.json: |
+    {
+      "uid": "platform-backups",
+      "title": "Platform & Backups",
+      "tags": ["platform", "backups", "openbao"],
+      "timezone": "browser",
+      "schemaVersion": 40,
+      "version": 1,
+      "refresh": "30s",
+      "time": { "from": "now-24h", "to": "now" },
+      "panels": [
+        {
+          "id": 1,
+          "title": "Ready Nodes",
+          "type": "stat",
+          "gridPos": { "h": 4, "w": 6, "x": 0, "y": 0 },
+          "datasource": { "type": "prometheus", "uid": "victoriametrics" },
+          "targets": [{ "refId": "A", "instant": true, "expr": "sum(kube_node_status_condition{condition=\"Ready\",status=\"true\"})" }]
+        },
+        {
+          "id": 2,
+          "title": "OpenBao Active Nodes",
+          "type": "stat",
+          "gridPos": { "h": 4, "w": 6, "x": 6, "y": 0 },
+          "datasource": { "type": "prometheus", "uid": "victoriametrics" },
+          "targets": [{ "refId": "A", "instant": true, "expr": "sum(vault_core_active)" }]
+        },
+        {
+          "id": 3,
+          "title": "Failed Jobs (Current)",
+          "type": "stat",
+          "gridPos": { "h": 4, "w": 6, "x": 12, "y": 0 },
+          "datasource": { "type": "prometheus", "uid": "victoriametrics" },
+          "fieldConfig": { "defaults": { "thresholds": { "mode": "absolute", "steps": [{ "color": "green", "value": null }, { "color": "red", "value": 1 }] } } },
+          "targets": [{ "refId": "A", "instant": true, "expr": "sum(kube_job_status_failed > 0) or vector(0)" }]
+        },
+        {
+          "id": 4,
+          "title": "Longhorn Degraded Volumes",
+          "type": "stat",
+          "gridPos": { "h": 4, "w": 6, "x": 18, "y": 0 },
+          "datasource": { "type": "prometheus", "uid": "victoriametrics" },
+          "fieldConfig": { "defaults": { "thresholds": { "mode": "absolute", "steps": [{ "color": "green", "value": null }, { "color": "red", "value": 1 }] } } },
+          "targets": [{ "refId": "A", "instant": true, "expr": "count(longhorn_volume_robustness == 2) or vector(0)" }]
+        },
+        {
+          "id": 5,
+          "title": "OpenBao Request Rate",
+          "type": "timeseries",
+          "gridPos": { "h": 8, "w": 12, "x": 0, "y": 4 },
+          "datasource": { "type": "prometheus", "uid": "victoriametrics" },
+          "targets": [
+            { "refId": "A", "expr": "rate(vault_core_handle_request_count[5m])", "legendFormat": "requests/s" },
+            { "refId": "B", "expr": "rate(vault_core_handle_login_request_count[5m])", "legendFormat": "logins/s" }
+          ]
+        },
+        {
+          "id": 6,
+          "title": "Job Status (Failed / Active)",
+          "type": "table",
+          "gridPos": { "h": 8, "w": 12, "x": 12, "y": 4 },
+          "datasource": { "type": "prometheus", "uid": "victoriametrics" },
+          "targets": [{ "refId": "A", "instant": true, "format": "table", "expr": "kube_job_status_failed > 0" }]
+        }
+      ]
+    }
