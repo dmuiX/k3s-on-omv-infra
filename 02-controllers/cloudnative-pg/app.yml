@@ -29,8 +29,6 @@ spec:
                     app.kubernetes.io/instance: cloudnative-pg
         monitoring:
           podMonitorEnabled: true
-          podMonitorAdditionalLabels:
-            release: kube-prometheus-stack
         resources:
           requests:
             cpu: 100m

@@ -227,12 +227,12 @@ class BootstrapOrderTest(unittest.TestCase):
     def test_backup_validation_precedes_observability(self):
         apps = applications()
         self.assertEqual(apps['backup-validation']['metadata']['annotations']['argocd.argoproj.io/sync-wave'], '8')
-        self.assertEqual(apps['kube-prometheus-stack']['metadata']['annotations']['argocd.argoproj.io/sync-wave'], '9')
+        self.assertEqual(apps['victoria-metrics']['metadata']['annotations']['argocd.argoproj.io/sync-wave'], '10')
         self.assertEqual(apps['backup-validation']['spec']['sources'][0]['path'],
                          '08-backup-validation/resources')
-        self.assertTrue(any(source.get('path') == '09-kube-prometheus-stack/resources'
-                            for source in apps['kube-prometheus-stack']['spec']['sources']))
-        self.assertIsInstance(apps['kube-prometheus-stack']['spec']['sources'][0]['helm']['valuesObject'], dict)
+        self.assertTrue(any(source.get('path') == '10-victoria-metrics/resources'
+                            for source in apps['victoria-metrics']['spec']['sources']))
+        self.assertIsInstance(apps['victoria-metrics']['spec']['sources'][0]['helm']['valuesObject'], dict)
 
     def test_early_dependencies_are_strictly_ordered(self):
         apps = applications()

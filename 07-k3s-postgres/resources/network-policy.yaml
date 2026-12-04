@@ -40,7 +40,6 @@ spec:
                 operator: In
                 values:
                   - openbao
-                  - kube-prometheus-stack
                   - radar
                   - secobserve
                   - backup-validation

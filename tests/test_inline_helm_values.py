@@ -64,7 +64,6 @@ class InlineHelmValuesTest(unittest.TestCase):
             'argocd-config': ('configs', 'cm', 'url'),
             'longhorn': ('defaultSettings', 'defaultDataPath'),
             'openbao': ('server', 'gateway', 'httpRoute', 'hosts'),
-            'kube-prometheus-stack': ('grafana', 'grafana.ini', 'server', 'root_url'),
         }
         apps = render_kustomization(INFRA, INFRA)
         for name, keys in expected.items():
@@ -117,32 +116,15 @@ class InlineHelmValuesTest(unittest.TestCase):
             self.assertEqual(identities(applications), identities(expected))
             self.assertEqual(len(identities(applications)), len(applications))
 
-    def test_grafana_rollout_fits_two_nodes_and_keeps_external_database(self):
-        app = yaml.safe_load((INFRA / '09-kube-prometheus-stack/app.yml').read_text())
-        grafana = app['spec']['sources'][0]['helm']['valuesObject']['grafana']
-        self.assertEqual(grafana['replicas'], 2)
-        self.assertEqual(grafana['deploymentStrategy'], {
-            'type': 'RollingUpdate',
-            'rollingUpdate': {'maxSurge': 0, 'maxUnavailable': 1},
-        })
-        self.assertFalse(grafana['persistence']['enabled'])
-        self.assertEqual(grafana['podDisruptionBudget']['minAvailable'], 1)
-        self.assertTrue(grafana['affinity']['podAntiAffinity']['requiredDuringSchedulingIgnoredDuringExecution'])
-        patches = yaml.safe_load((LIVE / 'infra/applications/patches/kube-prometheus-stack.yaml').read_text())
-        ini = next(p['value'] for p in patches if p['path'].endswith('/grafana/grafana.ini'))
-        self.assertEqual(ini['database']['type'], 'postgres')
-        self.assertEqual(ini['database']['name'], 'grafana')
-        self.assertIn('$__file{', ini['database']['password'])
-
     def test_node_exporter_has_an_isolated_host_metrics_namespace(self):
-        app = yaml.safe_load((INFRA / '09-kube-prometheus-stack/app.yml').read_text())
+        app = yaml.safe_load((INFRA / '10-victoria-metrics/app.yml').read_text())
         exporter = app['spec']['sources'][0]['helm']['valuesObject']['prometheus-node-exporter']
         self.assertEqual(exporter['namespaceOverride'], 'node-exporter')
         self.assertEqual(exporter['resources']['requests']['memory'], '32Mi')
         self.assertEqual(exporter['resources']['limits']['memory'], '128Mi')
         self.assertFalse(exporter['containerSecurityContext']['allowPrivilegeEscalation'])
         self.assertEqual(exporter['containerSecurityContext']['capabilities']['drop'], ['ALL'])
-        namespace = yaml.safe_load((INFRA / '09-kube-prometheus-stack/resources/node-exporter-namespace.yaml').read_text())
+        namespace = yaml.safe_load((INFRA / '10-victoria-metrics/resources/node-exporter-namespace.yaml').read_text())
         self.assertEqual(namespace['metadata']['name'], exporter['namespaceOverride'])
         self.assertEqual(namespace['metadata']['labels']['pod-security.kubernetes.io/enforce'], 'privileged')
         monitoring = app['spec']['syncPolicy']['managedNamespaceMetadata']
@@ -186,7 +168,6 @@ class InlineHelmValuesTest(unittest.TestCase):
             'vault-secrets-operator': ('vault-secrets-operator', ambient),
             'openbao': ('openbao', ambient),
             'backup-validation': ('backup-validation', ambient),
-            'kube-prometheus-stack': ('kube-prometheus-stack', ambient),
             'victoria-metrics': ('victoria-metrics', ambient),
             'victoria-logs': ('victoria-logs', ambient),
             'victoria-logs-collector': (
@@ -236,12 +217,6 @@ class InlineHelmValuesTest(unittest.TestCase):
             },
             'openbao': {
                 'radarhq.io/ignore-checks': 'livenessProbeMissing,automountServiceAccountToken,readOnlyRootFs',
-            },
-            'kube-prometheus-stack': {
-                'radarhq.io/ignore-checks': (
-                    'livenessProbeMissing,readinessProbeMissing,'
-                    'automountServiceAccountToken,serviceNoMatchingPods'
-                ),
             },
             'victoria-logs-collector': {
                 'radarhq.io/ignore-checks': 'sensitiveHostPath',
@@ -304,12 +279,12 @@ class InlineHelmValuesTest(unittest.TestCase):
         self.assertEqual(values['telemetry']['serviceMonitor'], {'enabled': True})
         self.assertTrue(values['defaultVaultConnection']['enabled'])
         self.assertFalse(values['defaultAuthMethod']['enabled'])
-        monitoring = yaml.safe_load((INFRA / '09-kube-prometheus-stack/app.yml').read_text())
+        monitoring = yaml.safe_load((INFRA / '10-victoria-metrics/app.yml').read_text())
         for consumer in (app, monitoring):
             self.assertEqual(consumer['spec']['syncPolicy']['managedNamespaceMetadata']['labels']
                              ['istio.io/dataplane-mode'], 'ambient')
-        prometheus = monitoring['spec']['sources'][0]['helm']['valuesObject']['prometheus']['prometheusSpec']
-        self.assertFalse(prometheus['serviceMonitorSelectorNilUsesHelmValues'])
+        vmagent = monitoring['spec']['sources'][0]['helm']['valuesObject']['vmagent']['spec']
+        self.assertTrue(vmagent['selectAllByDefault'])
 
 
 if __name__ == '__main__':

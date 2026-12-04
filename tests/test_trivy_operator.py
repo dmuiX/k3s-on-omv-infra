@@ -184,16 +184,12 @@ class TrivyOperatorContractTest(unittest.TestCase):
         }
         self.assertEqual(set(authz), {"trivy-operator-metrics", "trivy-server-api"})
 
-        prometheus = (
-            "cluster.local/ns/kube-prometheus-stack/"
-            "sa/kube-prometheus-stack-prometheus"
-        )
         vmagent = "cluster.local/ns/victoria-metrics/sa/vmagent-victoria-metrics"
         metrics_policy = authz["trivy-operator-metrics"]
         self.assertEqual(metrics_policy["spec"]["action"], "DENY")
         self.assertEqual(
             metrics_policy["spec"]["rules"][0]["from"][0]["source"]["notPrincipals"],
-            [prometheus, vmagent],
+            [vmagent],
         )
         self.assertEqual(
             metrics_policy["spec"]["rules"][0]["to"][0]["operation"]["ports"],

@@ -23,14 +23,12 @@ class SharedConnectionTests(unittest.TestCase):
             'cert-manager-dns01', 'longhorn-oidc-proxy',
             'openbao-snapshot',
             'smb-vso', 'platform-r2-vso', 'postgresql-vso', 'backup-validation-vso',
-            'grafana-vso', 'alertmanager-vso', 'prometheus-tsdb-backup-vso',
             'victoria-metrics-oidc-proxy', 'victoria-metrics-backup-vso',
             'victoria-logs-oidc-proxy', 'victoria-logs-backup-vso',
         }
         auths = []
         for directory in ('06-platform', '07-k3s-postgres', '08-backup-validation',
-                          '09-kube-prometheus-stack', '10-victoria-metrics',
-                          '11-victoria-logs'):
+                          '10-victoria-metrics', '11-victoria-logs'):
             for path in (ROOT / directory).glob('**/resources/*.yaml'):
                 for doc in documents(path):
                     self.assertNotIn(doc['kind'], ('VaultConnection', 'VaultAuthGlobal'), str(path))
@@ -73,13 +71,11 @@ class SharedConnectionTests(unittest.TestCase):
                 'cert-manager-dns01': 'cert-manager',
                 'smb-vso': 'csi-smb-controller-sa',
                 'postgresql-vso': 'cloudnative-pg',
-                'grafana-vso': 'kube-prometheus-stack-grafana',
-                'alertmanager-vso': 'kube-prometheus-stack-alertmanager',
             }
             identity = {'role': role, 'serviceAccount': native_accounts.get(role, role)}
             if role in {'longhorn-oidc-proxy',
                         'smb-vso', 'platform-r2-vso',
-                        'postgresql-vso', 'alertmanager-vso', 'prometheus-tsdb-backup-vso',
+                        'postgresql-vso',
                         'victoria-metrics-oidc-proxy', 'victoria-metrics-backup-vso',
                         'victoria-logs-oidc-proxy', 'victoria-logs-backup-vso'}:
                 identity['tokenExpirationSeconds'] = 600

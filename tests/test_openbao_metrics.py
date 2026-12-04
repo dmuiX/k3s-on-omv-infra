@@ -13,20 +13,14 @@ import yaml
 import test_native_chart_migrations as native
 
 ROOT = Path(__file__).resolve().parents[1]
-PRINCIPAL = 'cluster.local/ns/kube-prometheus-stack/sa/kube-prometheus-stack-prometheus'
 VMAGENT_PRINCIPAL = 'cluster.local/ns/victoria-metrics/sa/vmagent-victoria-metrics'
-METRICS_PRINCIPALS = [PRINCIPAL, VMAGENT_PRINCIPAL]
-METRICS_PEER = {
-    'namespaceSelector': {'matchLabels': {
-        'kubernetes.io/metadata.name': 'kube-prometheus-stack'}},
-    'podSelector': {'matchLabels': {'app.kubernetes.io/name': 'prometheus'}},
-}
+METRICS_PRINCIPALS = [VMAGENT_PRINCIPAL]
 VMAGENT_PEER = {
     'namespaceSelector': {'matchLabels': {
         'kubernetes.io/metadata.name': 'victoria-metrics'}},
     'podSelector': {'matchLabels': {'app.kubernetes.io/name': 'vmagent'}},
 }
-METRICS_INGRESS = {'from': [METRICS_PEER, VMAGENT_PEER],
+METRICS_INGRESS = {'from': [VMAGENT_PEER],
                    'ports': [{'protocol': 'TCP', 'port': 9101}]}
 
 
@@ -120,9 +114,9 @@ class OpenBaoMetricsTests(unittest.TestCase):
         # Exact negative matching includes absent identity, unlike requiring '*'
         # as an additional positive principal match. Model the upstream L4 rule.
         source = self.policy['spec']['rules'][0]['from'][0]['source']
-        for principal in ('', 'cluster.local/ns/kube-prometheus-stack/sa/grafana',
+        for principal in ('', 'cluster.local/ns/victoria-metrics/sa/vmsingle-victoria-metrics',
                           'cluster.local/ns/openbao/sa/openbao',
-                          PRINCIPAL, VMAGENT_PRINCIPAL):
+                          VMAGENT_PRINCIPAL):
             for port in (8200, 8201, 9101):
                 denied = port == 9101 and principal not in source['notPrincipals']
                 self.assertEqual(denied, port == 9101 and principal not in METRICS_PRINCIPALS)
@@ -141,14 +135,17 @@ class OpenBaoMetricsTests(unittest.TestCase):
                             for r in ingress))
 
     def test_prometheus_identity_from_exact_monitoring_chart_with_live_inputs(self):
-        app = native.load(ROOT / '09-kube-prometheus-stack/app.yml')
-        self.assertEqual(app['spec']['sources'][0]['targetRevision'], '94.4.1')
+        app = native.load(ROOT / '10-victoria-metrics/app.yml')
+        self.assertEqual(app['spec']['sources'][0]['targetRevision'], '0.99.1')
         docs = native.render(app)
-        prometheus, = native.kind(docs, 'Prometheus')
-        sa = prometheus['spec']['serviceAccountName']
-        self.assertEqual(PRINCIPAL, 'cluster.local/ns/' +
-                         app['spec']['destination']['namespace'] + '/sa/' + sa)
-        self.assertIn(sa, [s['metadata']['name'] for s in native.kind(docs, 'ServiceAccount')])
+        vmagent, = native.kind(docs, 'VMAgent')
+        self.assertEqual(
+            VMAGENT_PRINCIPAL,
+            'cluster.local/ns/'
+            + app['spec']['destination']['namespace']
+            + '/sa/vmagent-'
+            + vmagent['metadata']['name'],
+        )
         self.assertEqual(app['spec']['syncPolicy']['managedNamespaceMetadata']['labels']
                          ['istio.io/dataplane-mode'], 'ambient')
         self.assertEqual(self.app['spec']['syncPolicy']['managedNamespaceMetadata']['labels']

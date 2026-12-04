@@ -62,7 +62,7 @@ class RemainingAPINetwork(unittest.TestCase):
         ])
         metrics, = [d for d in docs if d['metadata']['name'] == 'allow-backup-validation-metrics']
         self.assertEqual(metrics['spec']['ingress'], [
-            {'from': [namespace('kube-prometheus-stack')], 'ports': tcp(8080)}])
+            {'from': [namespace('victoria-metrics')], 'ports': tcp(8080)}])
 
     def test_restore_validator_hbone_targets_only_source_database_instances(self):
         root = INFRA / '08-backup-validation/resources'

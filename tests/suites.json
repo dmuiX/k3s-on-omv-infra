@@ -2,12 +2,10 @@
   "repository": [
     "test_barman_sidecar_resources",
     "test_ci_dependencies",
-    "test_k3s_component_metrics",
     "test_kyverno",
     "test_longhorn_discard",
     "test_longhorn_discard_processes",
     "test_metrics_server",
-    "test_native_alert_rules",
     "test_openbao_api_authorization",
     "test_openbao_network",
     "test_postgresql_restore_startup",
@@ -86,7 +84,6 @@
       "PostgresConsumerTests.test_disabled_default_has_no_resources",
       "PostgresConsumerTests.test_invalid_values_fail_closed",
       "PostgresConsumerTests.test_templates_remain_vso_templates",
-      "PostgresConsumerTests.test_grafana_source_and_remaining_auth",
       "RotationGrantTests.test_argo_hook_is_scoped_and_ordered_before_rotation",
       "RotationGrantTests.test_argo_hook_refuses_changed_primary_or_cnpg_ownership",
       "RotationGrantTests.test_argo_hook_requires_valid_identity_and_opted_in_login",
@@ -113,7 +110,6 @@
     ]
   },
   "integration": [
-    "test_grafana_admin",
     "test_memory_limits",
     "test_service_credentials"
   ]
