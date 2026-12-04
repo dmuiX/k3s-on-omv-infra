@@ -619,3 +619,203 @@ data:
         }
       ]
     }
+  istio-traffic.json: |
+    {
+      "uid": "istio-traffic",
+      "title": "Istio & Gateway Traffic",
+      "tags": ["istio", "gateway", "traffic"],
+      "timezone": "browser",
+      "schemaVersion": 40,
+      "version": 1,
+      "refresh": "30s",
+      "time": { "from": "now-6h", "to": "now" },
+      "panels": [
+        {
+          "id": 1,
+          "title": "HTTP Requests / s by Response Code",
+          "type": "timeseries",
+          "gridPos": { "h": 8, "w": 12, "x": 0, "y": 0 },
+          "datasource": { "type": "prometheus", "uid": "victoriametrics" },
+          "targets": [{ "refId": "A", "expr": "sum by (response_code) (rate(istio_requests_total[5m]))", "legendFormat": "{{response_code}}" }]
+        },
+        {
+          "id": 2,
+          "title": "5xx Error Rate (%)",
+          "type": "timeseries",
+          "gridPos": { "h": 8, "w": 12, "x": 12, "y": 0 },
+          "datasource": { "type": "prometheus", "uid": "victoriametrics" },
+          "fieldConfig": { "defaults": { "unit": "percent", "min": 0 } },
+          "targets": [{ "refId": "A", "expr": "100 * sum(rate(istio_requests_total{response_code=~\"5..\"}[5m])) / (sum(rate(istio_requests_total[5m])) + 0.0001)", "legendFormat": "5xx %" }]
+        },
+        {
+          "id": 3,
+          "title": "Average Request Duration (ms)",
+          "type": "timeseries",
+          "gridPos": { "h": 8, "w": 12, "x": 0, "y": 8 },
+          "datasource": { "type": "prometheus", "uid": "victoriametrics" },
+          "fieldConfig": { "defaults": { "unit": "ms" } },
+          "targets": [{ "refId": "A", "expr": "sum(rate(istio_request_duration_milliseconds_sum[5m])) / (sum(rate(istio_request_duration_milliseconds_count[5m])) + 0.0001)", "legendFormat": "avg" }]
+        },
+        {
+          "id": 4,
+          "title": "TCP Connections Opened / Failed (mesh)",
+          "type": "timeseries",
+          "gridPos": { "h": 8, "w": 12, "x": 12, "y": 8 },
+          "datasource": { "type": "prometheus", "uid": "victoriametrics" },
+          "targets": [
+            { "refId": "A", "expr": "sum(rate(istio_tcp_connections_opened_total[5m]))", "legendFormat": "opened/s" },
+            { "refId": "B", "expr": "sum(rate(istio_tcp_connections_failed_total[5m]))", "legendFormat": "failed/s" }
+          ]
+        },
+        {
+          "id": 5,
+          "title": "Mesh TCP Throughput (sent / received)",
+          "type": "timeseries",
+          "gridPos": { "h": 8, "w": 24, "x": 0, "y": 16 },
+          "datasource": { "type": "prometheus", "uid": "victoriametrics" },
+          "fieldConfig": { "defaults": { "unit": "Bps" } },
+          "targets": [
+            { "refId": "A", "expr": "sum(rate(istio_tcp_sent_bytes_total[5m]))", "legendFormat": "sent" },
+            { "refId": "B", "expr": "sum(rate(istio_tcp_received_bytes_total[5m]))", "legendFormat": "received" }
+          ]
+        }
+      ]
+    }
+  security-gitops.json: |
+    {
+      "uid": "security-gitops",
+      "title": "Security & GitOps",
+      "tags": ["security", "kyverno", "trivy", "argocd"],
+      "timezone": "browser",
+      "schemaVersion": 40,
+      "version": 1,
+      "refresh": "1m",
+      "time": { "from": "now-24h", "to": "now" },
+      "panels": [
+        {
+          "id": 1,
+          "title": "ArgoCD Apps not Synced / Healthy",
+          "type": "table",
+          "gridPos": { "h": 8, "w": 24, "x": 0, "y": 0 },
+          "datasource": { "type": "prometheus", "uid": "victoriametrics" },
+          "targets": [{ "refId": "A", "instant": true, "format": "table", "expr": "argocd_app_info{sync_status!=\"Synced\"} == 1 or argocd_app_info{health_status!~\"Healthy|Progressing\"} == 1" }]
+        },
+        {
+          "id": 3,
+          "title": "Critical + High Image Vulnerabilities by Namespace",
+          "type": "bargauge",
+          "gridPos": { "h": 9, "w": 12, "x": 0, "y": 8 },
+          "datasource": { "type": "prometheus", "uid": "victoriametrics" },
+          "targets": [{ "refId": "A", "instant": true, "expr": "topk(15, sum by (namespace) (trivy_image_vulnerabilities{severity=~\"Critical|High\"}))", "legendFormat": "{{namespace}}" }]
+        },
+        {
+          "id": 4,
+          "title": "Exposed Secrets in Images",
+          "type": "table",
+          "gridPos": { "h": 9, "w": 12, "x": 12, "y": 8 },
+          "datasource": { "type": "prometheus", "uid": "victoriametrics" },
+          "targets": [{ "refId": "A", "instant": true, "format": "table", "expr": "trivy_image_exposedsecrets > 0" }]
+        },
+        {
+          "id": 5,
+          "title": "Kyverno Admission Requests / s",
+          "type": "timeseries",
+          "gridPos": { "h": 8, "w": 12, "x": 0, "y": 17 },
+          "datasource": { "type": "prometheus", "uid": "victoriametrics" },
+          "targets": [{ "refId": "A", "expr": "sum(rate(kyverno_admission_requests_total[5m]))", "legendFormat": "requests/s" }]
+        },
+        {
+          "id": 6,
+          "title": "Kyverno Policy Results / s",
+          "type": "timeseries",
+          "gridPos": { "h": 8, "w": 12, "x": 12, "y": 17 },
+          "datasource": { "type": "prometheus", "uid": "victoriametrics" },
+          "targets": [
+            { "refId": "A", "expr": "sum(rate(kyverno_validating_policy_results_total[5m]))", "legendFormat": "validating" },
+            { "refId": "B", "expr": "sum(rate(kyverno_image_validating_policy_results_total[5m]))", "legendFormat": "image validating" }
+          ]
+        }
+      ]
+    }
+  longhorn-storage.json: |
+    {
+      "uid": "longhorn-storage",
+      "title": "Longhorn Storage Detail",
+      "tags": ["longhorn", "storage"],
+      "timezone": "browser",
+      "schemaVersion": 40,
+      "version": 1,
+      "refresh": "1m",
+      "time": { "from": "now-24h", "to": "now" },
+      "panels": [
+        {
+          "id": 1,
+          "title": "Node Storage Used (%)",
+          "type": "bargauge",
+          "gridPos": { "h": 8, "w": 12, "x": 0, "y": 0 },
+          "datasource": { "type": "prometheus", "uid": "victoriametrics" },
+          "fieldConfig": {
+            "defaults": {
+              "unit": "percent",
+              "min": 0,
+              "max": 100,
+              "thresholds": { "mode": "absolute", "steps": [{ "color": "green", "value": null }, { "color": "yellow", "value": 75 }, { "color": "red", "value": 90 }] }
+            }
+          },
+          "targets": [{ "refId": "A", "instant": true, "expr": "100 * longhorn_node_storage_usage_bytes / longhorn_node_storage_capacity_bytes", "legendFormat": "{{node}}" }]
+        },
+        {
+          "id": 2,
+          "title": "Node Storage: Scheduled vs Capacity",
+          "type": "timeseries",
+          "gridPos": { "h": 8, "w": 12, "x": 12, "y": 0 },
+          "datasource": { "type": "prometheus", "uid": "victoriametrics" },
+          "fieldConfig": { "defaults": { "unit": "bytes" } },
+          "targets": [
+            { "refId": "A", "expr": "longhorn_node_storage_scheduled_bytes", "legendFormat": "{{node}} scheduled" },
+            { "refId": "B", "expr": "longhorn_node_storage_capacity_bytes", "legendFormat": "{{node}} capacity" }
+          ]
+        },
+        {
+          "id": 3,
+          "title": "Volume Robustness (1=healthy, 2=degraded, 3=faulted)",
+          "type": "table",
+          "gridPos": { "h": 8, "w": 12, "x": 0, "y": 8 },
+          "datasource": { "type": "prometheus", "uid": "victoriametrics" },
+          "targets": [{ "refId": "A", "instant": true, "format": "table", "expr": "longhorn_volume_robustness" }]
+        },
+        {
+          "id": 4,
+          "title": "Volume I/O Latency",
+          "type": "timeseries",
+          "gridPos": { "h": 8, "w": 12, "x": 12, "y": 8 },
+          "datasource": { "type": "prometheus", "uid": "victoriametrics" },
+          "fieldConfig": { "defaults": { "unit": "ns" } },
+          "targets": [
+            { "refId": "A", "expr": "topk(10, longhorn_volume_read_latency)", "legendFormat": "{{volume}} read" },
+            { "refId": "B", "expr": "topk(10, longhorn_volume_write_latency)", "legendFormat": "{{volume}} write" }
+          ]
+        },
+        {
+          "id": 5,
+          "title": "Volume Throughput (read / write)",
+          "type": "timeseries",
+          "gridPos": { "h": 8, "w": 12, "x": 0, "y": 16 },
+          "datasource": { "type": "prometheus", "uid": "victoriametrics" },
+          "fieldConfig": { "defaults": { "unit": "Bps" } },
+          "targets": [
+            { "refId": "A", "expr": "topk(10, longhorn_volume_read_throughput)", "legendFormat": "{{volume}} read" },
+            { "refId": "B", "expr": "topk(10, longhorn_volume_write_throughput)", "legendFormat": "{{volume}} write" }
+          ]
+        },
+        {
+          "id": 6,
+          "title": "Snapshot Actual Size (Top 15)",
+          "type": "bargauge",
+          "gridPos": { "h": 8, "w": 12, "x": 12, "y": 16 },
+          "datasource": { "type": "prometheus", "uid": "victoriametrics" },
+          "fieldConfig": { "defaults": { "unit": "bytes" } },
+          "targets": [{ "refId": "A", "instant": true, "expr": "topk(15, longhorn_snapshot_actual_size_bytes)", "legendFormat": "{{volume}}/{{snapshot}}" }]
+        }
+      ]
+    }
