@@ -130,10 +130,52 @@ class ResticBackupChartContractTest(unittest.TestCase):
             "provisioner": {"enabled": True},
         }
         direct_creds["repository"]["autoInit"] = {"enabled": True}
+        def victoria_values(verify_mode: str) -> dict[str, Any]:
+            port = 9428 if verify_mode == "victoria-logs" else 8428
+            return {
+                "name": f"{verify_mode}-backup",
+                "namespace": verify_mode,
+                "schedule": "20 3 * * *",
+                "repository": {
+                    "type": "local",
+                    "host": verify_mode,
+                    "local": {"claimName": f"{verify_mode}-backup-repository"},
+                    "passwordSecret": {
+                        "name": f"{verify_mode}-backup-password",
+                        "key": "password",
+                    },
+                },
+                "source": {
+                    "mode": "victoria-snapshot",
+                    "claimName": f"{verify_mode}-data",
+                    "readOnly": True,
+                    "targetPodLabels": {"app.kubernetes.io/name": verify_mode},
+                    "victoria": {
+                        "apiUrl": f"http://{verify_mode}.{verify_mode}.svc:{port}",
+                    },
+                },
+                "restoreTest": {
+                    "scratch": {
+                        "type": "ephemeralPvc",
+                        "storageClassName": "longhorn-single-node-delete",
+                        "size": "22Gi",
+                    },
+                    "verify": {"mode": verify_mode},
+                },
+                "retention": {"tags": [verify_mode]},
+                "networkPolicy": {
+                    "enabled": True,
+                    "ambient": True,
+                    "victoriaPort": port,
+                },
+            }
+
         for label, values in (
             ("prometheus-tsdb", prometheus_values()),
             ("direct-files", direct_values()),
             ("direct-credentials", direct_creds),
+            ("victoria-metrics", victoria_values("victoria-metrics")),
+            ("victoria-logs", victoria_values("victoria-logs")),
         ):
             with self.subTest(profile=label):
                 lint = subprocess.run(

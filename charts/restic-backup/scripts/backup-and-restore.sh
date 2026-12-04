@@ -13,11 +13,17 @@ PROMETHEUS_SNAPSHOTS_SUBDIR="${PROMETHEUS_SNAPSHOTS_SUBDIR:-snapshots}"
 PROMETHEUS_SKIP_HEAD="${PROMETHEUS_SKIP_HEAD:-false}"
 PROMETHEUS_STALE_MINUTES="${PROMETHEUS_STALE_MINUTES:-15}"
 PROMETHEUS_SNAPSHOT_TIMEOUT="${PROMETHEUS_SNAPSHOT_TIMEOUT:-60}"
+VICTORIA_API_URL="${VICTORIA_API_URL:-}"
+VICTORIA_CREATE_PATH="${VICTORIA_CREATE_PATH:-/snapshot/create}"
+VICTORIA_DELETE_PATH="${VICTORIA_DELETE_PATH:-/snapshot/delete}"
+VICTORIA_SNAPSHOTS_SUBDIR="${VICTORIA_SNAPSHOTS_SUBDIR:-snapshots}"
+VICTORIA_SNAPSHOT_TIMEOUT="${VICTORIA_SNAPSHOT_TIMEOUT:-60}"
 REQUIRED_FILES_PATH="${REQUIRED_FILES_PATH:-/scripts/required-files.txt}"
 POD_NAME="${POD_NAME:-local}"
 
 stage="init"
 active_snapshot=""
+active_victoria_snapshot=""
 snapshots_dir=""
 owned_dir=""
 
@@ -38,6 +44,10 @@ is_hex64() {
 
 is_prom_snapshot_name() {
     awk -v val="$1" 'BEGIN { exit (val ~ /^[0-9]{8}T[0-9]{6}Z-[A-Za-z0-9]+$/ ? 0 : 1) }'
+}
+
+is_victoria_snapshot_name() {
+    awk -v val="$1" 'BEGIN { exit (val ~ /^[0-9]{14}-[0-9A-Fa-f]+$/ ? 0 : 1) }'
 }
 
 http_post() {
@@ -85,6 +95,18 @@ cleanup() {
                     cleanup_failed=1
                     log_err "stage=snapshot-cleanup action=remove-marker snapshot=$active_snapshot result=FAIL"
                 fi
+            fi
+        fi
+    fi
+    if [ -n "$active_victoria_snapshot" ] && [ -n "$VICTORIA_API_URL" ]; then
+        if is_victoria_snapshot_name "$active_victoria_snapshot"; then
+            del_url="${VICTORIA_API_URL%/}${VICTORIA_DELETE_PATH}?snapshot=${active_victoria_snapshot}"
+            if del_resp=$(http_post "$del_url" "$VICTORIA_SNAPSHOT_TIMEOUT") \
+                && printf '%s\n' "$del_resp" | jq -e '.status == "ok"' >/dev/null 2>&1; then
+                log_info "stage=snapshot-cleanup action=delete-victoria snapshot=$active_victoria_snapshot result=PASS"
+            else
+                cleanup_failed=1
+                log_err "stage=snapshot-cleanup action=delete-victoria snapshot=$active_victoria_snapshot result=FAIL"
             fi
         fi
     fi
@@ -154,7 +176,7 @@ verify_required_files() {
 
 stage="prepare-scratch"
 [ -d "$SCRATCH_DIR" ]
-rm -rf "$SCRATCH_DIR/restored" "$SCRATCH_DIR/tsdb" "$SCRATCH_DIR/snapshot-id" "$SCRATCH_DIR/snapshot-seconds" "$SCRATCH_DIR/restored-root"
+rm -rf "$SCRATCH_DIR/restored" "$SCRATCH_DIR/tsdb" "$SCRATCH_DIR/victoria-data" "$SCRATCH_DIR/snapshot-id" "$SCRATCH_DIR/snapshot-seconds" "$SCRATCH_DIR/restored-root"
 mkdir -p "$SCRATCH_DIR/tmp" "$SCRATCH_DIR/restic-cache" "$SCRATCH_DIR/restored"
 export TMPDIR="$SCRATCH_DIR/tmp"
 export RESTIC_CACHE_DIR="$SCRATCH_DIR/restic-cache"
@@ -247,6 +269,29 @@ case "$SOURCE_MODE" in
         snapshot_seconds=$(date -u +%s)
         log_info "stage=capture-prometheus snapshot=$snap_name result=PASS"
         ;;
+    victoria-snapshot)
+        stage="capture-victoria"
+        SOURCE_PATH="${SOURCE_PATH%/}"
+        [ -d "$SOURCE_PATH" ] && [ ! -L "$SOURCE_PATH" ]
+        [ -n "$VICTORIA_API_URL" ]
+        snapshots_dir="$SOURCE_PATH/$VICTORIA_SNAPSHOTS_SUBDIR"
+        snap_url="${VICTORIA_API_URL%/}${VICTORIA_CREATE_PATH}"
+        snap_response=$(http_post "$snap_url" "$VICTORIA_SNAPSHOT_TIMEOUT")
+        snap_name=$(printf '%s\n' "$snap_response" | jq -r 'if .status == "ok" then (.snapshot // empty) else empty end')
+        if ! is_victoria_snapshot_name "$snap_name"; then
+            log_err "stage=capture-victoria error=invalid-snapshot-name result=FAIL"
+            exit 1
+        fi
+        active_victoria_snapshot="$snap_name"
+        snap_dir="$snapshots_dir/$snap_name"
+        if [ ! -d "$snap_dir" ] || [ -L "$snap_dir" ]; then
+            log_err "stage=capture-victoria error=missing-snapshot-dir snapshot=$snap_name result=FAIL"
+            exit 1
+        fi
+        backup_target="$snap_dir"
+        snapshot_seconds=$(date -u +%s)
+        log_info "stage=capture-victoria snapshot=$snap_name result=PASS"
+        ;;
     *)
         log_err "stage=capture error=unsupported-source-mode mode=$SOURCE_MODE result=FAIL"
         exit 1
@@ -301,6 +346,21 @@ case "$VERIFY_MODE" in
             exit 1
         fi
         mv "$restored_root" "$SCRATCH_DIR/tsdb"
+        printf '%s\n' "$snapshot_seconds" >"$SCRATCH_DIR/snapshot-seconds"
+        ;;
+    victoria-metrics|victoria-logs)
+        stage="stage-victoria"
+        symlinks=$(find "$restored_root" -type l 2>/dev/null || true)
+        if [ -n "$symlinks" ]; then
+            log_err "stage=stage-victoria error=symlink-in-restored-data result=FAIL"
+            exit 1
+        fi
+        entries=$(find "$restored_root" -mindepth 1 -maxdepth 2 2>/dev/null || true)
+        if [ -z "$entries" ]; then
+            log_err "stage=stage-victoria error=empty-restored-data result=FAIL"
+            exit 1
+        fi
+        mv "$restored_root" "$SCRATCH_DIR/victoria-data"
         printf '%s\n' "$snapshot_seconds" >"$SCRATCH_DIR/snapshot-seconds"
         ;;
     files)
