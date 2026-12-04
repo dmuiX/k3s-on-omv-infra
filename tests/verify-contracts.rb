@@ -743,7 +743,7 @@ class PlatformContractTest < Minitest::Test
     assert_equal "Retain", storage_class["reclaimPolicy"]
 
     refute (LIVE / "infra/backup-validation/k8up-omv.yaml").exist?
-    docs = yaml_documents(LIVE / "infra/kube-prometheus-stack/prometheus-k8up-omv.yaml")
+    docs = yaml_documents(LIVE / "infra/kube-prometheus-stack/prometheus-tsdb-backup-repository.yaml")
     pvc = docs.find { |doc| doc["kind"] == "PersistentVolumeClaim" }
     assert_equal "smb", pvc.dig("spec", "storageClassName")
     assert_equal ["ReadWriteMany"], pvc.dig("spec", "accessModes")
