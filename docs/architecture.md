@@ -26,7 +26,7 @@ A Job or ConfigMap can declare how custom code runs, but that code is still a ma
 
 ## Architecture at a glance
 
-[![Platform ownership map: a private Bootstrap rail prepares K3s and Argo CD; Infra, Live and Apps feed Argo CD, which reconciles the grouped platform components.](images/platform-architecture.svg)](images/platform-architecture.svg)
+[![Platform ownership map: a private Bootstrap rail prepares K3s and Argo CD; Infra, Live and Apps feed Argo CD, which reconciles the grouped platform components and reusable integration charts consumed by applications.](images/platform-architecture.svg)](images/platform-architecture.svg)
 
 ### Repository and resource ownership
 
@@ -140,17 +140,17 @@ The checked-in [StorageClasses](../02-controllers/longhorn/resources/storageclas
 
 ### Native backups and independent custody
 
-[![Backup architecture: native PostgreSQL, OpenBao and etcd backups use distinct R2 buckets and verified host copies to OMV; K8up and Prometheus snapshot backups use SMB/OMV only.](images/backup-architecture.svg)](images/backup-architecture.svg)
+[![Backup architecture: native PostgreSQL, OpenBao and etcd backups use distinct R2 buckets and verified host copies to OMV; charts/restic-backup application and Prometheus TSDB backups use per-app SMB/OMV repositories only.](images/backup-architecture.svg)](images/backup-architecture.svg)
 
 **Longhorn replication is not backup.** Each data system uses its supported recovery format:
 
 - PostgreSQL: Barman base backups and continuous WAL archives for point-in-time recovery.
 - OpenBao: native Raft snapshots and verified external seal/recovery custody.
 - etcd: native K3s snapshots and a recovery path that does not depend on OpenBao already running.
-- Suitable application PVCs: K8up/Restic through retained SMB CSI repository PVCs, on OMV only. Reconstructible data is classified separately rather than backed up generically.
-- Prometheus: create a native TSDB snapshot first, then back up that snapshot with one-shot K8up. Never copy the live TSDB; remove only that run's intermediate snapshot after verified backup/check success.
+- Suitable application PVCs: `charts/restic-backup` (3-stage fail-closed backup/restore/verify CronJob, per-app `CAS=0` OpenBao password + isolated VSO secret, pod-scoped `openbao/allow-*` NetworkPolicy, and empty-mount `autoInit` Sync-Hook) through per-app retained SMB CSI repository PVCs, on OMV only. Reconstructible data is classified separately rather than backed up generically.
+- Prometheus: create a native TSDB snapshot first via the Admin API, then back up and verify that snapshot through `charts/restic-backup`. Never copy the live TSDB; remove only that run's intermediate snapshot after verified backup/check success.
 
-Native PostgreSQL, OpenBao and etcd backups use separate object-store buckets. Host-side systemd jobs use **`rclone copy` plus verification, never `sync`**, to preserve local OMV copies without propagating source deletion. An unavailable verified backup disk/share must stop the operation, not create a replacement directory on the root filesystem. K8up has no R2, NFS or hostPath fallback.
+Native PostgreSQL, OpenBao and etcd backups use separate object-store buckets. Host-side systemd jobs use **`rclone copy` plus verification, never `sync`**, to preserve local OMV copies without propagating source deletion. An unavailable verified backup disk/share must stop the operation, not create a replacement directory on the root filesystem. `charts/restic-backup` has no R2, NFS or hostPath fallback (legacy K8up has been retired).
 
 One R2 credential pair is shared across the three native backup categories to simplify custody. The accepted object-store blast radius spans those buckets even though Kubernetes roles are namespace/ServiceAccount-bound. Independent credentials or reissuance access must make recovery possible when both Kubernetes and OpenBao are unavailable.
 
