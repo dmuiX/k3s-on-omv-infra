@@ -72,6 +72,20 @@
   {{- $_ := required "repository.local.mountPath is required when repository.type=local" $repo.local.mountPath -}}
   {{- $_ := required "repository.passwordSecret.name is required" $repo.passwordSecret.name -}}
   {{- $_ := required "repository.passwordSecret.key is required" $repo.passwordSecret.key -}}
+  {{- $credentials := default (dict) $repo.credentials -}}
+  {{- if $credentials.enabled -}}
+    {{- $kvPath := default (printf "%s/restic-password" $jobName) $credentials.kvPath -}}
+    {{- if or (hasPrefix "/" $kvPath) (hasSuffix "/" $kvPath) (contains ".." $kvPath) (hasPrefix "kv/" $kvPath) -}}
+      {{- fail (printf "repository.credentials.kvPath must be a clean relative KV path without kv/ prefix (got %q)" $kvPath) -}}
+    {{- end -}}
+    {{- if not (has (default "Orphan" $credentials.deletionPolicy) (list "Orphan" "Delete")) -}}
+      {{- fail (printf "repository.credentials.deletionPolicy must be \"Orphan\" or \"Delete\" (got %q)" $credentials.deletionPolicy) -}}
+    {{- end -}}
+    {{- $provisioner := default (dict) $credentials.provisioner -}}
+    {{- if $provisioner.enabled -}}
+      {{- include "restic-backup.validatePinnedImage" (dict "label" "repository.credentials.provisioner.image" "image" $provisioner.image) -}}
+    {{- end -}}
+  {{- end -}}
 
   {{- /* --- 3. Source validation --- */ -}}
   {{- if not (has $source.mode (list "direct" "prometheus-tsdb")) -}}

@@ -40,6 +40,8 @@ spec:
               - cluster.local/ns/project-bot/sa/project-bot-oidc-provisioner
               - cluster.local/ns/audiobookshelf/sa/audiobookshelf-configurator
               - cluster.local/ns/secobserve/sa/secobserve-app-provisioner
+              - cluster.local/ns/kube-prometheus-stack/sa/prometheus-tsdb-backup-password-provisioner
+              - cluster.local/ns/project-bot/sa/project-bot-backup-password-provisioner
       to:
         - operation:
             ports: ['8200']

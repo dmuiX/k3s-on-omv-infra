@@ -103,7 +103,11 @@ def render_docs(values: dict[str, Any]) -> list[Document]:
 
 
 def scripts_from_docs(docs: list[Document]) -> dict[str, str]:
-    (cm,) = [d for d in docs if d["kind"] == "ConfigMap"]
+    (cm,) = [
+        d
+        for d in docs
+        if d["kind"] == "ConfigMap" and d["metadata"]["name"].endswith("-scripts")
+    ]
     data = cm["data"]
     assert isinstance(data, dict)
     return {str(k): str(v) for k, v in data.items()}
@@ -119,9 +123,16 @@ def pinned_tool(testcase: unittest.TestCase, name: str) -> str:
 class ResticBackupChartContractTest(unittest.TestCase):
     def test_helm_lint_strict_and_rendered_script_syntax(self) -> None:
         shellcheck = shutil.which("shellcheck")
+        direct_creds = direct_values()
+        direct_creds["repository"]["credentials"] = {
+            "enabled": True,
+            "kvPath": "sample-app/restic-password",
+            "provisioner": {"enabled": True},
+        }
         for label, values in (
             ("prometheus-tsdb", prometheus_values()),
             ("direct-files", direct_values()),
+            ("direct-credentials", direct_creds),
         ):
             with self.subTest(profile=label):
                 lint = subprocess.run(
@@ -250,6 +261,67 @@ class ResticBackupChartContractTest(unittest.TestCase):
                 ),
                 "sha256",
             ),
+            (
+                "credentials kvPath with kv/ prefix",
+                mutate_direct(
+                    lambda c: c["repository"].update(
+                        {
+                            "credentials": {
+                                "enabled": True,
+                                "kvPath": "kv/sample-app/restic-password",
+                            }
+                        }
+                    )
+                ),
+                "clean relative KV path",
+            ),
+            (
+                "credentials kvPath with traversal",
+                mutate_direct(
+                    lambda c: c["repository"].update(
+                        {
+                            "credentials": {
+                                "enabled": True,
+                                "kvPath": "sample-app/../secret",
+                            }
+                        }
+                    )
+                ),
+                "clean relative KV path",
+            ),
+            (
+                "credentials invalid deletionPolicy",
+                mutate_direct(
+                    lambda c: c["repository"].update(
+                        {
+                            "credentials": {
+                                "enabled": True,
+                                "kvPath": "sample-app/restic-password",
+                                "deletionPolicy": "Destroy",
+                            }
+                        }
+                    )
+                ),
+                "deletionPolicy",
+            ),
+            (
+                "provisioner unpinned image",
+                mutate_direct(
+                    lambda c: c["repository"].update(
+                        {
+                            "credentials": {
+                                "enabled": True,
+                                "kvPath": "sample-app/restic-password",
+                                "provisioner": {
+                                    "enabled": True,
+                                    "image": "python:3.15-slim",
+                                },
+                            }
+                        }
+                    )
+                ),
+                "sha256",
+            ),
         ]
         for case_name, values, expected_error in cases:
             with self.subTest(case=case_name):
@@ -371,6 +443,212 @@ class ResticBackupChartContractTest(unittest.TestCase):
         self.assertNotIn(("PreBackupPod", "prometheus-tsdb-snapshot"), by_key)
         # VSO repository credentials remain intact for charts/restic-backup.
         self.assertIn(("VaultStaticSecret", "prometheus-k8up-repository"), by_key)
+
+    def test_credentials_and_provisioner_rendering_and_execution(self) -> None:
+        # 1. Opt-in disabled by default: no OpenBao/VSO/provisioner objects rendered.
+        default_docs = render_docs(direct_values())
+        self.assertFalse(
+            any(
+                d["kind"]
+                in (
+                    "VaultStaticSecret",
+                    "VaultAuth",
+                    "Policy",
+                    "AuthBackendRole",
+                    "Job",
+                )
+                for d in default_docs
+            )
+        )
+
+        # 2. Dedicated VSO identity + create-once password provisioner enabled.
+        cfg = direct_values()
+        cfg["repository"]["credentials"] = {
+            "enabled": True,
+            "kvPath": "sample-app/restic-password",
+            "provisioner": {"enabled": True},
+        }
+        docs = render_docs(cfg)
+        by_key = {(d["kind"], d["metadata"]["name"]): d for d in docs}
+
+        vso_sa = by_key["ServiceAccount", "sample-direct-backup-vso"]
+        self.assertIs(vso_sa["automountServiceAccountToken"], False)
+        vso_auth = by_key["VaultAuth", "sample-direct-backup-vso"]
+        self.assertEqual(
+            vso_auth["spec"],
+            {
+                "vaultConnectionRef": "vault-secrets-operator/default",
+                "method": "kubernetes",
+                "mount": "kubernetes",
+                "kubernetes": {
+                    "role": "sample-direct-backup-vso",
+                    "serviceAccount": "sample-direct-backup-vso",
+                    "tokenExpirationSeconds": 600,
+                },
+            },
+        )
+        vso_policy = by_key["Policy", "sample-direct-backup-vso-read"]
+        self.assertEqual(vso_policy["spec"]["deletionPolicy"], "Orphan")
+        self.assertIn(
+            'path "kv/data/sample-app/restic-password" { capabilities = ["read"] }',
+            vso_policy["spec"]["forProvider"]["policy"],
+        )
+        vso_role = by_key["AuthBackendRole", "sample-direct-backup-vso"]
+        self.assertEqual(
+            vso_role["spec"]["forProvider"]["tokenPolicies"],
+            ["sample-direct-backup-vso-read"],
+        )
+
+        vss = by_key["VaultStaticSecret", "sample-repo-secret"]
+        self.assertEqual(vss["spec"]["vaultAuthRef"], "sample-direct-backup-vso")
+        self.assertEqual(vss["spec"]["path"], "sample-app/restic-password")
+        self.assertEqual(
+            vss["spec"]["destination"]["transformation"]["templates"]["password"][
+                "text"
+            ],
+            '{{- template "requiredValue" '
+            '(dict "key" "password" "value" (get .Secrets "password")) -}}',
+        )
+
+        prov_name = "sample-direct-backup-password-provisioner"
+        prov_policy = by_key["Policy", prov_name]["spec"]["forProvider"]["policy"]
+        self.assertIn(
+            'path "kv/data/sample-app/restic-password" '
+            '{ capabilities = ["read", "create"] }',
+            prov_policy,
+        )
+        self.assertNotIn('"update"', prov_policy)
+        self.assertNotIn('"delete"', prov_policy)
+
+        prov_role = by_key["AuthBackendRole", prov_name]["spec"]["forProvider"]
+        self.assertEqual(prov_role["audience"], f"vault://{prov_name}")
+        self.assertEqual(prov_role["tokenPolicies"], [prov_name])
+
+        prov_job = by_key["Job", prov_name]
+        self.assertEqual(
+            prov_job["metadata"]["annotations"]["argocd.argoproj.io/hook"], "Sync"
+        )
+        self.assertEqual(
+            prov_job["metadata"]["annotations"][
+                "argocd.argoproj.io/hook-delete-policy"
+            ],
+            "BeforeHookCreation,HookSucceeded",
+        )
+        prov_pod = prov_job["spec"]["template"]["spec"]
+        self.assertEqual(prov_pod["serviceAccountName"], prov_name)
+        self.assertIs(prov_pod["automountServiceAccountToken"], False)
+        self.assertIs(prov_pod["enableServiceLinks"], False)
+        self.assertIn(
+            {"name": "helper", "configMap": {"name": "openbao-secrets-helper"}},
+            prov_pod["volumes"],
+        )
+        prov_cm = by_key["ConfigMap", prov_name]
+        script = str(prov_cm["data"]["provision.py"])
+
+        # Execute the rendered provision.py in-process against the real
+        # charts/openbao-secrets-helper/files/openbao_secrets_helper.py.
+        import contextlib
+        import io
+        import types
+        from unittest.mock import patch
+
+        helper = types.ModuleType("openbao_secrets_helper")
+        helper_src = (
+            INFRA / "charts/openbao-secrets-helper/files/openbao_secrets_helper.py"
+        ).read_text(encoding="utf-8")
+        exec(compile(helper_src, "openbao_secrets_helper.py", "exec"), helper.__dict__)
+
+        kv_store: dict[str, dict[str, Any]] = {}
+        write_calls: list[dict[str, Any]] = []
+
+        def fake_request(
+            _base: str,
+            path: str,
+            _token: str,
+            data: dict[str, Any] | None = None,
+        ) -> dict[str, Any]:
+            if data is not None:
+                self.assertEqual(path, "kv/data/sample-app/restic-password")
+                write_calls.append(data)
+                if (
+                    data.get("options") != {"cas": 0}
+                    or "sample-app/restic-password" in kv_store
+                ):
+                    raise vars(helper)["APIError"](400)
+                kv_store["sample-app/restic-password"] = dict(data["data"])
+                return {}
+            if path == "kv/data/sample-app/restic-password":
+                if "sample-app/restic-password" not in kv_store:
+                    raise vars(helper)["APIError"](404)
+                return {"data": {"data": dict(kv_store["sample-app/restic-password"])}}
+            if path == "kv/metadata/sample-app/restic-password":
+                if "sample-app/restic-password" not in kv_store:
+                    raise vars(helper)["APIError"](404)
+                return {"data": {"versions": {"1": {}}}}
+            raise vars(helper)["APIError"](404)
+
+        namespace: dict[str, Any] = {"__name__": "fixture"}
+        with (
+            patch.dict("sys.modules", {"openbao_secrets_helper": helper}),
+            patch.object(helper, "request", new=fake_request),
+            patch.object(helper, "login", return_value="tok-123") as mock_login,
+            contextlib.redirect_stdout(io.StringIO()) as stdout_buf,
+        ):
+            exec(compile(script, "provision.py", "exec"), namespace)
+            main_fn = namespace["main"]
+            assert callable(main_fn)
+            # Run 1: creates secret with CAS=0 and service-credentials-v1 ownership.
+            main_fn()
+            self.assertIn(
+                "Credential verified: sample-app/restic-password",
+                stdout_buf.getvalue(),
+            )
+            mock_login.assert_called_with(prov_name)
+            self.assertEqual(len(write_calls), 1)
+            self.assertEqual(write_calls[0]["options"], {"cas": 0})
+            first_pw = kv_store["sample-app/restic-password"]["password"]
+            self.assertTrue(first_pw)
+            self.assertEqual(
+                kv_store["sample-app/restic-password"]["managed-by"],
+                "service-credentials-v1",
+            )
+
+            # Run 2: idempotent verify — never overwrites or issues a second write.
+            main_fn()
+            self.assertEqual(len(write_calls), 1)
+            self.assertEqual(
+                kv_store["sample-app/restic-password"]["password"], first_pw
+            )
+
+            # Run 3: foreign secret without managed-by marker fails closed.
+            kv_store["sample-app/restic-password"] = {"password": "manual-only"}
+            with self.assertRaisesRegex(
+                vars(helper)["Failure"], "foreign or malformed ownership"
+            ):
+                main_fn()
+            self.assertEqual(len(write_calls), 1)
+
+        # 3. Existing vaultAuthRef skips dedicated VSO identity creation.
+        reuse_cfg = direct_values()
+        reuse_cfg["repository"]["credentials"] = {
+            "enabled": True,
+            "kvPath": "sample-app/restic-password",
+            "vaultAuthRef": "shared-existing-vso",
+        }
+        reuse_docs = render_docs(reuse_cfg)
+        reuse_by_key = {(d["kind"], d["metadata"]["name"]): d for d in reuse_docs}
+        self.assertEqual(
+            reuse_by_key["VaultStaticSecret", "sample-repo-secret"]["spec"][
+                "vaultAuthRef"
+            ],
+            "shared-existing-vso",
+        )
+        self.assertFalse(
+            any(
+                d["kind"] in ("VaultAuth", "Policy", "AuthBackendRole", "Job")
+                for d in reuse_docs
+            )
+        )
 
 
 class ResticBackupBehaviorTest(unittest.TestCase):

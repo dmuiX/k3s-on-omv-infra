@@ -28,6 +28,12 @@ Both scheduled CronJob runs and ad-hoc manual runs work identically:
 kubectl -n <namespace> create job --from=cronjob/<name> <name>-manual-$(date +%Y%m%d-%H%M%S)
 ```
 
+## Per-App OpenBao Repository Password (`repository.credentials`)
+
+Set `repository.credentials.enabled: true` to have the chart render a `VaultStaticSecret` (and, when `vaultAuthRef` is omitted, a dedicated isolated VSO `ServiceAccount`, `VaultAuth`, OpenBao `Policy`, and `AuthBackendRole`) syncing `kv/<kvPath>` into `repository.passwordSecret.name`.
+
+Enable `repository.credentials.provisioner.enabled: true` alongside `charts/openbao-secrets-helper` to seed the per-app Restic password once (`cas: 0`) via an Argo CD `Sync` hook Job without overwriting existing passwords. When migrating an existing repository password into OpenBao manually, include `"managed-by": "service-credentials-v1"` alongside the password key so the provisioner verifies and preserves it.
+
 ## Rollout Status (Prometheus TSDB)
 
 Prometheus TSDB backups (`09-kube-prometheus-stack/app.yml`, `CronJob/prometheus-tsdb-backup`) completed all three rollout stages (#290, #291, #292) and passed live end-to-end verification (TSDB snapshot capture, deduplicated backup, full restore + `--verify`, isolated PromQL sample query, tag promotion, `restic check`, and scoped `restic forget --prune`). Legacy K8up Prometheus pipeline manifests have been retired.
