@@ -76,14 +76,25 @@ spec:
 ''')
 # Explicit approved delta; preserve the historical BASELINE and every other rule.
 REMOVED_SERVER_API_RULE = {'ports': [{'protocol': 'TCP', 'port': 6443}]}
-ADDED_CLIENT_NAMESPACES = ('secobserve',)
+# Workload/app clients now carry pod-scoped openbao/allow-* ingress policies;
+# only core platform namespaces remain on the central OpenBao NetworkPolicy.
+REMOVED_CLIENT_NAMESPACES = {
+    'cert-manager',
+    'cloudnative-pg',
+    'kube-prometheus-stack',
+    'radar',
+    'audiobookshelf',
+    'longhorn',
+    'backup-validation',
+}
 CHART_INGRESS = copy.deepcopy(BASELINE['spec']['ingress']) + [METRICS_INGRESS]
 for _rule in CHART_INGRESS:
     for _peer in _rule.get('from', ()):
         for _expr in _peer.get('namespaceSelector', {}).get('matchExpressions', ()):
-            if _expr.get('key') == 'kubernetes.io/metadata.name' and 'radar' in _expr.get('values', ()):
-                _idx = _expr['values'].index('radar') + 1
-                _expr['values'][_idx:_idx] = list(ADDED_CLIENT_NAMESPACES)
+            if _expr.get('key') == 'kubernetes.io/metadata.name':
+                _expr['values'] = [
+                    v for v in _expr.get('values', ()) if v not in REMOVED_CLIENT_NAMESPACES
+                ]
 CHART_EGRESS = copy.deepcopy(BASELINE['spec']['egress'])
 CHART_EGRESS.remove(REMOVED_SERVER_API_RULE)
 

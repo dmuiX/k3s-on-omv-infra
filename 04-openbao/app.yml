@@ -49,16 +49,8 @@ spec:
                   - key: kubernetes.io/metadata.name
                     operator: In
                     values:
-                    - cert-manager
                     - crossplane-system
                     - vault-secrets-operator
-                    - cloudnative-pg
-                    - kube-prometheus-stack
-                    - radar
-                    - secobserve
-                    - audiobookshelf
-                    - longhorn
-                    - backup-validation
                     - kube-system
                     - istio-gateway
               ports:
@@ -70,16 +62,8 @@ spec:
                   - key: kubernetes.io/metadata.name
                     operator: In
                     values:
-                    - cert-manager
                     - crossplane-system
                     - vault-secrets-operator
-                    - cloudnative-pg
-                    - kube-prometheus-stack
-                    - radar
-                    - secobserve
-                    - audiobookshelf
-                    - longhorn
-                    - backup-validation
                     - kube-system
                     - istio-gateway
               ports:
