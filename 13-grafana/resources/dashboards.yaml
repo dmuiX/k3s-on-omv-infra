@@ -499,3 +499,123 @@ data:
         }
       ]
     }
+  jobs-cronjobs.json: |
+    {
+      "uid": "jobs-cronjobs",
+      "title": "Jobs & CronJobs",
+      "tags": ["jobs", "cronjobs", "failures"],
+      "timezone": "browser",
+      "schemaVersion": 40,
+      "version": 1,
+      "refresh": "30s",
+      "time": { "from": "now-24h", "to": "now" },
+      "templating": {
+        "list": [
+          {
+            "name": "namespace",
+            "label": "Namespace",
+            "type": "query",
+            "datasource": { "type": "prometheus", "uid": "victoriametrics" },
+            "query": "label_values(kube_job_info, namespace)",
+            "includeAll": true,
+            "allValue": ".*",
+            "multi": false,
+            "refresh": 2,
+            "sort": 1,
+            "current": { "selected": true, "text": "All", "value": "$__all" }
+          }
+        ]
+      },
+      "panels": [
+        {
+          "id": 1,
+          "title": "Failed Jobs",
+          "type": "stat",
+          "gridPos": { "h": 4, "w": 6, "x": 0, "y": 0 },
+          "datasource": { "type": "prometheus", "uid": "victoriametrics" },
+          "fieldConfig": { "defaults": { "thresholds": { "mode": "absolute", "steps": [{ "color": "green", "value": null }, { "color": "red", "value": 1 }] } } },
+          "targets": [{ "refId": "A", "instant": true, "expr": "count(kube_job_failed{namespace=~\"$namespace\",condition=\"true\"} > 0) or vector(0)" }]
+        },
+        {
+          "id": 2,
+          "title": "Running Jobs",
+          "type": "stat",
+          "gridPos": { "h": 4, "w": 6, "x": 6, "y": 0 },
+          "datasource": { "type": "prometheus", "uid": "victoriametrics" },
+          "targets": [{ "refId": "A", "instant": true, "expr": "sum(kube_job_status_active{namespace=~\"$namespace\"}) or vector(0)" }]
+        },
+        {
+          "id": 3,
+          "title": "Suspended CronJobs",
+          "type": "stat",
+          "gridPos": { "h": 4, "w": 6, "x": 12, "y": 0 },
+          "datasource": { "type": "prometheus", "uid": "victoriametrics" },
+          "targets": [{ "refId": "A", "instant": true, "expr": "count(kube_cronjob_spec_suspend{namespace=~\"$namespace\"} == 1) or vector(0)" }]
+        },
+        {
+          "id": 4,
+          "title": "Pods Waiting / Crashing",
+          "type": "stat",
+          "gridPos": { "h": 4, "w": 6, "x": 18, "y": 0 },
+          "datasource": { "type": "prometheus", "uid": "victoriametrics" },
+          "fieldConfig": { "defaults": { "thresholds": { "mode": "absolute", "steps": [{ "color": "green", "value": null }, { "color": "orange", "value": 1 }] } } },
+          "targets": [{ "refId": "A", "instant": true, "expr": "count(kube_pod_container_status_waiting_reason{namespace=~\"$namespace\",reason=~\"CrashLoopBackOff|ImagePullBackOff|ErrImagePull|CreateContainerConfigError\"} == 1) or vector(0)" }]
+        },
+        {
+          "id": 5,
+          "title": "Failed Jobs (namespace / job)",
+          "type": "table",
+          "gridPos": { "h": 8, "w": 12, "x": 0, "y": 4 },
+          "datasource": { "type": "prometheus", "uid": "victoriametrics" },
+          "targets": [{ "refId": "A", "instant": true, "format": "table", "expr": "kube_job_failed{namespace=~\"$namespace\",condition=\"true\"} == 1" }]
+        },
+        {
+          "id": 6,
+          "title": "Why? Container Termination Reasons (OOMKilled, Error, ...)",
+          "type": "table",
+          "gridPos": { "h": 8, "w": 12, "x": 12, "y": 4 },
+          "datasource": { "type": "prometheus", "uid": "victoriametrics" },
+          "targets": [{ "refId": "A", "instant": true, "format": "table", "expr": "kube_pod_container_status_last_terminated_reason{namespace=~\"$namespace\",reason!=\"Completed\"} == 1" }]
+        },
+        {
+          "id": 7,
+          "title": "Why? Waiting Reasons (CrashLoopBackOff, ImagePullBackOff, ...)",
+          "type": "table",
+          "gridPos": { "h": 7, "w": 12, "x": 0, "y": 12 },
+          "datasource": { "type": "prometheus", "uid": "victoriametrics" },
+          "targets": [{ "refId": "A", "instant": true, "format": "table", "expr": "kube_pod_container_status_waiting_reason{namespace=~\"$namespace\"} == 1" }]
+        },
+        {
+          "id": 8,
+          "title": "CronJobs: Last Successful Run (age)",
+          "type": "table",
+          "gridPos": { "h": 7, "w": 12, "x": 12, "y": 12 },
+          "datasource": { "type": "prometheus", "uid": "victoriametrics" },
+          "fieldConfig": { "defaults": { "unit": "s" } },
+          "targets": [{ "refId": "A", "instant": true, "format": "table", "expr": "time() - kube_cronjob_status_last_successful_time{namespace=~\"$namespace\"}" }]
+        },
+        {
+          "id": 9,
+          "title": "Job Pod Logs: errors & failures (selected namespace)",
+          "type": "logs",
+          "gridPos": { "h": 14, "w": 24, "x": 0, "y": 19 },
+          "datasource": { "type": "victoriametrics-logs-datasource", "uid": "victorialogs" },
+          "options": {
+            "showTime": true,
+            "showLabels": true,
+            "wrapLogMessage": true,
+            "enableLogDetails": true,
+            "sortOrder": "Descending",
+            "dedupStrategy": "none"
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "queryType": "instant",
+              "maxLines": 500,
+              "expr": "kubernetes.pod_namespace:~\"^(${namespace:regex})$\" (error OR failed OR fatal OR panic OR exception OR traceback)"
+            }
+          ]
+        }
+      ]
+    }
