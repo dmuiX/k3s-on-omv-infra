@@ -22,12 +22,10 @@ data:
             "type": "query",
             "datasource": { "type": "victoriametrics-logs-datasource", "uid": "victorialogs" },
             "query": { "type": "fieldValue", "field": "kubernetes.pod_namespace", "query": "" },
-            "includeAll": true,
-            "allValue": ".*",
-            "multi": true,
+            "includeAll": false,
+            "multi": false,
             "refresh": 2,
-            "sort": 1,
-            "current": { "selected": true, "text": ["All"], "value": ["$__all"] }
+            "sort": 1
           },
           {
             "name": "container",
@@ -37,14 +35,14 @@ data:
             "query": {
               "type": "fieldValue",
               "field": "kubernetes.container_name",
-              "query": "kubernetes.pod_namespace:~\"^(${namespace:regex})$\""
+              "query": "kubernetes.pod_namespace:=\"${namespace}\""
             },
             "includeAll": true,
             "allValue": ".*",
-            "multi": true,
+            "multi": false,
             "refresh": 2,
             "sort": 1,
-            "current": { "selected": true, "text": ["All"], "value": ["$__all"] }
+            "current": { "selected": true, "text": "All", "value": "$__all" }
           },
           {
             "name": "pod",
@@ -54,14 +52,14 @@ data:
             "query": {
               "type": "fieldValue",
               "field": "kubernetes.pod_name",
-              "query": "kubernetes.pod_namespace:~\"^(${namespace:regex})$\" kubernetes.container_name:~\"^(${container:regex})$\""
+              "query": "kubernetes.pod_namespace:=\"${namespace}\" kubernetes.container_name:~\"^(${container:regex})$\""
             },
             "includeAll": true,
             "allValue": ".*",
-            "multi": true,
+            "multi": false,
             "refresh": 2,
             "sort": 1,
-            "current": { "selected": true, "text": ["All"], "value": ["$__all"] }
+            "current": { "selected": true, "text": "All", "value": "$__all" }
           },
           {
             "name": "search",
@@ -92,8 +90,8 @@ data:
             {
               "refId": "A",
               "queryType": "statsRange",
-              "expr": "kubernetes.pod_namespace:~\"^(${namespace:regex})$\" kubernetes.container_name:~\"^(${container:regex})$\" kubernetes.pod_name:~\"^(${pod:regex})$\" ${search} | stats by (kubernetes.pod_namespace) count() as logs",
-              "legendFormat": "{{kubernetes.pod_namespace}}"
+              "expr": "kubernetes.pod_namespace:=\"${namespace}\" kubernetes.container_name:~\"^(${container:regex})$\" kubernetes.pod_name:~\"^(${pod:regex})$\" ${search} | stats by (kubernetes.container_name) count() as logs",
+              "legendFormat": "{{kubernetes.container_name}}"
             }
           ]
         },
@@ -118,7 +116,7 @@ data:
               "refId": "A",
               "queryType": "instant",
               "maxLines": 500,
-              "expr": "kubernetes.pod_namespace:~\"^(${namespace:regex})$\" kubernetes.container_name:~\"^(${container:regex})$\" kubernetes.pod_name:~\"^(${pod:regex})$\" ${search}"
+              "expr": "kubernetes.pod_namespace:=\"${namespace}\" kubernetes.container_name:~\"^(${container:regex})$\" kubernetes.pod_name:~\"^(${pod:regex})$\" ${search}"
             }
           ]
         }
