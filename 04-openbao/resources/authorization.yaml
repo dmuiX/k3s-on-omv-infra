@@ -33,6 +33,7 @@ spec:
               - cluster.local/ns/project-bot/sa/project-bot-oidc-proxy
               - cluster.local/ns/victoria-metrics/sa/victoria-metrics-oidc-proxy
               - cluster.local/ns/victoria-logs/sa/victoria-logs-oidc-proxy
+              - cluster.local/ns/grafana/sa/grafana-oidc-proxy
               # Credential-custody provisioner and configurator Jobs
               - cluster.local/ns/cloudnative-pg/sa/k3s-postgres-manager-provisioner
               - cluster.local/ns/longhorn/sa/longhorn-oidc-provisioner
@@ -41,6 +42,7 @@ spec:
               - cluster.local/ns/project-bot/sa/project-bot-oidc-provisioner
               - cluster.local/ns/victoria-metrics/sa/victoria-metrics-oidc-provisioner
               - cluster.local/ns/victoria-logs/sa/victoria-logs-oidc-provisioner
+              - cluster.local/ns/grafana/sa/grafana-oidc-provisioner
               - cluster.local/ns/audiobookshelf/sa/audiobookshelf-configurator
               - cluster.local/ns/secobserve/sa/secobserve-app-provisioner
               - cluster.local/ns/project-bot/sa/project-bot-backup-password-provisioner

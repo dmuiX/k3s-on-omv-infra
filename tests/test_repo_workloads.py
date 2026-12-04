@@ -196,6 +196,7 @@ class RepositoryWorkloads(unittest.TestCase):
             "victoria-metrics",
             "victoria-logs",
             "victoria-logs-collector",
+            "grafana",
         }
         self.assertEqual(
             set(repo.apps),

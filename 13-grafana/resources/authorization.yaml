@@ -1,0 +1,23 @@
+# Restrict Grafana HTTP port 3000 over Istio Ambient mTLS strictly to the
+# dedicated OIDC proxy so auth.proxy headers cannot be spoofed by any other pod.
+apiVersion: security.istio.io/v1
+kind: AuthorizationPolicy
+metadata:
+  name: grafana-ui
+  namespace: grafana
+  annotations:
+    argocd.argoproj.io/sync-wave: '-5'
+spec:
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: grafana
+      app.kubernetes.io/instance: grafana
+  action: DENY
+  rules:
+    - from:
+        - source:
+            notPrincipals:
+              - cluster.local/ns/grafana/sa/grafana-oidc-proxy
+      to:
+        - operation:
+            ports: ['3000']

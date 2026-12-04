@@ -1,0 +1,8 @@
+# Synthetic public test values (never production configuration).
+route:
+  hostnames:
+    - grafana.example.invalid
+oidc:
+  issuerURL: https://openbao.example.invalid/v1/identity/oidc/provider/grafana
+  redirectURLs:
+    - https://grafana.example.invalid/oauth2/callback

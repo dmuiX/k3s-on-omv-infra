@@ -23,6 +23,7 @@ spec:
               - cluster.local/ns/victoria-logs-collector/sa/victoria-logs-collector
               - cluster.local/ns/victoria-logs/sa/victoria-logs-backup
               - cluster.local/ns/victoria-metrics/sa/vmagent-victoria-metrics
+              - cluster.local/ns/grafana/sa/grafana
       to:
         - operation:
             ports: ['9428']

@@ -174,6 +174,7 @@ class InlineHelmValuesTest(unittest.TestCase):
                 'victoria-logs-collector',
                 {**privileged, 'istio.io/dataplane-mode': 'ambient'},
             ),
+            'grafana': ('grafana', ambient),
             'argocd': ('argocd-config', restricted),
         }
         expected_steward_annotations = {
