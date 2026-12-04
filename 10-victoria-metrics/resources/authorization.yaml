@@ -23,6 +23,8 @@ spec:
               - cluster.local/ns/victoria-metrics/sa/victoria-metrics-backup
               - cluster.local/ns/opencost/sa/opencost
               - cluster.local/ns/radar/sa/radar
+              # Temporary for Phase 3 one-shot vmctl prometheus backfill; removed in Phase 4.
+              - cluster.local/ns/kube-prometheus-stack/sa/prometheus-tsdb-backup
       to:
         - operation:
             ports: ['8428']
