@@ -102,8 +102,6 @@ spec:
         radarhq.io/ignore-checks: privileged,privilegeEscalation,insecureCapabilities,hostNetwork,dangerousCapabilities,runAsRoot,sensitiveHostPath,readOnlyRootFs,livenessProbeMissing,readinessProbeMissing,automountServiceAccountToken,missingPDB,podHARisk
       labels:
         pod-security.kubernetes.io/enforce: privileged
-        pod-security.kubernetes.io/warn: restricted
-        pod-security.kubernetes.io/audit: restricted
     automated:
       enabled: true
       prune: false

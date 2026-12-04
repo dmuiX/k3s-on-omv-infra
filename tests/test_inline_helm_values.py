@@ -173,8 +173,6 @@ class InlineHelmValuesTest(unittest.TestCase):
         restricted = {'pod-security.kubernetes.io/enforce': 'restricted'}
         ambient = {**restricted, 'istio.io/dataplane-mode': 'ambient'}
         privileged = {'pod-security.kubernetes.io/enforce': 'privileged'}
-        warnings = {'pod-security.kubernetes.io/warn': 'restricted',
-                    'pod-security.kubernetes.io/audit': 'restricted'}
         expected = {
             'istio-gateway': ('letsencrypt-dns01-issuer', restricted),
             'istio-system': ('istio-core', privileged),
@@ -182,8 +180,8 @@ class InlineHelmValuesTest(unittest.TestCase):
             'cloudnative-pg': ('cloudnative-pg', ambient),
             'crossplane-system': ('crossplane', ambient),
             'kyverno': ('kyverno', ambient),
-            'longhorn': ('longhorn', {**privileged, **warnings}),
-            'tetragon': ('tetragon', {**privileged, **warnings}),
+            'longhorn': ('longhorn', privileged),
+            'tetragon': ('tetragon', privileged),
             'trivy-operator': ('trivy-operator', ambient),
             'vault-secrets-operator': ('vault-secrets-operator', ambient),
             'openbao': ('openbao', ambient),
@@ -193,9 +191,9 @@ class InlineHelmValuesTest(unittest.TestCase):
             'victoria-logs': ('victoria-logs', ambient),
             'victoria-logs-collector': (
                 'victoria-logs-collector',
-                {**privileged, **warnings, 'istio.io/dataplane-mode': 'ambient'},
+                {**privileged, 'istio.io/dataplane-mode': 'ambient'},
             ),
-            'argocd': ('argocd-config', {**restricted, **warnings}),
+            'argocd': ('argocd-config', restricted),
         }
         expected_steward_annotations = {
             'istio-gateway': {
