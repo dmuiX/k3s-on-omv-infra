@@ -25,6 +25,8 @@ spec:
           exportFileMaxSizeMB: 10
           exportFileMaxBackups: 3
           exportFileCompress: true
+          exportAllowList: |-
+            {"event_set":["PROCESS_KPROBE", "PROCESS_UPROBE", "PROCESS_TRACEPOINT", "PROCESS_LSM"]}
           enablePolicyFilter: true
           extraEnv:
           - name: GOMEMLIMIT

@@ -17,6 +17,15 @@ spec:
     helm:
       releaseName: victoria-logs-collector
       valuesObject:
+        collector:
+          msgField:
+          - message
+          - msg
+          - log
+          - process_kprobe.policy_name
+          - process_lsm.policy_name
+          - process_uprobe.policy_name
+          - process_tracepoint.policy_name
         remoteWrite:
         - url: http://victoria-logs-server.victoria-logs.svc:9428
         resources:

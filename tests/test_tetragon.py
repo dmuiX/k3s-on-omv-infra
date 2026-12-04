@@ -1,5 +1,6 @@
 """Offline contracts for Tetragon eBPF runtime security, metrics and policies."""
 
+import json
 import unittest
 
 from workload_contracts import Repository
@@ -134,3 +135,37 @@ class TetragonContractTest(unittest.TestCase):
                         actions,
                         f"{name} must start in audit-only mode",
                     )
+
+    def test_export_allowlist_and_collector_msg_fields(self) -> None:
+        repo = Repository()
+        tetragon_docs = repo.render("tetragon")
+        (configmap,) = [
+            d
+            for d in tetragon_docs
+            if d["kind"] == "ConfigMap" and d["metadata"]["name"] == "tetragon-config"
+        ]
+        allowlist = json.loads(configmap["data"]["export-allowlist"])
+        self.assertEqual(
+            allowlist,
+            {
+                "event_set": [
+                    "PROCESS_KPROBE",
+                    "PROCESS_UPROBE",
+                    "PROCESS_TRACEPOINT",
+                    "PROCESS_LSM",
+                ]
+            },
+        )
+
+        collector_docs = repo.render("victoria-logs-collector")
+        (daemonset,) = [d for d in collector_docs if d["kind"] == "DaemonSet"]
+        (container,) = daemonset["spec"]["template"]["spec"]["containers"]
+        self.assertIn(
+            "--kubernetesCollector.msgField="
+            "message,msg,log,"
+            "process_kprobe.policy_name,"
+            "process_lsm.policy_name,"
+            "process_uprobe.policy_name,"
+            "process_tracepoint.policy_name",
+            container["args"],
+        )
