@@ -35,7 +35,6 @@ spec:
               - cluster.local/ns/victoria-logs/sa/victoria-logs-oidc-proxy
               # Credential-custody provisioner and configurator Jobs
               - cluster.local/ns/cloudnative-pg/sa/k3s-postgres-manager-provisioner
-              - cluster.local/ns/kube-prometheus-stack/sa/grafana-admin-provisioner
               - cluster.local/ns/longhorn/sa/longhorn-oidc-provisioner
               - cluster.local/ns/radar/sa/radar-auth-provisioner
               - cluster.local/ns/opencost/sa/opencost-oidc-provisioner
@@ -44,7 +43,6 @@ spec:
               - cluster.local/ns/victoria-logs/sa/victoria-logs-oidc-provisioner
               - cluster.local/ns/audiobookshelf/sa/audiobookshelf-configurator
               - cluster.local/ns/secobserve/sa/secobserve-app-provisioner
-              - cluster.local/ns/kube-prometheus-stack/sa/prometheus-tsdb-backup-password-provisioner
               - cluster.local/ns/project-bot/sa/project-bot-backup-password-provisioner
               - cluster.local/ns/victoria-metrics/sa/victoria-metrics-backup-password-provisioner
               - cluster.local/ns/victoria-logs/sa/victoria-logs-backup-password-provisioner
@@ -96,7 +94,6 @@ spec:
     - from:
         - source:
             notPrincipals:
-              - cluster.local/ns/kube-prometheus-stack/sa/kube-prometheus-stack-prometheus
               - cluster.local/ns/victoria-metrics/sa/vmagent-victoria-metrics
       to:
         - operation:

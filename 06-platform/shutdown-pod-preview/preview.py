@@ -17,7 +17,7 @@ Delete = Callable[[str, str, str], None]
 TARGETS = {
     "argocd": {"argocd-dex-server"},
     "audiobookshelf": {"audiobookshelf"},
-    "kube-prometheus-stack": {"kube-prometheus-stack-kube-state-metrics"},
+    "victoria-metrics": {"victoria-metrics-kube-state-metrics"},
     "kube-system": {"csi-smb-controller"},
     "longhorn": {"csi-attacher", "csi-provisioner", "csi-resizer", "csi-snapshotter"},
 }

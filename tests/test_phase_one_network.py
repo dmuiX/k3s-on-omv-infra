@@ -7,12 +7,10 @@ import test_native_chart_migrations as native
 from workload_contracts import selector_matches
 
 VSO = 'vault-secrets-operator'
-STACK = 'kube-prometheus-stack'
 LIVE_REPO = 'https://github.com/dmuiX/k3s-on-omv-live.git'
 DIRECTORY = 'infra/network-policies'
 CASES = [(VSO, '02-controllers/vault-secrets-operator/app.yml', 'vso-controller.yaml',
-          VSO + '-controller-manager'),
-         (STACK, '09-kube-prometheus-stack/app.yml', 'grafana.yaml', STACK + '-grafana')]
+          VSO + '-controller-manager')]
 
 
 class PhaseOneNetwork(unittest.TestCase):
@@ -45,25 +43,14 @@ class PhaseOneNetwork(unittest.TestCase):
                                                  d['spec']['template']['metadata'].get('labels', {}))]
                 self.assertEqual([(d['kind'], d['metadata']['name']) for d in selected], [('Deployment', deployment)])
                 labels = selected[0]['spec']['template']['metadata']['labels']
-                if namespace == STACK:
-                    # The existing non-recursive monitoring source must not publish a second
-                    # copy (or any overlapping grant) before the dedicated file is enabled.
-                    legacy, = [s for s in app['spec']['sources'] if s.get('ref') == 'live']
-                    self.assertEqual(legacy['directory'], {'exclude': '*values.y*ml'})
-                    for file in (native.LIVE / legacy['path']).glob('*.y*ml'):
-                        if not file.match(legacy['directory']['exclude']):
-                            docs.extend(d for d in yaml.safe_load_all(file.read_text()) if d)
                 self.assertFalse(any(p['metadata'].get('namespace', namespace) == namespace and
                                      selector_matches(p['spec']['podSelector'], labels)
                                      for p in native.kind(docs, 'NetworkPolicy')), 'overlapping workload policy')
 
     def test_receivers_admit_application_and_tunnel(self):
         bao, = native.kind(native.render(native.load(native.INFRA / '04-openbao/app.yml')), 'NetworkPolicy')
-        pg = next(d for d in yaml.safe_load_all((native.INFRA / '07-k3s-postgres/resources/network-policy.yaml').read_text())
-                  if d['metadata']['name'] == 'allow-postgresql')
         for receiver, receiver_ns, source_ns, filename, port in [
             (bao, 'openbao', VSO, 'vso-controller.yaml', 8200),
-            (pg, 'cloudnative-pg', STACK, 'grafana.yaml', 5432),
         ]:
             policy = native.load(native.LIVE / DIRECTORY / filename)
             # Use the real destination peer from Live, not just a matching port in another namespace.

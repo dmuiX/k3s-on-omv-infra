@@ -140,11 +140,29 @@ spec:
                 - ALL
               seccompProfile:
                 type: RuntimeDefault
-        # Kept disabled during parallel rollout while 09-kube-prometheus-stack
-        # still owns the node-exporter DaemonSet on hostPort 9100; vmagent
-        # scrapes the existing node-exporter ServiceMonitor until cutover.
         prometheus-node-exporter:
-          enabled: false
+          enabled: true
+          # Only host collectors require a Pod Security exception, not VictoriaMetrics.
+          namespaceOverride: node-exporter
+          resources:
+            requests:
+              cpu: 10m
+              memory: 32Mi
+            limits:
+              memory: 128Mi
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 65534
+            runAsGroup: 65534
+            fsGroup: 65534
+            seccompProfile:
+              type: RuntimeDefault
+          containerSecurityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop:
+              - ALL
         kubeControllerManager:
           enabled: false
         kubeScheduler:

@@ -15,12 +15,6 @@ class RepositoryWorkloads(unittest.TestCase):
             ("openbao-backups", "openbao-snapshot", "CronJob"),
             ("k3s-postgres", "k3s-postgres-manager-provisioner", "Job"),
             ("longhorn-config", "longhorn-oidc-provisioner", "Job"),
-            ("kube-prometheus-stack", "grafana-admin-provisioner", "Job"),
-            (
-                "kube-prometheus-stack",
-                "prometheus-tsdb-backup-password-provisioner",
-                "Job",
-            ),
         )
         repo = Repository()
         for app, name, kind in cases:
@@ -74,7 +68,6 @@ class RepositoryWorkloads(unittest.TestCase):
         for app in (
             "k3s-postgres",
             "longhorn-config",
-            "kube-prometheus-stack",
         ):
             with self.subTest(application=app):
                 docs = repo.render(app)
@@ -200,7 +193,6 @@ class RepositoryWorkloads(unittest.TestCase):
             "shutdown-pod-preview",
             "k3s-postgres",
             "backup-validation",
-            "kube-prometheus-stack",
             "victoria-metrics",
             "victoria-logs",
             "victoria-logs-collector",
@@ -573,58 +565,23 @@ class RepositoryWorkloads(unittest.TestCase):
         self.assertEqual(helper["metadata"]["name"], "required-openbao-value")
         self.assertTrue(helper["spec"]["sourceTemplates"])
 
-    def test_monitoring_is_ha_and_grafana_uses_secret_refs_not_a_generated_admin(
+    def test_observability_runs_victoria_metrics_with_node_exporter(
         self,
     ) -> None:
         from workload_contracts import Repository
 
-        docs = Repository().render("kube-prometheus-stack")
-        prometheus = next(d for d in docs if d["kind"] == "Prometheus")
-        self.assertEqual(prometheus["spec"]["replicas"], 2)
-        required = prometheus["spec"]["affinity"]["podAntiAffinity"][
-            "requiredDuringSchedulingIgnoredDuringExecution"
-        ]
-        self.assertTrue(required)
-        self.assertTrue(
-            all(term["topologyKey"] == "kubernetes.io/hostname" for term in required)
-        )
-        alertmanager = next(d for d in docs if d["kind"] == "Alertmanager")
-        self.assertEqual(
-            alertmanager["spec"]["replicas"],
-            0,
-            "Do not accidentally reactivate Alertmanager",
-        )
-        grafana = next(
+        docs = Repository().render("victoria-metrics")
+        vmsingle = next(d for d in docs if d["kind"] == "VMSingle")
+        self.assertEqual(vmsingle["spec"]["retentionPeriod"], "30d")
+        vmagent = next(d for d in docs if d["kind"] == "VMAgent")
+        self.assertTrue(vmagent["spec"]["selectAllByDefault"])
+        node_exporter = next(
             d
             for d in docs
-            if d["kind"] == "Deployment"
-            and d["metadata"]["name"] == "kube-prometheus-stack-grafana"
+            if d["kind"] == "DaemonSet"
+            and d["metadata"].get("namespace") == "node-exporter"
         )
-        self.assertEqual(grafana["spec"]["replicas"], 2)
-        self.assertEqual(
-            grafana["spec"]["strategy"]["rollingUpdate"],
-            {"maxSurge": 0, "maxUnavailable": 1},
-        )
-        self.assertFalse(
-            any(
-                d["kind"] == "Secret" and d["metadata"]["name"] == "grafana-admin"
-                for d in docs
-            )
-        )
-        container = next(
-            c
-            for c in grafana["spec"]["template"]["spec"]["containers"]
-            if c["name"] == "grafana"
-        )
-        env = {e["name"]: e for e in container["env"]}
-        for variable, key in (
-            ("GF_SECURITY_ADMIN_USER", "admin-user"),
-            ("GF_SECURITY_ADMIN_PASSWORD", "admin-password"),
-        ):
-            self.assertEqual(
-                env[variable]["valueFrom"]["secretKeyRef"],
-                {"name": "grafana-admin", "key": key},
-            )
+        self.assertEqual(node_exporter["metadata"]["namespace"], "node-exporter")
 
     def test_backup_cronjobs_are_bounded_exclusive_and_use_scoped_or_no_identity(
         self,

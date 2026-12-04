@@ -23,8 +23,6 @@ spec:
               - cluster.local/ns/victoria-metrics/sa/victoria-metrics-backup
               - cluster.local/ns/opencost/sa/opencost
               - cluster.local/ns/radar/sa/radar
-              # Temporary for Phase 3 one-shot vmctl prometheus backfill; removed in Phase 4.
-              - cluster.local/ns/kube-prometheus-stack/sa/prometheus-tsdb-backup
       to:
         - operation:
             ports: ['8428']
@@ -53,7 +51,7 @@ spec:
         - operation:
             ports: ['8429']
 ---
-# Restrict kube-state-metrics ports 8080/8081 to vmagent (and Prometheus during rollout).
+# Restrict kube-state-metrics ports 8080/8081 to vmagent.
 apiVersion: security.istio.io/v1
 kind: AuthorizationPolicy
 metadata:
@@ -72,7 +70,6 @@ spec:
         - source:
             notPrincipals:
               - cluster.local/ns/victoria-metrics/sa/vmagent-victoria-metrics
-              - cluster.local/ns/kube-prometheus-stack/sa/kube-prometheus-stack-prometheus
       to:
         - operation:
             ports: ['8080', '8081']

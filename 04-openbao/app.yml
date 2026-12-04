@@ -73,12 +73,6 @@ spec:
             - from:
               - namespaceSelector:
                   matchLabels:
-                    kubernetes.io/metadata.name: kube-prometheus-stack
-                podSelector:
-                  matchLabels:
-                    app.kubernetes.io/name: prometheus
-              - namespaceSelector:
-                  matchLabels:
                     kubernetes.io/metadata.name: victoria-metrics
                 podSelector:
                   matchLabels:

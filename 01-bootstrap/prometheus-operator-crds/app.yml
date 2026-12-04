@@ -9,7 +9,7 @@ spec:
   project: default
   destination:
     name: in-cluster
-    namespace: kube-prometheus-stack
+    namespace: victoria-metrics
   source:
     repoURL: https://prometheus-community.github.io/helm-charts
     chart: prometheus-operator-crds

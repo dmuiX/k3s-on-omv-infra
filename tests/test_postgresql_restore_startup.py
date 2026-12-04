@@ -184,11 +184,10 @@ class PostgreSQLRestoreStartupTest(unittest.TestCase):
             ],
         )
 
-    def test_verify_app_databases_checks_grafana_and_radar_read_only(self) -> None:
+    def test_verify_app_databases_checks_radar_read_only(self) -> None:
         self.connect.return_value = self.db
-        self.cursor.fetchone.side_effect = [(12,), (1,), (1,), (2,), (500,), (10000,)]
+        self.cursor.fetchone.side_effect = [(2,), (500,), (10000,)]
         result = VALIDATOR.verify_app_databases("postgresql-restore-test-rw.backup-validation.svc")
-        self.assertEqual(result["grafana"], {"migration_log": 12, "org": 1, "user": 1})
         self.assertEqual(
             result["radar"],
             {
@@ -200,8 +199,8 @@ class PostgreSQLRestoreStartupTest(unittest.TestCase):
         for conn_call in self.connect.call_args_list:
             self.assertEqual(conn_call.kwargs["options"], "-c default_transaction_read_only=on")
 
-        self.cursor.fetchone.side_effect = [(12,), (1,), (0,)]
-        with self.assertRaisesRegex(RuntimeError, "grafana.*user.*empty"):
+        self.cursor.fetchone.side_effect = [(2,), (500,), (0,)]
+        with self.assertRaisesRegex(RuntimeError, "radar.*radar_timeline_events.*empty"):
             VALIDATOR.verify_app_databases("postgresql-restore-test-rw.backup-validation.svc")
 
     def test_later_source_connect_error_is_not_retried_but_markers_are_cleaned(

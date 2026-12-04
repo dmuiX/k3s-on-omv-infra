@@ -100,11 +100,6 @@ def connect(values, host, *, dbname: str | None = None, read_only: bool = False)
 
 
 APP_DATABASE_CHECKS: dict[str, tuple[tuple[str, str], ...]] = {
-    "grafana": (
-        ("migration_log", 'SELECT count(*) FROM public.migration_log'),
-        ("org", 'SELECT count(*) FROM public.org'),
-        ("user", 'SELECT count(*) FROM public."user"'),
-    ),
     "radar": (
         ("radar_timeline_schema_migrations", "SELECT count(*) FROM public.radar_timeline_schema_migrations"),
         ("radar_timeline_seen_resources", "SELECT count(*) FROM public.radar_timeline_seen_resources"),
@@ -114,7 +109,7 @@ APP_DATABASE_CHECKS: dict[str, tuple[tuple[str, str], ...]] = {
 
 
 def verify_app_databases(host: str) -> dict[str, dict[str, int]]:
-    """Verify Grafana and Radar databases are readable and non-empty on the isolated restore."""
+    """Verify application databases are readable and non-empty on the isolated restore."""
     creds = secret(VALIDATION_NS, f"{RESTORE}-superuser")
     counts: dict[str, dict[str, int]] = {}
     for dbname, checks in APP_DATABASE_CHECKS.items():

@@ -16,7 +16,6 @@ APPLICATIONS = {
     'argocd-config': '01-bootstrap/argocd-config/app.yml',
     'longhorn': '02-controllers/longhorn/app.yml',
     'openbao': '04-openbao/app.yml',
-    'kube-prometheus-stack': '09-kube-prometheus-stack/app.yml',
 }
 
 

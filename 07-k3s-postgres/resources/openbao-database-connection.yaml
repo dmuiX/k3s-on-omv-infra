@@ -8,7 +8,6 @@ spec:
     backend: database
     name: k3s-postgres
     allowedRoles:
-      - grafana
       - radar
       - secobserve
     postgresql:

@@ -152,7 +152,6 @@ class NativeChartMigrations(unittest.TestCase):
         self.assertFalse(kind(docs, 'PodMonitor'))
         docs = render(self.apps['cloudnative-pg'])
         monitor, = kind(docs, 'PodMonitor')
-        self.assertEqual(monitor['metadata']['labels']['release'], 'kube-prometheus-stack')
         labels = monitor['spec']['selector']['matchLabels']
         deployment, = kind(docs, 'Deployment')
         pod_labels = deployment['spec']['template']['metadata']['labels']
@@ -164,16 +163,11 @@ class NativeChartMigrations(unittest.TestCase):
     def test_longhorn_only_adds_restricted_scrape_rule(self):
         app = self.apps['longhorn']
         values = copy.deepcopy(app['spec']['sources'][0]['helm']['valuesObject'])
-        expected_prom = {
-            'namespaceSelector': {'matchLabels': {'kubernetes.io/metadata.name': 'kube-prometheus-stack'}},
-            'podSelector': {'matchLabels': {'app.kubernetes.io/name': 'prometheus',
-                                            'prometheus': 'kube-prometheus-stack-prometheus'}},
-        }
         expected_vm = {
             'namespaceSelector': {'matchLabels': {'kubernetes.io/metadata.name': 'victoria-metrics'}},
             'podSelector': {'matchLabels': {'app.kubernetes.io/name': 'vmagent'}},
         }
-        self.assertEqual(values['networkPolicies']['metricsScrapeSources'], [expected_prom, expected_vm])
+        self.assertEqual(values['networkPolicies']['metricsScrapeSources'], [expected_vm])
         docs = render(app)
         self.check_service_monitors(docs, 1)
         values['networkPolicies'].pop('metricsScrapeSources')
@@ -183,7 +177,7 @@ class NativeChartMigrations(unittest.TestCase):
         removed = 0
         for policy in actual.values():
             ingress = policy['spec'].get('ingress', [])
-            rule = {'from': [expected_prom, expected_vm], 'ports': [{'protocol': 'TCP', 'port': 9500}]}
+            rule = {'from': [expected_vm], 'ports': [{'protocol': 'TCP', 'port': 9500}]}
             if rule in ingress:
                 ingress.remove(rule)
                 removed += 1
@@ -221,21 +215,6 @@ class NativeChartMigrations(unittest.TestCase):
         self.assertEqual(pdbs[0]['spec']['minAvailable'], 1)
         self.assertNotIn('maxUnavailable', pdbs[0]['spec'])
         self.assertIn('ui', pdbs[0]['metadata']['name'])
-        monitoring = self.apps['kube-prometheus-stack']
-        values = monitoring['spec']['sources'][0]['helm']['valuesObject']
-        for component, spec_key in [('prometheus', 'prometheusSpec'), ('alertmanager', 'alertmanagerSpec')]:
-            self.assertEqual(values[component][spec_key]['replicas'],
-                             0 if component == 'alertmanager' else 2)
-            self.assertEqual(values[component]['podDisruptionBudget'], {
-                'enabled': True, 'minAvailable': 1, 'unhealthyPodEvictionPolicy': 'IfHealthyBudget'})
-        pdbs = kind(render(monitoring), 'PodDisruptionBudget')
-        self.assertEqual(len(pdbs), 3, 'Two new native budgets plus the existing Grafana budget')
-        for component in ('prometheus', 'alertmanager'):
-            pdb, = [d for d in pdbs if d['metadata']['name'].endswith('-' + component)]
-            self.assertEqual(pdb['spec']['minAvailable'], 1)
-            self.assertEqual(pdb['spec']['unhealthyPodEvictionPolicy'], 'IfHealthyBudget')
-            self.assertNotIn('maxUnavailable', pdb['spec'])
-            self.assertTrue(pdb['spec']['selector']['matchLabels'])
         for name in ('crossplane', 'vault-secrets-operator', 'istio-core'):
             self.assertFalse(kind(render(self.apps[name]), 'PodDisruptionBudget'), name)
 
