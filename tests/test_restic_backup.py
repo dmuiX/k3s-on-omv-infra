@@ -441,8 +441,11 @@ class ResticBackupChartContractTest(unittest.TestCase):
         self.assertNotIn(("CronJob", "prometheus-backup-pipeline"), by_key)
         self.assertNotIn(("CronJob", "prometheus-restore-test"), by_key)
         self.assertNotIn(("PreBackupPod", "prometheus-tsdb-snapshot"), by_key)
-        # VSO repository credentials remain intact for charts/restic-backup.
-        self.assertIn(("VaultStaticSecret", "prometheus-k8up-repository"), by_key)
+        # Chart-managed per-app VSO credentials and create-once password provisioner.
+        self.assertIn(("VaultStaticSecret", "prometheus-tsdb-backup-password"), by_key)
+        self.assertIn(("VaultAuth", "prometheus-tsdb-backup-vso"), by_key)
+        self.assertIn(("Policy", "prometheus-tsdb-backup-vso-read"), by_key)
+        self.assertIn(("Job", "prometheus-tsdb-backup-password-provisioner"), by_key)
 
     def test_credentials_and_provisioner_rendering_and_execution(self) -> None:
         # 1. Opt-in disabled by default: no OpenBao/VSO/provisioner objects rendered.

@@ -28,22 +28,3 @@ spec:
     tokenTtl: 3600
   providerConfigRef:
     name: openbao
----
-apiVersion: kubernetes.vault.upbound.io/v1alpha1
-kind: AuthBackendRole
-metadata:
-  name: prometheus-k8up-vso
-spec:
-  deletionPolicy: Orphan
-  forProvider:
-    backend: kubernetes
-    roleName: prometheus-k8up-vso
-    boundServiceAccountNames:
-      - prometheus-k8up-vso
-    boundServiceAccountNamespaces:
-      - kube-prometheus-stack
-    tokenPolicies:
-      - k8up-validation-vso-read
-    tokenTtl: 900
-  providerConfigRef:
-    name: openbao

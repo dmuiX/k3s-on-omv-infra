@@ -650,8 +650,7 @@ class PlatformContractTest < Minitest::Test
       "06-platform/openbao-backups/resources/snapshot.yaml",
       "07-k3s-postgres/resources/credentials.yaml",
       "08-backup-validation/resources/credentials.yaml",
-      "09-kube-prometheus-stack/resources/alertmanager-email.yaml",
-      "09-kube-prometheus-stack/resources/prometheus-k8up-credentials.yaml"
+      "09-kube-prometheus-stack/resources/alertmanager-email.yaml"
     ]
     shared_documents.select { |_path, doc| doc['kind'] == 'VaultDynamicSecret' }.each do |path, doc|
       transformation = doc.fetch('spec').fetch('destination').fetch('transformation')

@@ -23,7 +23,7 @@ class SharedConnectionTests(unittest.TestCase):
             'cert-manager-dns01', 'longhorn-oidc-proxy',
             'openbao-snapshot',
             'smb-vso', 'platform-r2-vso', 'postgresql-vso', 'k8up-validation-vso',
-            'grafana-vso', 'alertmanager-vso', 'prometheus-k8up-vso',
+            'grafana-vso', 'alertmanager-vso', 'prometheus-tsdb-backup-vso',
         }
         auths = []
         for directory in ('06-platform', '07-k3s-postgres', '08-backup-validation',
@@ -36,13 +36,16 @@ class SharedConnectionTests(unittest.TestCase):
             for app_path in (ROOT / directory).glob('**/app.yml'):
                 app = yaml.safe_load(app_path.read_text())
                 for source in app.get('spec', {}).get('sources', []):
-                    if source.get('path') != 'charts/web-access':
+                    chart_path = source.get('path')
+                    if chart_path not in ('charts/web-access', 'charts/restic-backup'):
                         continue
                     helm_cfg = source.get('helm', {})
                     values_obj = helm_cfg.get('valuesObject', {})
-                    if not values_obj.get('proxy', {}).get('credentials'):
+                    if chart_path == 'charts/web-access' and not values_obj.get('proxy', {}).get('credentials'):
                         continue
-                    cmd = ['helm', 'template', helm_cfg['releaseName'], str(ROOT / 'charts/web-access')]
+                    if chart_path == 'charts/restic-backup' and not values_obj.get('repository', {}).get('credentials', {}).get('enabled'):
+                        continue
+                    cmd = ['helm', 'template', helm_cfg['releaseName'], str(ROOT / chart_path)]
                     for vf in helm_cfg.get('valueFiles', []):
                         cmd += ['-f', str(ROOT / 'tests/fixtures/public-values' / vf.removeprefix('$live/'))]
                     cmd += ['-f', '-']
@@ -73,7 +76,7 @@ class SharedConnectionTests(unittest.TestCase):
             identity = {'role': role, 'serviceAccount': native_accounts.get(role, role)}
             if role in {'longhorn-oidc-proxy',
                         'smb-vso', 'platform-r2-vso',
-                        'postgresql-vso', 'alertmanager-vso', 'prometheus-k8up-vso'}:
+                        'postgresql-vso', 'alertmanager-vso', 'prometheus-tsdb-backup-vso'}:
                 identity['tokenExpirationSeconds'] = 600
             if role == 'cert-manager-dns01':
                 identity['audiences'] = ['vault://cert-manager-dns01']

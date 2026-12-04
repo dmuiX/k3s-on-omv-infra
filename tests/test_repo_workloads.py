@@ -16,6 +16,11 @@ class RepositoryWorkloads(unittest.TestCase):
             ("k3s-postgres", "k3s-postgres-manager-provisioner", "Job"),
             ("longhorn-config", "longhorn-oidc-provisioner", "Job"),
             ("kube-prometheus-stack", "grafana-admin-provisioner", "Job"),
+            (
+                "kube-prometheus-stack",
+                "prometheus-tsdb-backup-password-provisioner",
+                "Job",
+            ),
         )
         repo = Repository()
         for app, name, kind in cases:
@@ -43,6 +48,7 @@ class RepositoryWorkloads(unittest.TestCase):
                     self.assertNotIn("ttlSecondsAfterFinished", native)
                     expected_backoff = {
                         "grafana-admin-provisioner": 10,
+                        "prometheus-tsdb-backup-password-provisioner": 10,
                         "longhorn-oidc-provisioner": 6,
                     }.get(name, 2)
                     self.assertEqual(native["backoffLimit"], expected_backoff)
@@ -107,30 +113,34 @@ class RepositoryWorkloads(unittest.TestCase):
                         return {"data": {"data": stored[path].copy()}}
                     raise vars(helper)["APIError"](404)
 
-                producer = next(
+                producers = [
                     d["data"]["provision.py"]
                     for d in docs
                     if d["kind"] == "ConfigMap" and "provision.py" in d.get("data", {})
-                )
-                namespace: dict[str, object] = {"__name__": "fixture"}
-                with (
-                    patch.dict("sys.modules", {"openbao_secrets_helper": helper}),
-                    patch.object(helper, "request", new=request),
-                    patch.object(
-                        helper, "login", return_value="fixture-token"
-                    ) as login,
-                    contextlib.redirect_stdout(io.StringIO()),
-                ):
-                    exec(compile(producer, "provision.py", "exec"), namespace)
-                    main = namespace["main"]
-                    if not callable(main):
-                        self.fail("Credential producer must expose a callable main")
-                    main()
-                    first = {key: value.copy() for key, value in stored.items()}
-                    main()
-                self.assertEqual(stored, first)
-                self.assertEqual(len(writes), 1)
-                self.assertEqual(login.call_count, 2)
+                ]
+                self.assertTrue(producers, f"Expected provision.py in {app}")
+                for producer in producers:
+                    stored.clear()
+                    writes.clear()
+                    namespace: dict[str, object] = {"__name__": "fixture"}
+                    with (
+                        patch.dict("sys.modules", {"openbao_secrets_helper": helper}),
+                        patch.object(helper, "request", new=request),
+                        patch.object(
+                            helper, "login", return_value="fixture-token"
+                        ) as login,
+                        contextlib.redirect_stdout(io.StringIO()),
+                    ):
+                        exec(compile(producer, "provision.py", "exec"), namespace)
+                        main = namespace["main"]
+                        if not callable(main):
+                            self.fail("Credential producer must expose a callable main")
+                        main()
+                        first = {key: value.copy() for key, value in stored.items()}
+                        main()
+                    self.assertEqual(stored, first)
+                    self.assertEqual(len(writes), 1)
+                    self.assertEqual(login.call_count, 2)
 
     def test_barman_controller_is_ha_bounded_and_uses_its_native_account(self) -> None:
         from workload_contracts import Repository
