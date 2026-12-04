@@ -275,7 +275,7 @@ spec:
           type: local
           host: kube-prometheus-stack
           local:
-            claimName: prometheus-k8up-repository
+            claimName: prometheus-tsdb-backup-repository
           passwordSecret:
             name: prometheus-tsdb-backup-password
             key: password
