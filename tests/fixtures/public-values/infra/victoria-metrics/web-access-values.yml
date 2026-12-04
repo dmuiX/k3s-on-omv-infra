@@ -1,0 +1,8 @@
+# Synthetic public test values (never production configuration).
+route:
+  hostnames:
+    - metrics.example.invalid
+oidc:
+  issuerURL: https://openbao.example.invalid/v1/identity/oidc/provider/victoria-metrics
+  redirectURLs:
+    - https://metrics.example.invalid/oauth2/callback

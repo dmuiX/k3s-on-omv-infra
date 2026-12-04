@@ -1,0 +1,28 @@
+# Restrict VictoriaLogs HTTP port 9428 over Istio Ambient mTLS to authorized
+# cluster consumers: OIDC UI proxy, log collector DaemonSet, backup job, and
+# vmagent metrics scraping.
+apiVersion: security.istio.io/v1
+kind: AuthorizationPolicy
+metadata:
+  name: victoria-logs-api
+  namespace: victoria-logs
+  annotations:
+    argocd.argoproj.io/sync-wave: '-5'
+spec:
+  selector:
+    matchLabels:
+      app: server
+      app.kubernetes.io/name: victoria-logs-single
+      app.kubernetes.io/instance: victoria-logs
+  action: DENY
+  rules:
+    - from:
+        - source:
+            notPrincipals:
+              - cluster.local/ns/victoria-logs/sa/victoria-logs-oidc-proxy
+              - cluster.local/ns/victoria-logs-collector/sa/victoria-logs-collector
+              - cluster.local/ns/victoria-logs/sa/victoria-logs-backup
+              - cluster.local/ns/victoria-metrics/sa/vmagent-victoria-metrics
+      to:
+        - operation:
+            ports: ['9428']

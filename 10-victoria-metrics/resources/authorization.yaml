@@ -1,0 +1,28 @@
+# Restrict VictoriaMetrics single HTTP port 8428 over Istio Ambient mTLS to
+# authorized cluster consumers: OIDC UI proxy, vmagent remoteWrite, backup job,
+# OpenCost, and Radar.
+apiVersion: security.istio.io/v1
+kind: AuthorizationPolicy
+metadata:
+  name: vmsingle-api
+  namespace: victoria-metrics
+  annotations:
+    argocd.argoproj.io/sync-wave: '-5'
+spec:
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: vmsingle
+      app.kubernetes.io/instance: victoria-metrics
+  action: DENY
+  rules:
+    - from:
+        - source:
+            notPrincipals:
+              - cluster.local/ns/victoria-metrics/sa/victoria-metrics-oidc-proxy
+              - cluster.local/ns/victoria-metrics/sa/vmagent-victoria-metrics
+              - cluster.local/ns/victoria-metrics/sa/victoria-metrics-backup
+              - cluster.local/ns/opencost/sa/opencost
+              - cluster.local/ns/radar/sa/radar
+      to:
+        - operation:
+            ports: ['8428']

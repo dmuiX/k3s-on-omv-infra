@@ -14,12 +14,19 @@ import test_native_chart_migrations as native
 
 ROOT = Path(__file__).resolve().parents[1]
 PRINCIPAL = 'cluster.local/ns/kube-prometheus-stack/sa/kube-prometheus-stack-prometheus'
+VMAGENT_PRINCIPAL = 'cluster.local/ns/victoria-metrics/sa/vmagent-victoria-metrics'
+METRICS_PRINCIPALS = [PRINCIPAL, VMAGENT_PRINCIPAL]
 METRICS_PEER = {
     'namespaceSelector': {'matchLabels': {
         'kubernetes.io/metadata.name': 'kube-prometheus-stack'}},
     'podSelector': {'matchLabels': {'app.kubernetes.io/name': 'prometheus'}},
 }
-METRICS_INGRESS = {'from': [METRICS_PEER],
+VMAGENT_PEER = {
+    'namespaceSelector': {'matchLabels': {
+        'kubernetes.io/metadata.name': 'victoria-metrics'}},
+    'podSelector': {'matchLabels': {'app.kubernetes.io/name': 'vmagent'}},
+}
+METRICS_INGRESS = {'from': [METRICS_PEER, VMAGENT_PEER],
                    'ports': [{'protocol': 'TCP', 'port': 9101}]}
 
 
@@ -103,7 +110,7 @@ class OpenBaoMetricsTests(unittest.TestCase):
                                         'app.kubernetes.io/instance': 'openbao',
                                         'component': 'server'}},
             'action': 'DENY',
-            'rules': [{'from': [{'source': {'notPrincipals': [PRINCIPAL]}}],
+            'rules': [{'from': [{'source': {'notPrincipals': METRICS_PRINCIPALS}}],
                        'to': [{'operation': {'ports': ['9101']}}]}],
         })
         sts, = native.kind(self.docs, 'StatefulSet')
@@ -114,10 +121,11 @@ class OpenBaoMetricsTests(unittest.TestCase):
         # as an additional positive principal match. Model the upstream L4 rule.
         source = self.policy['spec']['rules'][0]['from'][0]['source']
         for principal in ('', 'cluster.local/ns/kube-prometheus-stack/sa/grafana',
-                          'cluster.local/ns/openbao/sa/openbao', PRINCIPAL):
+                          'cluster.local/ns/openbao/sa/openbao',
+                          PRINCIPAL, VMAGENT_PRINCIPAL):
             for port in (8200, 8201, 9101):
                 denied = port == 9101 and principal not in source['notPrincipals']
-                self.assertEqual(denied, port == 9101 and principal != PRINCIPAL)
+                self.assertEqual(denied, port == 9101 and principal not in METRICS_PRINCIPALS)
 
     def test_direct_network_peer_and_shared_hbone_are_distinct(self):
         policy, = native.kind(self.docs, 'NetworkPolicy')

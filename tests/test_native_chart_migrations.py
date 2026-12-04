@@ -164,10 +164,16 @@ class NativeChartMigrations(unittest.TestCase):
     def test_longhorn_only_adds_restricted_scrape_rule(self):
         app = self.apps['longhorn']
         values = copy.deepcopy(app['spec']['sources'][0]['helm']['valuesObject'])
-        expected = {'namespaceSelector': {'matchLabels': {'kubernetes.io/metadata.name': 'kube-prometheus-stack'}},
-                    'podSelector': {'matchLabels': {'app.kubernetes.io/name': 'prometheus',
-                                                   'prometheus': 'kube-prometheus-stack-prometheus'}}}
-        self.assertEqual(values['networkPolicies']['metricsScrapeSources'], [expected])
+        expected_prom = {
+            'namespaceSelector': {'matchLabels': {'kubernetes.io/metadata.name': 'kube-prometheus-stack'}},
+            'podSelector': {'matchLabels': {'app.kubernetes.io/name': 'prometheus',
+                                            'prometheus': 'kube-prometheus-stack-prometheus'}},
+        }
+        expected_vm = {
+            'namespaceSelector': {'matchLabels': {'kubernetes.io/metadata.name': 'victoria-metrics'}},
+            'podSelector': {'matchLabels': {'app.kubernetes.io/name': 'vmagent'}},
+        }
+        self.assertEqual(values['networkPolicies']['metricsScrapeSources'], [expected_prom, expected_vm])
         docs = render(app)
         self.check_service_monitors(docs, 1)
         values['networkPolicies'].pop('metricsScrapeSources')
@@ -177,7 +183,7 @@ class NativeChartMigrations(unittest.TestCase):
         removed = 0
         for policy in actual.values():
             ingress = policy['spec'].get('ingress', [])
-            rule = {'from': [expected], 'ports': [{'protocol': 'TCP', 'port': 9500}]}
+            rule = {'from': [expected_prom, expected_vm], 'ports': [{'protocol': 'TCP', 'port': 9500}]}
             if rule in ingress:
                 ingress.remove(rule)
                 removed += 1

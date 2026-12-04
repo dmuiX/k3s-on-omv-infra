@@ -1,0 +1,52 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: victoria-logs-collector
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: '12'
+spec:
+  project: default
+  destination:
+    name: in-cluster
+    namespace: victoria-logs-collector
+  sources:
+  - repoURL: https://victoriametrics.github.io/helm-charts/
+    chart: victoria-logs-collector
+    targetRevision: 0.3.10
+    helm:
+      releaseName: victoria-logs-collector
+      valuesObject:
+        remoteWrite:
+        - url: http://victoria-logs-server.victoria-logs.svc:9428
+        resources:
+          requests:
+            cpu: 20m
+            memory: 64Mi
+          limits:
+            memory: 256Mi
+        podMonitor:
+          enabled: true
+        tolerations:
+        - operator: Exists
+  - repoURL: https://github.com/dmuiX/k3s-on-omv-infra.git
+    targetRevision: main
+    path: 12-victoria-logs-collector/resources
+  syncPolicy:
+    managedNamespaceMetadata:
+      annotations:
+        radarhq.io/ignore-checks: sensitiveHostPath
+      labels:
+        istio.io/dataplane-mode: ambient
+        pod-security.kubernetes.io/enforce: privileged
+        pod-security.kubernetes.io/audit: restricted
+        pod-security.kubernetes.io/warn: restricted
+    automated:
+      enabled: true
+      prune: false
+      selfHeal: true
+      allowEmpty: false
+    syncOptions:
+    - CreateNamespace=true
+    - ServerSideApply=true
+    - SkipDryRunOnMissingResource=true
