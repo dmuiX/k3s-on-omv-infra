@@ -277,8 +277,13 @@ spec:
           local:
             claimName: prometheus-k8up-repository
           passwordSecret:
-            name: prometheus-k8up-repository
+            name: prometheus-tsdb-backup-password
             key: password
+          credentials:
+            enabled: true
+            kvPath: monitoring/prometheus-restic-password
+            provisioner:
+              enabled: true
         source:
           mode: prometheus-tsdb
           claimName: prometheus-kube-prometheus-stack-prometheus-db-prometheus-kube-prometheus-stack-prometheus-0
