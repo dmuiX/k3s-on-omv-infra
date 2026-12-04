@@ -289,8 +289,6 @@ spec:
         radarhq.io/ignore-checks: livenessProbeMissing,readinessProbeMissing,automountServiceAccountToken
       labels:
         pod-security.kubernetes.io/enforce: restricted
-        pod-security.kubernetes.io/warn: restricted
-        pod-security.kubernetes.io/audit: restricted
     automated:
       enabled: true
       prune: false
