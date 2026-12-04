@@ -56,6 +56,8 @@ spec:
         plugins:
         - victoriametrics-logs-datasource@0.34.0
         grafana.ini:
+          plugins:
+            disable_plugins: grafana-lokiexplore-app
           analytics:
             reporting_enabled: false
             check_for_updates: false
