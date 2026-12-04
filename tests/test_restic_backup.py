@@ -628,28 +628,6 @@ class ResticBackupChartContractTest(unittest.TestCase):
                 main_fn()
             self.assertEqual(len(write_calls), 1)
 
-        # 3. Existing vaultAuthRef skips dedicated VSO identity creation.
-        reuse_cfg = direct_values()
-        reuse_cfg["repository"]["credentials"] = {
-            "enabled": True,
-            "kvPath": "sample-app/restic-password",
-            "vaultAuthRef": "shared-existing-vso",
-        }
-        reuse_docs = render_docs(reuse_cfg)
-        reuse_by_key = {(d["kind"], d["metadata"]["name"]): d for d in reuse_docs}
-        self.assertEqual(
-            reuse_by_key["VaultStaticSecret", "sample-repo-secret"]["spec"][
-                "vaultAuthRef"
-            ],
-            "shared-existing-vso",
-        )
-        self.assertFalse(
-            any(
-                d["kind"] in ("VaultAuth", "Policy", "AuthBackendRole", "Job")
-                for d in reuse_docs
-            )
-        )
-
 
 class ResticBackupBehaviorTest(unittest.TestCase):
     def setUp(self) -> None:

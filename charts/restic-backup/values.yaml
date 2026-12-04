@@ -31,8 +31,8 @@ repository:
     name: ""
     key: password
   # Optional OpenBao + VSO credential delivery and create-once password provisioning.
-  # When enabled, renders VaultStaticSecret (plus optional dedicated VSO identity and
-  # create-once openbao-secrets-helper Sync-Hook Job) into repository.passwordSecret.name.
+  # When enabled, renders a dedicated isolated VSO identity (ServiceAccount, VaultAuth,
+  # Policy, AuthBackendRole) and VaultStaticSecret into repository.passwordSecret.name.
   credentials:
     enabled: false
     providerConfigName: openbao
@@ -41,9 +41,6 @@ repository:
     # Defaults to "<name>/restic-password".
     kvPath: ""
     refreshAfter: 1h
-    # Optional existing VaultAuth name. When empty, renders a dedicated isolated VSO
-    # ServiceAccount, VaultAuth, Policy (<vsoName>-read), and AuthBackendRole (<vsoName>).
-    vaultAuthRef: ""
     vsoName: "" # defaults to "<name>-vso"
     syncWave: "10"
     provisioner:
