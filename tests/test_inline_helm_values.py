@@ -253,8 +253,8 @@ class InlineHelmValuesTest(unittest.TestCase):
                 self.assertNotIn(name, explicit)
                 explicit[name] = doc
         expected_explicit = {
-            'kube-system': {**privileged, **warnings},
-            'node-exporter': {**privileged, **warnings},
+            'kube-system': privileged,
+            'node-exporter': privileged,
             'shutdown-pod-preview': restricted,
         }
         self.assertEqual(set(explicit), set(expected_explicit))
