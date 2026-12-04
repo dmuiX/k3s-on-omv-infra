@@ -38,6 +38,10 @@ trap 'exit 1' HUP INT TERM
 step="validate-inputs"
 [ -n "$VERIFY_URL" ]
 [ -n "$VERIFY_QUERY" ]
+case "$VERIFY_URL" in
+    http://127.0.0.1:*) ;;
+    *) exit 1 ;;
+esac
 case "$VERIFY_MODE" in
     victoria-metrics|victoria-logs) ;;
     *) exit 1 ;;

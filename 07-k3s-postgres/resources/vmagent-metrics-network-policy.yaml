@@ -1,0 +1,27 @@
+# Allow vmagent in victoria-metrics to scrape CloudNativePG metrics (9187/HBONE)
+# without granting access to PostgreSQL port 5432.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-postgresql-vmagent-metrics
+  namespace: cloudnative-pg
+spec:
+  podSelector:
+    matchLabels:
+      cnpg.io/cluster: k3s-postgres
+      cnpg.io/podRole: instance
+  policyTypes:
+    - Ingress
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: victoria-metrics
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: vmagent
+      ports:
+        - protocol: TCP
+          port: 9187
+        - protocol: TCP
+          port: 15008

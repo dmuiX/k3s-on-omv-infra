@@ -30,6 +30,7 @@ spec:
         - source:
             notPrincipals:
               - cluster.local/ns/kube-prometheus-stack/sa/kube-prometheus-stack-prometheus
+              - cluster.local/ns/victoria-metrics/sa/vmagent-victoria-metrics
       to:
         - operation:
             ports: ['9187']

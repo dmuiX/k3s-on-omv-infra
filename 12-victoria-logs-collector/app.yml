@@ -25,6 +25,14 @@ spec:
             memory: 64Mi
           limits:
             memory: 256Mi
+        securityContext:
+          allowPrivilegeEscalation: false
+          readOnlyRootFilesystem: true
+          capabilities:
+            drop:
+            - ALL
+          seccompProfile:
+            type: RuntimeDefault
         podMonitor:
           enabled: true
         tolerations:
@@ -32,6 +40,12 @@ spec:
   - repoURL: https://github.com/dmuiX/k3s-on-omv-infra.git
     targetRevision: main
     path: 12-victoria-logs-collector/resources
+  - repoURL: https://github.com/dmuiX/k3s-on-omv-live.git
+    targetRevision: main
+    path: infra/victoria-logs-collector
+    ref: live
+    directory:
+      exclude: '*values.y*ml'
   syncPolicy:
     managedNamespaceMetadata:
       annotations:

@@ -26,3 +26,51 @@ spec:
       to:
         - operation:
             ports: ['8428']
+---
+# Restrict vmagent HTTP port 8429 over Istio Ambient mTLS so arbitrary pods
+# cannot push forged metrics into vmagent or read scrape targets/config.
+apiVersion: security.istio.io/v1
+kind: AuthorizationPolicy
+metadata:
+  name: vmagent-api
+  namespace: victoria-metrics
+  annotations:
+    argocd.argoproj.io/sync-wave: '-5'
+spec:
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: vmagent
+      app.kubernetes.io/instance: victoria-metrics
+  action: DENY
+  rules:
+    - from:
+        - source:
+            notPrincipals:
+              - cluster.local/ns/victoria-metrics/sa/vmagent-victoria-metrics
+      to:
+        - operation:
+            ports: ['8429']
+---
+# Restrict kube-state-metrics ports 8080/8081 to vmagent (and Prometheus during rollout).
+apiVersion: security.istio.io/v1
+kind: AuthorizationPolicy
+metadata:
+  name: kube-state-metrics-api
+  namespace: victoria-metrics
+  annotations:
+    argocd.argoproj.io/sync-wave: '-5'
+spec:
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: kube-state-metrics
+      app.kubernetes.io/instance: victoria-metrics
+  action: DENY
+  rules:
+    - from:
+        - source:
+            notPrincipals:
+              - cluster.local/ns/victoria-metrics/sa/vmagent-victoria-metrics
+              - cluster.local/ns/kube-prometheus-stack/sa/kube-prometheus-stack-prometheus
+      to:
+        - operation:
+            ports: ['8080', '8081']

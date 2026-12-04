@@ -65,15 +65,16 @@ repository:
 # Supported modes:
 #   - "direct": backs up a mounted PVC directory directly.
 #   - "prometheus-tsdb": triggers Prometheus Admin TSDB snapshot, backs up that directory, and cleans it up.
-#   - "victoria-snapshot": triggers VictoriaMetrics/VictoriaLogs HTTP snapshot, backs it up read-only, and deletes it via HTTP.
+#   - "victoria-snapshot": triggers VictoriaMetrics HTTP /snapshot/create, backs it up read-only, and deletes via /snapshot/delete.
+#   - "victoria-logs-snapshot": triggers VictoriaLogs /internal/partition/snapshot/create, backs up all partition snapshots read-only, and deletes via /internal/partition/snapshot/delete.
 source:
   mode: direct
   claimName: ""
   mountPath: ""
   subPath: ""
-  # Defaults to true for "direct" and "victoria-snapshot"; must be false for "prometheus-tsdb".
+  # Defaults to true for "direct", "victoria-snapshot", and "victoria-logs-snapshot"; must be false for "prometheus-tsdb".
   readOnly: true
-  # Optional Pod selector for hard same-node podAffinity (required for prometheus-tsdb and victoria-snapshot RWO co-location).
+  # Optional Pod selector for hard same-node podAffinity (required for snapshot modes RWO co-location).
   targetPodLabels: {}
   prometheus:
     adminUrl: ""
@@ -85,7 +86,10 @@ source:
     apiUrl: ""
     createPath: /snapshot/create
     deletePath: /snapshot/delete
+    listPath: /snapshot/list
+    deleteStalePath: /internal/partition/snapshot/delete_stale
     snapshotsSubdir: snapshots
+    staleSnapshotMinutes: 60
     snapshotTimeoutSeconds: 60
 
 # Exact-ID restore test and workload-specific verification (Stage 1 restore + Stage 2 verify).

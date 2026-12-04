@@ -130,8 +130,17 @@ class ResticBackupChartContractTest(unittest.TestCase):
             "provisioner": {"enabled": True},
         }
         direct_creds["repository"]["autoInit"] = {"enabled": True}
+
         def victoria_values(verify_mode: str) -> dict[str, Any]:
-            port = 9428 if verify_mode == "victoria-logs" else 8428
+            is_logs = verify_mode == "victoria-logs"
+            port = 9428 if is_logs else 8428
+            source_mode = "victoria-logs-snapshot" if is_logs else "victoria-snapshot"
+            victoria_cfg: dict[str, Any] = {
+                "apiUrl": f"http://{verify_mode}.{verify_mode}.svc:{port}",
+            }
+            if is_logs:
+                victoria_cfg["createPath"] = "/internal/partition/snapshot/create"
+                victoria_cfg["deletePath"] = "/internal/partition/snapshot/delete"
             return {
                 "name": f"{verify_mode}-backup",
                 "namespace": verify_mode,
@@ -146,13 +155,11 @@ class ResticBackupChartContractTest(unittest.TestCase):
                     },
                 },
                 "source": {
-                    "mode": "victoria-snapshot",
+                    "mode": source_mode,
                     "claimName": f"{verify_mode}-data",
                     "readOnly": True,
                     "targetPodLabels": {"app.kubernetes.io/name": verify_mode},
-                    "victoria": {
-                        "apiUrl": f"http://{verify_mode}.{verify_mode}.svc:{port}",
-                    },
+                    "victoria": victoria_cfg,
                 },
                 "restoreTest": {
                     "scratch": {

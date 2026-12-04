@@ -94,15 +94,15 @@
   {{- end -}}
 
   {{- /* --- 3. Source validation --- */ -}}
-  {{- if not (has $source.mode (list "direct" "prometheus-tsdb" "victoria-snapshot")) -}}
-    {{- fail (printf "source.mode must be \"direct\", \"prometheus-tsdb\", or \"victoria-snapshot\" (got %q)" $source.mode) -}}
+  {{- if not (has $source.mode (list "direct" "prometheus-tsdb" "victoria-snapshot" "victoria-logs-snapshot")) -}}
+    {{- fail (printf "source.mode must be \"direct\", \"prometheus-tsdb\", \"victoria-snapshot\", or \"victoria-logs-snapshot\" (got %q)" $source.mode) -}}
   {{- end -}}
   {{- $_ := required "source.claimName is required" $source.claimName -}}
   {{- $sourceMountPath := include "restic-backup.sourceMountPath" . -}}
   {{- if not (hasPrefix "/" $sourceMountPath) -}}
     {{- fail (printf "source.mountPath must be an absolute path (got %q)" $sourceMountPath) -}}
   {{- end -}}
-  {{- if and (has $source.mode (list "direct" "victoria-snapshot")) (not $source.readOnly) -}}
+  {{- if and (has $source.mode (list "direct" "victoria-snapshot" "victoria-logs-snapshot")) (not $source.readOnly) -}}
     {{- fail (printf "source.readOnly must be true when source.mode=%s" $source.mode) -}}
   {{- end -}}
   {{- if eq $source.mode "prometheus-tsdb" -}}
@@ -119,14 +119,32 @@
     {{- if le (int $source.prometheus.staleSnapshotMinutes) 0 -}}
       {{- fail "source.prometheus.staleSnapshotMinutes must be > 0" -}}
     {{- end -}}
-  {{- else if eq $source.mode "victoria-snapshot" -}}
+  {{- else if has $source.mode (list "victoria-snapshot" "victoria-logs-snapshot") -}}
     {{- $victoriaSource := default (dict) $source.victoria -}}
-    {{- $_ := required "source.victoria.apiUrl is required when source.mode=victoria-snapshot" $victoriaSource.apiUrl -}}
+    {{- $_ := required (printf "source.victoria.apiUrl is required when source.mode=%s" $source.mode) $victoriaSource.apiUrl -}}
     {{- if not (regexMatch "^https?://" $victoriaSource.apiUrl) -}}
       {{- fail (printf "source.victoria.apiUrl must start with http:// or https:// (got %q)" $victoriaSource.apiUrl) -}}
     {{- end -}}
     {{- if not (and $source.targetPodLabels (gt (len $source.targetPodLabels) 0)) -}}
-      {{- fail "source.targetPodLabels is required when source.mode=victoria-snapshot (hard podAffinity for RWO co-location)" -}}
+      {{- fail (printf "source.targetPodLabels is required when source.mode=%s (hard podAffinity for RWO co-location)" $source.mode) -}}
+    {{- end -}}
+    {{- if not (regexMatch "^[A-Za-z0-9._-]+$" (default "" $victoriaSource.snapshotsSubdir)) -}}
+      {{- fail (printf "source.victoria.snapshotsSubdir must be a safe single path component (got %q)" $victoriaSource.snapshotsSubdir) -}}
+    {{- end -}}
+    {{- if or (contains ".." (default "" $victoriaSource.snapshotsSubdir)) (eq (default "" $victoriaSource.snapshotsSubdir) ".") -}}
+      {{- fail (printf "source.victoria.snapshotsSubdir must not traverse directories (got %q)" $victoriaSource.snapshotsSubdir) -}}
+    {{- end -}}
+    {{- range $pathKey := list "createPath" "deletePath" "listPath" "deleteStalePath" -}}
+      {{- $pathVal := default "" (index $victoriaSource $pathKey) -}}
+      {{- if not (regexMatch "^/[A-Za-z0-9/_-]+$" $pathVal) -}}
+        {{- fail (printf "source.victoria.%s must be a clean absolute HTTP path (got %q)" $pathKey $pathVal) -}}
+      {{- end -}}
+    {{- end -}}
+    {{- if le (int $victoriaSource.staleSnapshotMinutes) 0 -}}
+      {{- fail "source.victoria.staleSnapshotMinutes must be > 0" -}}
+    {{- end -}}
+    {{- if le (int $victoriaSource.snapshotTimeoutSeconds) 0 -}}
+      {{- fail "source.victoria.snapshotTimeoutSeconds must be > 0" -}}
     {{- end -}}
   {{- end -}}
 

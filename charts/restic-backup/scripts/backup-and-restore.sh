@@ -16,7 +16,10 @@ PROMETHEUS_SNAPSHOT_TIMEOUT="${PROMETHEUS_SNAPSHOT_TIMEOUT:-60}"
 VICTORIA_API_URL="${VICTORIA_API_URL:-}"
 VICTORIA_CREATE_PATH="${VICTORIA_CREATE_PATH:-/snapshot/create}"
 VICTORIA_DELETE_PATH="${VICTORIA_DELETE_PATH:-/snapshot/delete}"
+VICTORIA_LIST_PATH="${VICTORIA_LIST_PATH:-/snapshot/list}"
+VICTORIA_DELETE_STALE_PATH="${VICTORIA_DELETE_STALE_PATH:-/internal/partition/snapshot/delete_stale}"
 VICTORIA_SNAPSHOTS_SUBDIR="${VICTORIA_SNAPSHOTS_SUBDIR:-snapshots}"
+VICTORIA_STALE_MINUTES="${VICTORIA_STALE_MINUTES:-60}"
 VICTORIA_SNAPSHOT_TIMEOUT="${VICTORIA_SNAPSHOT_TIMEOUT:-60}"
 REQUIRED_FILES_PATH="${REQUIRED_FILES_PATH:-/scripts/required-files.txt}"
 POD_NAME="${POD_NAME:-local}"
@@ -24,6 +27,7 @@ POD_NAME="${POD_NAME:-local}"
 stage="init"
 active_snapshot=""
 active_victoria_snapshot=""
+active_vlogs_list=""
 snapshots_dir=""
 owned_dir=""
 
@@ -48,6 +52,19 @@ is_prom_snapshot_name() {
 
 is_victoria_snapshot_name() {
     awk -v val="$1" 'BEGIN { exit (val ~ /^[0-9]{14}-[0-9A-Fa-f]+$/ ? 0 : 1) }'
+}
+
+http_get() {
+    url="$1"
+    timeout_sec="$2"
+    if command -v wget >/dev/null 2>&1; then
+        wget -qO- -T "$timeout_sec" "$url"
+    elif command -v curl >/dev/null 2>&1; then
+        curl -fsS --max-time "$timeout_sec" "$url"
+    else
+        log_err "stage=$stage error=missing-http-client result=FAIL"
+        return 1
+    fi
 }
 
 http_post() {
@@ -109,6 +126,18 @@ cleanup() {
                 log_err "stage=snapshot-cleanup action=delete-victoria snapshot=$active_victoria_snapshot result=FAIL"
             fi
         fi
+    fi
+    if [ -n "$active_vlogs_list" ] && [ -f "$active_vlogs_list" ] && [ -n "$VICTORIA_API_URL" ]; then
+        while IFS= read -r vlogs_snap_path || [ -n "$vlogs_snap_path" ]; do
+            [ -n "$vlogs_snap_path" ] || continue
+            del_url="${VICTORIA_API_URL%/}${VICTORIA_DELETE_PATH}?path=${vlogs_snap_path}"
+            if http_post "$del_url" "$VICTORIA_SNAPSHOT_TIMEOUT" >/dev/null 2>&1; then
+                log_info "stage=snapshot-cleanup action=delete-vlogs path=$vlogs_snap_path result=PASS"
+            else
+                cleanup_failed=1
+                log_err "stage=snapshot-cleanup action=delete-vlogs path=$vlogs_snap_path result=FAIL"
+            fi
+        done <"$active_vlogs_list"
     fi
     if [ "$rc" -eq 0 ] && [ "$cleanup_failed" -ne 0 ]; then
         rc=1
@@ -270,10 +299,30 @@ case "$SOURCE_MODE" in
         log_info "stage=capture-prometheus snapshot=$snap_name result=PASS"
         ;;
     victoria-snapshot)
-        stage="capture-victoria"
+        stage="stale-cleanup-victoria"
         SOURCE_PATH="${SOURCE_PATH%/}"
         [ -d "$SOURCE_PATH" ] && [ ! -L "$SOURCE_PATH" ]
         [ -n "$VICTORIA_API_URL" ]
+        list_url="${VICTORIA_API_URL%/}${VICTORIA_LIST_PATH}"
+        if list_resp=$(http_get "$list_url" "$VICTORIA_SNAPSHOT_TIMEOUT" 2>/dev/null); then
+            cutoff_epoch=$(( $(date -u +%s) - VICTORIA_STALE_MINUTES * 60 ))
+            cutoff_ts=$(date -u -d "@$cutoff_epoch" +%Y%m%d%H%M%S 2>/dev/null || true)
+            if [ -n "$cutoff_ts" ]; then
+                for old_snap in $(printf '%s\n' "$list_resp" | jq -r '.snapshots[]? // empty'); do
+                    if is_victoria_snapshot_name "$old_snap"; then
+                        old_ts="${old_snap%%-*}"
+                        if [ "$old_ts" -lt "$cutoff_ts" ] 2>/dev/null; then
+                            del_url="${VICTORIA_API_URL%/}${VICTORIA_DELETE_PATH}?snapshot=${old_snap}"
+                            if http_post "$del_url" "$VICTORIA_SNAPSHOT_TIMEOUT" >/dev/null 2>&1; then
+                                log_info "stage=stale-cleanup-victoria action=delete snapshot=$old_snap result=PASS"
+                            fi
+                        fi
+                    fi
+                done
+            fi
+        fi
+
+        stage="capture-victoria"
         snapshots_dir="$SOURCE_PATH/$VICTORIA_SNAPSHOTS_SUBDIR"
         snap_url="${VICTORIA_API_URL%/}${VICTORIA_CREATE_PATH}"
         snap_response=$(http_post "$snap_url" "$VICTORIA_SNAPSHOT_TIMEOUT")
@@ -283,6 +332,10 @@ case "$SOURCE_MODE" in
             exit 1
         fi
         active_victoria_snapshot="$snap_name"
+        if [ ! -d "$snapshots_dir" ] || [ -L "$snapshots_dir" ]; then
+            log_err "stage=capture-victoria error=missing-or-symlink-snapshots-dir result=FAIL"
+            exit 1
+        fi
         snap_dir="$snapshots_dir/$snap_name"
         if [ ! -d "$snap_dir" ] || [ -L "$snap_dir" ]; then
             log_err "stage=capture-victoria error=missing-snapshot-dir snapshot=$snap_name result=FAIL"
@@ -292,6 +345,50 @@ case "$SOURCE_MODE" in
         snapshot_seconds=$(date -u +%s)
         log_info "stage=capture-victoria snapshot=$snap_name result=PASS"
         ;;
+    victoria-logs-snapshot)
+        stage="stale-cleanup-vlogs"
+        SOURCE_PATH="${SOURCE_PATH%/}"
+        [ -d "$SOURCE_PATH" ] && [ ! -L "$SOURCE_PATH" ]
+        [ -n "$VICTORIA_API_URL" ]
+        stale_url="${VICTORIA_API_URL%/}${VICTORIA_DELETE_STALE_PATH}?max_age=${VICTORIA_STALE_MINUTES}m"
+        http_post "$stale_url" "$VICTORIA_SNAPSHOT_TIMEOUT" >/dev/null 2>&1 || true
+
+        stage="capture-vlogs"
+        snap_url="${VICTORIA_API_URL%/}${VICTORIA_CREATE_PATH}?partition_prefix="
+        snap_response=$(http_post "$snap_url" "$VICTORIA_SNAPSHOT_TIMEOUT")
+        vlogs_list="$SCRATCH_DIR/tmp/vlogs-snapshots.txt"
+        printf '%s\n' "$snap_response" | jq -r '.[]? // empty' >"$vlogs_list"
+        active_vlogs_list="$vlogs_list"
+        vlogs_count=0
+        while IFS= read -r vlogs_path || [ -n "$vlogs_path" ]; do
+            [ -n "$vlogs_path" ] || continue
+            case "$vlogs_path" in
+                "${SOURCE_PATH}/partitions/"*) ;;
+                *)
+                    log_err "stage=capture-vlogs error=unsafe-snapshot-path path=$vlogs_path result=FAIL"
+                    exit 1
+                    ;;
+            esac
+            case "$vlogs_path" in
+                *..*)
+                    log_err "stage=capture-vlogs error=path-traversal path=$vlogs_path result=FAIL"
+                    exit 1
+                    ;;
+            esac
+            if [ ! -d "$vlogs_path" ] || [ -L "$vlogs_path" ]; then
+                log_err "stage=capture-vlogs error=missing-snapshot-dir path=$vlogs_path result=FAIL"
+                exit 1
+            fi
+            vlogs_count=$((vlogs_count + 1))
+        done <"$vlogs_list"
+        if [ "$vlogs_count" -eq 0 ]; then
+            log_err "stage=capture-vlogs error=no-partition-snapshots-created result=FAIL"
+            exit 1
+        fi
+        backup_target=""
+        snapshot_seconds=$(date -u +%s)
+        log_info "stage=capture-vlogs partitions=$vlogs_count result=PASS"
+        ;;
     *)
         log_err "stage=capture error=unsupported-source-mode mode=$SOURCE_MODE result=FAIL"
         exit 1
@@ -300,11 +397,19 @@ esac
 
 stage="backup"
 backup_out="$SCRATCH_DIR/tmp/backup.ndjson"
-"$RESTIC_BIN" --repo "local:$RESTIC_REPOSITORY" backup \
-    --json \
-    --host "$BACKUP_HOST" \
-    --tag "$PENDING_TAG" \
-    "$backup_target" >"$backup_out"
+if [ "$SOURCE_MODE" = "victoria-logs-snapshot" ]; then
+    "$RESTIC_BIN" --repo "local:$RESTIC_REPOSITORY" backup \
+        --json \
+        --host "$BACKUP_HOST" \
+        --tag "$PENDING_TAG" \
+        --files-from "$active_vlogs_list" >"$backup_out"
+else
+    "$RESTIC_BIN" --repo "local:$RESTIC_REPOSITORY" backup \
+        --json \
+        --host "$BACKUP_HOST" \
+        --tag "$PENDING_TAG" \
+        "$backup_target" >"$backup_out"
+fi
 
 snapshot_id=$(jq -r 'select(.message_type == "summary") | .snapshot_id // empty' "$backup_out")
 if ! is_hex64 "$snapshot_id"; then
@@ -326,7 +431,11 @@ stage="restore"
     "$snapshot_id" \
     --target "$SCRATCH_DIR/restored"
 
-restored_root="${SCRATCH_DIR%/}/restored/${backup_target#/}"
+if [ "$SOURCE_MODE" = "victoria-logs-snapshot" ]; then
+    restored_root="${SCRATCH_DIR%/}/restored/${SOURCE_PATH#/}/partitions"
+else
+    restored_root="${SCRATCH_DIR%/}/restored/${backup_target#/}"
+fi
 if [ ! -d "$restored_root" ] || [ -L "$restored_root" ]; then
     log_err "stage=restore error=missing-restored-root snapshot_id=$snapshot_id result=FAIL"
     exit 1
@@ -360,7 +469,19 @@ case "$VERIFY_MODE" in
             log_err "stage=stage-victoria error=empty-restored-data result=FAIL"
             exit 1
         fi
-        mv "$restored_root" "$SCRATCH_DIR/victoria-data"
+        if [ "$SOURCE_MODE" = "victoria-logs-snapshot" ]; then
+            mkdir -p "$SCRATCH_DIR/victoria-data/partitions"
+            while IFS= read -r vlogs_path || [ -n "$vlogs_path" ]; do
+                [ -n "$vlogs_path" ] || continue
+                rel_part="${vlogs_path#"${SOURCE_PATH}/partitions/"}"
+                part_name="${rel_part%%/*}"
+                restored_part="${SCRATCH_DIR%/}/restored/${vlogs_path#/}"
+                [ -d "$restored_part" ] && [ ! -L "$restored_part" ]
+                mv "$restored_part" "$SCRATCH_DIR/victoria-data/partitions/$part_name"
+            done <"$active_vlogs_list"
+        else
+            mv "$restored_root" "$SCRATCH_DIR/victoria-data"
+        fi
         printf '%s\n' "$snapshot_seconds" >"$SCRATCH_DIR/snapshot-seconds"
         ;;
     files)

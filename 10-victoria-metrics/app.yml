@@ -48,6 +48,7 @@ spec:
             port: '8428'
             retentionPeriod: 30d
             replicaCount: 1
+            useStrictSecurity: true
             nodeSelector:
               monitoring: 'true'
             storage:
@@ -75,6 +76,7 @@ spec:
           spec:
             port: '8429'
             replicaCount: 1
+            useStrictSecurity: true
             selectAllByDefault: true
             scrapeInterval: 30s
             nodeSelector:

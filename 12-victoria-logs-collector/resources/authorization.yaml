@@ -1,0 +1,21 @@
+# Restrict victoria-logs-collector metrics port 9429 over Istio Ambient mTLS to vmagent.
+apiVersion: security.istio.io/v1
+kind: AuthorizationPolicy
+metadata:
+  name: victoria-logs-collector-metrics
+  namespace: victoria-logs-collector
+  annotations:
+    argocd.argoproj.io/sync-wave: '-5'
+spec:
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: victoria-logs-collector
+  action: DENY
+  rules:
+    - from:
+        - source:
+            notPrincipals:
+              - cluster.local/ns/victoria-metrics/sa/vmagent-victoria-metrics
+      to:
+        - operation:
+            ports: ['9429']
