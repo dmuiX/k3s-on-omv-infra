@@ -34,6 +34,8 @@ Set `repository.credentials.enabled: true` to have the chart render a dedicated 
 
 Enable `repository.credentials.provisioner.enabled: true` alongside `charts/openbao-secrets-helper` to seed the per-app Restic password once (`cas: 0`) via an Argo CD `Sync` hook Job without overwriting existing passwords. When migrating an existing repository password into OpenBao manually, include `"managed-by": "service-credentials-v1"` alongside the password key so the provisioner verifies and preserves it.
 
+`repository.autoInit.enabled: true` (enabled by default) runs a create-once Argo CD `Sync` hook Job (`sync-wave: "15"`) that initializes the Restic repository **only** when the repository mountpoint is completely empty (ignoring `lost+found`), verifies `restic cat config` when already initialized, and fails closed if unexpected files exist without a `config` file. The scheduled CronJob itself remains strictly fail-closed and never runs `restic init`.
+
 ## Rollout Status (Prometheus TSDB)
 
 Prometheus TSDB backups (`09-kube-prometheus-stack/app.yml`, `CronJob/prometheus-tsdb-backup`) completed all three rollout stages (#290, #291, #292) and passed live end-to-end verification (TSDB snapshot capture, deduplicated backup, full restore + `--verify`, isolated PromQL sample query, tag promotion, `restic check`, and scoped `restic forget --prune`). Legacy K8up Prometheus pipeline manifests have been retired.
