@@ -23,6 +23,7 @@ spec:
               - cluster.local/ns/victoria-metrics/sa/victoria-metrics-backup
               - cluster.local/ns/opencost/sa/opencost
               - cluster.local/ns/radar/sa/radar
+              - cluster.local/ns/grafana/sa/grafana
       to:
         - operation:
             ports: ['8428']

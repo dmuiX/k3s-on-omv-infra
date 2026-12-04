@@ -33,3 +33,4 @@ resources:
 - 10-victoria-metrics/app.yml
 - 11-victoria-logs/app.yml
 - 12-victoria-logs-collector/app.yml
+- 13-grafana/app.yml
