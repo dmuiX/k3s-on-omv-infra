@@ -144,6 +144,11 @@ spec:
           enabled: true
           # Only host collectors require a Pod Security exception, not VictoriaMetrics.
           namespaceOverride: node-exporter
+          vmScrape:
+            spec:
+              namespaceSelector:
+                matchNames:
+                - node-exporter
           resources:
             requests:
               cpu: 10m
