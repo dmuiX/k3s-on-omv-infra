@@ -30,6 +30,26 @@ repository:
   passwordSecret:
     name: ""
     key: password
+  # Optional OpenBao + VSO credential delivery and create-once password provisioning.
+  # When enabled, renders a dedicated isolated VSO identity (ServiceAccount, VaultAuth,
+  # Policy, AuthBackendRole) and VaultStaticSecret into repository.passwordSecret.name.
+  credentials:
+    enabled: false
+    providerConfigName: openbao
+    deletionPolicy: Orphan
+    # OpenBao KV v2 path (without kv/data/ prefix), e.g. "project-bot/restic-password".
+    # Defaults to "<name>/restic-password".
+    kvPath: ""
+    refreshAfter: 1h
+    vsoName: "" # defaults to "<name>-vso"
+    syncWave: "10"
+    provisioner:
+      enabled: false
+      name: "" # defaults to "<name>-password-provisioner"
+      role: "" # defaults to provisioner.name
+      syncWave: "-1"
+      ambient: true
+      image: python:3.15.2-slim-trixie@sha256:08a4c22c92b79ec821a7ad49768480039ee5b7accac3955228e75366e30abc8e
 
 # Backup source specification.
 # Supported modes:
