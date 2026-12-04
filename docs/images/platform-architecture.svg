@@ -1,182 +1,301 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="1320" viewBox="0 0 1280 1320" role="img" aria-labelledby="title description">
-  <title id="title">K3s platform ownership and reconciliation</title>
-  <desc id="description">Four repositories have separate responsibilities. Private Bootstrap uses Ansible to prepare Debian and OpenMediaVault with K3s, install Argo CD, register repositories, and perform protected create-once initialization and host backup custody. Argo CD reconciles public Infra and private Apps resources using private Live values. GitOps platform lanes cover Istio Ambient and certificates; Crossplane, OpenBao and Vault Secrets Operator; Longhorn and CloudNativePG; SMB CSI and K8up; observability and Metrics Server; and native admission. OpenBao provides KV, database credentials and OIDC. K3s owns embedded etcd, Flannel VXLAN and NetworkPolicy, CoreDNS and ServiceLB. Apps own consumer integrations. Full Apps acceptance follows Infra acceptance, while identity prerequisites may reconcile earlier. This is desired ownership architecture, not network traffic or evidence of runtime acceptance.</desc>
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="1260" viewBox="0 0 1280 1260" role="img" aria-labelledby="title description">
+  <title id="title">K3s platform ownership, reusable integration charts, and reconciliation</title>
+  <desc id="description">Four repositories have separate responsibilities. Private Bootstrap uses Ansible to prepare Debian and OpenMediaVault with K3s, install Argo CD, register repositories, and perform protected create-once initialization and host backup custody outside Argo ownership. Argo CD reconciles public Infra and private Apps resources using private Live values. Six declarative platform lanes cover Traffic and certificates (Istio Ambient, Gateway API, cert-manager DNS-01), Secrets and identity (Crossplane, provider-vault, OpenBao with pod-scoped ingress, VSO, CAS=0 provisioners), Storage and databases (Longhorn encrypted storage, CloudNativePG PostgreSQL 19, Barman Cloud), Backup and restore (SMB CSI, OpenBao snapshots, PostgreSQL restore validation, charts/restic-backup), Observability (kube-prometheus-stack, Metrics Server, Alertmanager off in public defaults), and Security and admission (Kyverno, Tetragon, Trivy Operator, native admission policies). Four reusable integration charts in k3s-on-omv-infra/charts (web-access, restic-backup, postgres-consumer, openbao-secrets-helper) encapsulate Gateway routes, OIDC/PKCE/CORS, oauth2-proxy, CAS=0 secret provisioners, VSO identities, pod-scoped openbao/allow-* NetworkPolicies, database credentials, and 3-stage fail-closed Restic backups with autoInit. Application consumers compose these shared charts via valuesObject with zero manual secret or policy boilerplate. K3s owns embedded etcd, Flannel VXLAN and NetworkPolicy, CoreDNS, and ServiceLB beneath Istio Ambient.</desc>
   <defs>
     <style>
-      text { font-family: "Avenir Next", "Segoe UI", sans-serif; fill: #f5f7f5; }
-      .title { font-size: 32px; font-weight: 650; }
-      .heading { font-size: 23px; font-weight: 650; }
-      .primary { font-size: 21px; font-weight: 600; }
-      .body { font-size: 20px; }
-      .small { font-size: 19px; }
-      .repo { font-size: 19px; }
-      .muted { fill: #b3bcb2; }
-      .blue { fill: #66da43; }
-      .teal { fill: #66da43; }
-      .amber { fill: #a2aea0; }
-      .rule { stroke: #2d382c; stroke-width: 1; }
-      .reconcile { fill: none; stroke: #66da43; stroke-width: 2; }
-      .bootstrap { fill: none; stroke: #a2aea0; stroke-width: 2; }
+      text { font-family: "Avenir Next", -apple-system, "Segoe UI", sans-serif; fill: #f5f7f5; }
+      .mono { font-family: "SFMono-Regular", ui-monospace, Menlo, Consolas, monospace; }
+      .title { font-size: 30px; font-weight: 700; letter-spacing: -0.3px; }
+      .subtitle { font-size: 17px; fill: #b3bcb2; }
+      .section { font-size: 20px; font-weight: 700; }
+      .card-head { font-size: 17px; font-weight: 650; }
+      .body { font-size: 15px; fill: #e6ece6; }
+      .muted { font-size: 14px; fill: #a6b2a5; }
+      .pill-text { font-size: 12px; font-weight: 600; }
+      .flow-label { font-size: 12.5px; font-weight: 600; }
+      .green { fill: #66da43; }
+      .sage { fill: #b4c0b2; }
+      .panel { fill: #0c120c; stroke: #243323; stroke-width: 1.5; }
+      .panel-rail { fill: #101210; stroke: #394038; stroke-width: 1.5; }
+      .panel-hero { fill: url(#green-grad); stroke: #66da43; stroke-width: 2; }
+      .panel-argo { fill: url(#argo-grad); stroke: #4b8838; stroke-width: 1.75; }
+      .card { fill: #0e150e; stroke: #283a27; stroke-width: 1.25; }
+      .chart-card { fill: #0b110b; stroke: #3b692e; stroke-width: 1.5; }
+      .rule { stroke: #222d21; stroke-width: 1; }
+      .flow-gitops { fill: none; stroke: #66da43; stroke-width: 2.25; stroke-linecap: round; stroke-linejoin: round; }
+      .flow-gitops-soft { fill: none; stroke: #4b8f36; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
+      .flow-boot { fill: none; stroke: #a2aea0; stroke-width: 2; stroke-dasharray: 6 4; stroke-linecap: round; stroke-linejoin: round; }
     </style>
-    <marker id="blue-arrow" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="8" markerHeight="8" orient="auto" markerUnits="userSpaceOnUse">
-      <path d="M 0 0 L 8 4 L 0 8 Z" fill="#66da43"/>
+    <linearGradient id="argo-grad" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#11240e"/>
+      <stop offset="100%" stop-color="#0b150a"/>
+    </linearGradient>
+    <linearGradient id="green-grad" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#0d1e0b"/>
+      <stop offset="100%" stop-color="#081207"/>
+    </linearGradient>
+    <marker id="arrow-green" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="8" markerHeight="8" orient="auto" markerUnits="userSpaceOnUse">
+      <path d="M 1 1.5 L 8.5 5 L 1 8.5 L 2.8 5 Z" fill="#66da43"/>
     </marker>
-    <marker id="amber-arrow" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="8" markerHeight="8" orient="auto" markerUnits="userSpaceOnUse">
-      <path d="M 0 0 L 8 4 L 0 8 Z" fill="#a2aea0"/>
+    <marker id="arrow-sage" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="8" markerHeight="8" orient="auto" markerUnits="userSpaceOnUse">
+      <path d="M 1 1.5 L 8.5 5 L 1 8.5 L 2.8 5 Z" fill="#a2aea0"/>
     </marker>
   </defs>
 
-  <rect width="1280" height="1320" fill="#000000"/>
-  <text class="title" x="40" y="54">K3s platform architecture</text>
-  <text class="body muted" x="40" y="88">Minimal imperative bootstrap. Kubernetes manifests first.</text>
+  <!-- Background -->
+  <rect width="1280" height="1260" fill="#000000"/>
 
-  <!-- Private bootstrap is a separate ownership rail, not an Argo application. -->
+  <!-- Header & Line Legend -->
+  <text class="title" x="40" y="52">K3s platform architecture</text>
+  <text class="subtitle" x="40" y="79">Minimal imperative bootstrap. Shared charts encapsulate OIDC, secrets &amp; backups.</text>
+
+  <g aria-label="Flow line legend" transform="translate(866, 28)">
+    <rect x="0" y="0" width="374" height="56" rx="8" fill="#0b100b" stroke="#222d21" stroke-width="1"/>
+    <circle cx="18" cy="19" r="3" fill="#66da43"/>
+    <path d="M 21 19 H 58" class="flow-gitops" marker-end="url(#arrow-green)"/>
+    <text class="muted" x="70" y="23">GitOps reconciliation &amp; chart flow</text>
+    <circle cx="18" cy="39" r="3" fill="#a2aea0"/>
+    <path d="M 21 39 H 58" class="flow-boot" marker-end="url(#arrow-sage)"/>
+    <text class="muted" x="70" y="43">Imperative bootstrap (outside Argo)</text>
+  </g>
+
+  <path d="M 40 102 H 1240" class="rule"/>
+
+  <!-- ==================== LEFT RAIL: BOOTSTRAP & K3S ==================== -->
   <g aria-label="Private Bootstrap repository and protected responsibilities">
-    <rect x="40" y="126" width="270" height="664" fill="#101210"/>
-    <path d="M 40 126 V 790" stroke="#a2aea0" stroke-width="4"/>
-    <text class="heading amber" x="60" y="158">Bootstrap</text>
-    <text class="small muted" x="207" y="158">private</text>
-    <text class="repo" x="60" y="188">k3s-on-omv-bootstrap</text>
-    <path d="M 60 209 H 290" class="rule"/>
+    <rect x="40" y="122" width="268" height="638" rx="10" class="panel-rail"/>
+    <rect x="40" y="122" width="5" height="638" rx="2.5" fill="#a2aea0"/>
 
-    <text class="primary" x="60" y="244">Host preparation</text>
-    <text class="body" x="60" y="273">Ansible</text>
-    <text class="body" x="60" y="303">Debian / OMV + K3s</text>
-    <text class="small" x="60" y="335">Initial Argo CD install</text>
-    <text class="small" x="60" y="363">Repository registration</text>
-    <path d="M 60 385 H 290" class="rule"/>
+    <text class="section sage" x="62" y="156">Bootstrap</text>
+    <rect x="230" y="138" width="60" height="22" rx="11" fill="#1e221e" stroke="#4b534a"/>
+    <text class="pill-text sage" x="260" y="153" text-anchor="middle">private</text>
+    <text class="mono muted" x="62" y="180">k3s-on-omv-bootstrap</text>
+    <path d="M 62 198 H 288" class="rule"/>
 
-    <text class="primary" x="60" y="420">Protected setup</text>
-    <text class="small" x="60" y="450">Create-once storage</text>
-    <text class="small" x="60" y="477">and seal keys</text>
-    <text class="small" x="60" y="512">OpenBao initialization</text>
-    <text class="small" x="60" y="542">Provider trust</text>
-    <text class="small" x="60" y="569">Human MFA</text>
-    <text class="small" x="60" y="597">Early DNS-01</text>
-    <text class="small" x="60" y="624">prerequisites</text>
-    <path d="M 60 642 H 290" class="rule"/>
+    <text class="card-head" x="62" y="226">Host preparation</text>
+    <text class="body" x="62" y="250">Ansible · Debian / OMV + K3s</text>
+    <text class="muted" x="62" y="273">Initial Argo CD install</text>
+    <text class="muted" x="62" y="294">Repository registration</text>
+    <path d="M 62 314 H 288" class="rule"/>
 
-    <text class="primary" x="60" y="672">Host backup custody</text>
-    <text class="small" x="60" y="701">rclone copy + check</text>
-    <text class="small" x="60" y="728">Protected credentials</text>
-    <text class="small amber" x="60" y="766">Outside Argo ownership</text>
-    <path d="M 310 335 H 343" class="bootstrap" marker-end="url(#amber-arrow)"/>
-    <path d="M 175 790 V 833" class="bootstrap" marker-end="url(#amber-arrow)"/>
-    <text class="small amber" x="193" y="818">prepares</text>
+    <text class="card-head" x="62" y="344">Protected setup</text>
+    <text class="body" x="62" y="370">Create-once seal &amp; disk keys</text>
+    <text class="body" x="62" y="396">OpenBao initialization</text>
+    <text class="body" x="62" y="422">Provider trust (ACL)</text>
+    <text class="body" x="62" y="448">Human MFA</text>
+    <text class="body" x="62" y="474">Early DNS-01 prerequisites</text>
+    <path d="M 62 496 H 288" class="rule"/>
+
+    <text class="card-head" x="62" y="526">Host backup custody</text>
+    <text class="mono body" x="62" y="552">rclone copy + check</text>
+    <text class="muted" x="62" y="575">Protected offsite credentials</text>
+    <text class="muted" x="62" y="596">Verified OMV mount guard</text>
+
+    <rect x="62" y="698" width="226" height="40" rx="6" fill="#181b18" stroke="#454d44"/>
+    <text class="pill-text sage" x="175" y="723" text-anchor="middle">Outside Argo CD ownership</text>
   </g>
 
-  <!-- These three repositories are Argo inputs; visibility is not ownership. -->
-  <g aria-label="Repositories consumed by Argo CD">
-    <path d="M 344 126 H 1240" stroke="#66da43" stroke-width="3"/>
-    <path d="M 638 143 V 231 M 938 143 V 231" class="rule"/>
+  <!-- Bootstrap -> K3s connector -->
+  <circle cx="174" cy="760" r="3.5" fill="#a2aea0"/>
+  <path d="M 174 763 V 822" class="flow-boot" marker-end="url(#arrow-sage)"/>
+  <rect x="184" y="778" width="78" height="22" rx="11" fill="#000000" stroke="#394038"/>
+  <text class="flow-label sage" x="223" y="793" text-anchor="middle">prepares</text>
 
-    <text class="heading teal" x="364" y="158">Infra</text>
-    <text class="small muted" x="433" y="158">public</text>
-    <text class="repo" x="364" y="188">k3s-on-omv-infra</text>
-    <text class="small muted" x="364" y="218">Platform definitions</text>
-
-    <text class="heading teal" x="664" y="158">Live</text>
-    <text class="small muted" x="729" y="158">private</text>
-    <text class="repo" x="664" y="188">k3s-on-omv-live</text>
-    <text class="small muted" x="664" y="218">Private values + resources</text>
-
-    <text class="heading teal" x="964" y="158">Apps</text>
-    <text class="small muted" x="1040" y="158">private</text>
-    <text class="repo" x="964" y="188">k3s-on-omv-apps</text>
-    <text class="small muted" x="964" y="218">Workloads + integrations</text>
-
-    <path d="M 490 236 V 269" class="reconcile" marker-end="url(#blue-arrow)"/>
-    <path d="M 790 236 V 269" class="reconcile" marker-end="url(#blue-arrow)"/>
-    <path d="M 1090 236 V 269" class="reconcile" marker-end="url(#blue-arrow)"/>
-  </g>
-
-  <g aria-label="Argo CD steady-state reconciliation">
-    <rect x="344" y="270" width="896" height="126" rx="4" fill="#101e0e" stroke="#3d6830"/>
-    <text class="blue" x="368" y="304" font-size="25" font-weight="650">Argo CD</text>
-    <text class="body blue" x="552" y="304">Steady-state reconciler</text>
-    <text class="body" x="368" y="336">Infra + app resources, with private Live values</text>
-    <text class="body" x="368" y="368">Infra acceptance precedes full Apps acceptance.</text>
-  </g>
-
-  <!-- A single comb expresses shared reconciliation without dependency edges. -->
-  <path d="M 360 396 V 1165" class="reconcile"/>
-  <path d="M 360 506 H 389" class="reconcile" marker-end="url(#blue-arrow)"/>
-  <path d="M 360 628 H 389" class="reconcile" marker-end="url(#blue-arrow)"/>
-  <path d="M 360 744 H 389" class="reconcile" marker-end="url(#blue-arrow)"/>
-  <path d="M 360 840 H 389" class="reconcile" marker-end="url(#blue-arrow)"/>
-  <path d="M 360 951 H 389" class="reconcile" marker-end="url(#blue-arrow)"/>
-  <path d="M 360 1057 H 389" class="reconcile" marker-end="url(#blue-arrow)"/>
-  <path d="M 360 1165 H 389" class="reconcile" marker-end="url(#blue-arrow)"/>
-  <text class="heading blue" x="394" y="432">GitOps-managed platform</text>
-
-  <g aria-label="Declarative platform lanes">
-    <path d="M 394 450 H 1240" stroke="#66da43" stroke-width="2"/>
-    <path d="M 394 562 H 1240 M 394 694 H 1240 M 394 794 H 1240 M 394 887 H 1240 M 394 1015 H 1240 M 394 1099 H 1240" class="rule"/>
-
-    <g aria-label="Traffic and certificates">
-      <text class="primary teal" x="404" y="483">Traffic</text>
-      <text class="primary teal" x="404" y="511">&amp; certificates</text>
-      <text class="primary" x="596" y="479">Istio Ambient + Gateway API</text>
-      <text class="body muted" x="596" y="508">base · istiod · CNI · ztunnel</text>
-      <text class="body" x="596" y="539">cert-manager: Let's Encrypt DNS-01 / Cloudflare</text>
-    </g>
-
-    <g aria-label="Secrets and identity">
-      <text class="primary teal" x="404" y="597">Secrets</text>
-      <text class="primary teal" x="404" y="625">&amp; identity</text>
-      <text class="primary" x="596" y="596">Crossplane + provider-vault configure OpenBao</text>
-      <text class="body muted" x="596" y="627">KV / database credentials / OIDC</text>
-      <text class="body" x="596" y="658">OpenBao → Vault Secrets Operator → scoped Secrets</text>
-    </g>
-
-    <g aria-label="Storage and databases">
-      <text class="primary teal" x="404" y="729">Storage &amp;</text>
-      <text class="primary teal" x="404" y="757">databases</text>
-      <text class="primary" x="596" y="729">Longhorn: encrypted block storage</text>
-      <text class="primary" x="596" y="762">CloudNativePG + Barman Cloud</text>
-    </g>
-
-    <g aria-label="Backup and restore controllers">
-      <text class="primary teal" x="404" y="828">Backup &amp;</text>
-      <text class="primary teal" x="404" y="856">restore</text>
-      <text class="primary" x="596" y="828">SMB CSI + K8up</text>
-      <text class="body" x="596" y="859">Retained repositories + restore validation</text>
-    </g>
-
-    <g aria-label="Observability and resource metrics with Alertmanager disabled in public defaults">
-      <text class="primary teal" x="404" y="922">Observability</text>
-      <text class="primary" x="596" y="922">kube-prometheus-stack + Metrics Server</text>
-      <text class="small" x="596" y="952">Prometheus / Grafana / kube-state-metrics / node-exporter</text>
-      <text class="small muted" x="596" y="983">Prometheus Operator CRDs; Alertmanager off in public defaults</text>
-    </g>
-
-    <g aria-label="Native Kubernetes admission">
-      <text class="primary teal" x="404" y="1051">Admission</text>
-      <text class="primary" x="596" y="1051">Native timezone + resource admission</text>
-      <text class="body muted" x="596" y="1081">Scoped defaults and workload policy</text>
-    </g>
-  </g>
-
+  <!-- K3s-owned services -->
   <g aria-label="Services owned by K3s, outside the Infra root">
-    <rect x="40" y="834" width="270" height="292" fill="#0d120d" stroke="#2d382c"/>
-    <text x="60" y="870" font-size="22" font-weight="650">K3s-owned services</text>
-    <text class="small muted" x="60" y="899">Outside the Infra root</text>
-    <text class="body" x="60" y="939">Embedded etcd</text>
-    <text class="body" x="60" y="972">Flannel VXLAN</text>
-    <text class="body" x="60" y="999">+ NetworkPolicy</text>
-    <text class="body" x="60" y="1032">CoreDNS</text>
-    <text class="body" x="60" y="1065">ServiceLB</text>
-    <text class="small muted" x="40" y="1169">K3s networking stays</text>
-    <text class="small muted" x="40" y="1197">beneath Istio Ambient.</text>
+    <rect x="40" y="828" width="268" height="356" rx="10" class="panel"/>
+    <text class="section" x="62" y="864">K3s-owned services</text>
+    <text class="muted" x="62" y="886">Outside the Infra root</text>
+    <path d="M 62 904 H 288" class="rule"/>
+
+    <rect x="62" y="920" width="226" height="36" rx="6" class="card"/>
+    <text class="body" x="76" y="943">Embedded etcd</text>
+
+    <rect x="62" y="966" width="226" height="44" rx="6" class="card"/>
+    <text class="body" x="76" y="986">Flannel VXLAN</text>
+    <text class="muted" x="76" y="1003">+ Kubernetes NetworkPolicy</text>
+
+    <rect x="62" y="1020" width="226" height="36" rx="6" class="card"/>
+    <text class="body" x="76" y="1043">CoreDNS</text>
+
+    <rect x="62" y="1066" width="226" height="36" rx="6" class="card"/>
+    <text class="body" x="76" y="1089">ServiceLB</text>
+
+    <text class="muted" x="62" y="1136">K3s networking stays cleanly</text>
+    <text class="muted" x="62" y="1156">beneath Istio Ambient.</text>
   </g>
 
-  <g aria-label="Application-owned consumers and identity prerequisites">
-    <rect x="394" y="1120" width="846" height="92" rx="4" fill="#0d120d" stroke="#3d6830"/>
-    <text class="heading" x="416" y="1155">Application consumers</text>
-    <text class="body" x="416" y="1187">Own routes, identity, database access and Secret references.</text>
-    <text class="small muted" x="394" y="1239">Apps identity prerequisites may reconcile before full Infra acceptance.</text>
+  <!-- Bootstrap -> Argo CD connector -->
+  <circle cx="308" cy="296" r="3.5" fill="#a2aea0"/>
+  <path d="M 311 296 H 370" class="flow-boot" marker-end="url(#arrow-sage)"/>
+  <text class="flow-label sage" x="340" y="286" text-anchor="middle">seeds</text>
+
+  <!-- ==================== TOP RIGHT: 3 GITOPS REPOS ==================== -->
+  <g aria-label="Repositories consumed by Argo CD">
+    <!-- Infra -->
+    <rect x="376" y="122" width="276" height="90" rx="8" class="panel"/>
+    <rect x="376" y="122" width="276" height="4" rx="2" fill="#66da43"/>
+    <text class="section green" x="394" y="153">Infra</text>
+    <rect x="580" y="136" width="56" height="22" rx="11" fill="#10240d" stroke="#3d6830"/>
+    <text class="pill-text green" x="608" y="151" text-anchor="middle">public</text>
+    <text class="mono body" x="394" y="177">k3s-on-omv-infra</text>
+    <text class="muted" x="394" y="198">Platform + shared charts</text>
+
+    <!-- Live -->
+    <rect x="670" y="122" width="276" height="90" rx="8" class="panel"/>
+    <rect x="670" y="122" width="276" height="4" rx="2" fill="#66da43"/>
+    <text class="section green" x="688" y="153">Live</text>
+    <rect x="870" y="136" width="60" height="22" rx="11" fill="#181e18" stroke="#3c4c3a"/>
+    <text class="pill-text sage" x="900" y="151" text-anchor="middle">private</text>
+    <text class="mono body" x="688" y="177">k3s-on-omv-live</text>
+    <text class="muted" x="688" y="198">Private values + overlays</text>
+
+    <!-- Apps -->
+    <rect x="964" y="122" width="276" height="90" rx="8" class="panel"/>
+    <rect x="964" y="122" width="276" height="4" rx="2" fill="#66da43"/>
+    <text class="section green" x="982" y="153">Apps</text>
+    <rect x="1164" y="136" width="60" height="22" rx="11" fill="#181e18" stroke="#3c4c3a"/>
+    <text class="pill-text sage" x="1194" y="151" text-anchor="middle">private</text>
+    <text class="mono body" x="982" y="177">k3s-on-omv-apps</text>
+    <text class="muted" x="982" y="198">Workloads + chart values</text>
+
+    <!-- Repo -> Argo CD arrows -->
+    <circle cx="514" cy="212" r="3" fill="#66da43"/>
+    <path d="M 514 215 V 248" class="flow-gitops" marker-end="url(#arrow-green)"/>
+
+    <circle cx="808" cy="212" r="3" fill="#66da43"/>
+    <path d="M 808 215 V 248" class="flow-gitops" marker-end="url(#arrow-green)"/>
+
+    <circle cx="1102" cy="212" r="3" fill="#66da43"/>
+    <path d="M 1102 215 V 248" class="flow-gitops" marker-end="url(#arrow-green)"/>
   </g>
 
-  <path d="M 40 1260 H 1240" class="rule"/>
-  <text class="small muted" x="40" y="1290">Ownership and reconciliation map; runtime acceptance is separate.</text>
+  <!-- ==================== ARGO CD RECONCILER ==================== -->
+  <g aria-label="Argo CD steady-state reconciliation">
+    <rect x="376" y="254" width="864" height="96" rx="10" class="panel-argo"/>
+    <text class="green" x="398" y="286" font-size="22" font-weight="700">Argo CD</text>
+    <rect x="498" y="268" width="174" height="24" rx="12" fill="#163112" stroke="#4d8a3b"/>
+    <text class="pill-text green" x="585" y="284" text-anchor="middle">Steady-state reconciler</text>
+    <text class="body" x="398" y="313">Reconciles Infra + Apps via multi-source charts and private Live values.</text>
+    <text class="muted" x="398" y="335">Sync-waves order CRDs, OpenBao policies, CAS=0 provisioners, VSO secrets, and autoInit hooks.</text>
+  </g>
+
+  <!-- ==================== CLEAN GITOPS SPINE (ARGO -> 3 LAYERS) ==================== -->
+  <!-- Spine trunk on x=352 with rounded elbows into the 3 distinct GitOps layers -->
+  <circle cx="394" cy="350" r="3.5" fill="#66da43"/>
+  <path d="M 394 353 V 370 Q 394 378 386 378 H 360 Q 352 378 352 386 V 1136 Q 352 1144 360 1144 H 370" class="flow-gitops" marker-end="url(#arrow-green)"/>
+  <!-- Branch 1: Platform stack -->
+  <path d="M 352 548 H 370" class="flow-gitops" marker-end="url(#arrow-green)"/>
+  <!-- Branch 2: Reusable integration charts -->
+  <path d="M 352 908 H 370" class="flow-gitops" marker-end="url(#arrow-green)"/>
+
+  <!-- ==================== LAYER 1: PLATFORM STACK (2x3 GRID) ==================== -->
+  <g aria-label="GitOps-managed platform lanes">
+    <rect x="376" y="388" width="864" height="346" rx="10" class="panel"/>
+    <text class="section green" x="398" y="420">GitOps-managed platform</text>
+    <text class="muted" x="658" y="420">Declarative controllers, mesh, secrets, storage &amp; observability</text>
+
+    <!-- Row 1, Col 1: Traffic & certificates -->
+    <rect x="396" y="438" width="404" height="88" rx="6" class="card"/>
+    <rect x="396" y="438" width="4" height="88" rx="2" fill="#66da43"/>
+    <text class="card-head green" x="414" y="463">Traffic &amp; certificates</text>
+    <text class="body" x="414" y="486">Istio Ambient + Gateway API · ztunnel</text>
+    <text class="muted" x="414" y="508">cert-manager: Let's Encrypt DNS-01 / Cloudflare</text>
+
+    <!-- Row 1, Col 2: Secrets & identity -->
+    <rect x="816" y="438" width="404" height="88" rx="6" class="card"/>
+    <rect x="816" y="438" width="4" height="88" rx="2" fill="#66da43"/>
+    <text class="card-head green" x="834" y="463">Secrets &amp; identity</text>
+    <text class="body" x="834" y="486">Crossplane + provider-vault → OpenBao</text>
+    <text class="muted" x="834" y="508">KV / DB / OIDC · VSO · CAS=0 · pod-scoped</text>
+
+    <!-- Row 2, Col 1: Storage & databases -->
+    <rect x="396" y="538" width="404" height="84" rx="6" class="card"/>
+    <rect x="396" y="538" width="4" height="84" rx="2" fill="#66da43"/>
+    <text class="card-head green" x="414" y="563">Storage &amp; databases</text>
+    <text class="body" x="414" y="586">Longhorn encrypted block storage</text>
+    <text class="muted" x="414" y="608">CloudNativePG (PostgreSQL 19) + Barman Cloud</text>
+
+    <!-- Row 2, Col 2: Backup & restore -->
+    <rect x="816" y="538" width="404" height="84" rx="6" class="card"/>
+    <rect x="816" y="538" width="4" height="84" rx="2" fill="#66da43"/>
+    <text class="card-head green" x="834" y="563">Backup &amp; restore</text>
+    <text class="body" x="834" y="586">SMB CSI · OpenBao Raft · PG restore checks</text>
+    <text class="muted" x="834" y="608">Per-app Restic SMB repos via charts/restic-backup</text>
+
+    <!-- Row 3, Col 1: Observability -->
+    <rect x="396" y="634" width="404" height="84" rx="6" class="card"/>
+    <rect x="396" y="634" width="4" height="84" rx="2" fill="#66da43"/>
+    <text class="card-head green" x="414" y="659">Observability</text>
+    <text class="body" x="414" y="682">kube-prometheus-stack + Metrics Server</text>
+    <text class="muted" x="414" y="704">Prometheus · Grafana · Alertmanager off by default</text>
+
+    <!-- Row 3, Col 2: Security & admission -->
+    <rect x="816" y="634" width="404" height="84" rx="6" class="card"/>
+    <rect x="816" y="634" width="4" height="84" rx="2" fill="#66da43"/>
+    <text class="card-head green" x="834" y="659">Security &amp; admission</text>
+    <text class="body" x="834" y="682">Kyverno · Tetragon · Trivy Operator</text>
+    <text class="muted" x="834" y="704">Native timezone + resource admission policies</text>
+  </g>
+
+  <!-- Subtle connector: Platform primitives support Reusable integration charts -->
+  <path d="M 808 734 V 768" class="flow-gitops-soft" marker-end="url(#arrow-green)"/>
+  <rect x="708" y="741" width="200" height="20" rx="10" fill="#000000" stroke="#2d4c25"/>
+  <text class="flow-label muted" x="808" y="755" text-anchor="middle">CRDs, Gateway &amp; OpenBao APIs</text>
+
+  <!-- ==================== LAYER 2: REUSABLE INTEGRATION CHARTS (HERO) ==================== -->
+  <g aria-label="Reusable integration charts encapsulating routes, OIDC, secrets, policies, and backups">
+    <rect x="376" y="776" width="864" height="264" rx="10" class="panel-hero"/>
+    <text class="section green" x="398" y="810">Reusable integration charts</text>
+    <rect x="688" y="791" width="218" height="24" rx="12" fill="#132b10" stroke="#4d8a3b"/>
+    <text class="mono pill-text green" x="797" y="807" text-anchor="middle">k3s-on-omv-infra/charts/</text>
+    <text class="muted" x="920" y="808">Encapsulate all app plumbing</text>
+
+    <!-- Card 1: web-access -->
+    <rect x="396" y="830" width="404" height="90" rx="8" class="chart-card"/>
+    <text class="mono card-head green" x="414" y="857">charts/web-access</text>
+    <text class="body" x="414" y="882">HTTPRoute · OIDC / PKCE / CORS</text>
+    <text class="mono muted" x="414" y="904">oauth2-proxy · CAS=0 · openbao/allow-*</text>
+
+    <!-- Card 2: restic-backup -->
+    <rect x="816" y="830" width="404" height="90" rx="8" class="chart-card"/>
+    <text class="mono card-head green" x="834" y="857">charts/restic-backup</text>
+    <text class="body" x="834" y="882">3-stage fail-closed backup, restore &amp; verify</text>
+    <text class="mono muted" x="834" y="904">CAS=0 pw + VSO · autoInit · openbao/allow-*</text>
+
+    <!-- Card 3: postgres-consumer -->
+    <rect x="396" y="932" width="404" height="90" rx="8" class="chart-card"/>
+    <text class="mono card-head green" x="414" y="959">charts/postgres-consumer</text>
+    <text class="body" x="414" y="984">CNPG role &amp; database ownership</text>
+    <text class="mono muted" x="414" y="1006">Dynamic OpenBao creds · isolated VSO Secret</text>
+
+    <!-- Card 4: openbao-secrets-helper -->
+    <rect x="816" y="932" width="404" height="90" rx="8" class="chart-card"/>
+    <text class="mono card-head green" x="834" y="959">charts/openbao-secrets-helper</text>
+    <text class="body" x="834" y="984">Shared ConfigMap (CAS=0 secret helper)</text>
+    <text class="mono muted" x="834" y="1006">Create-once custody for all provisioners</text>
+  </g>
+
+  <!-- Clear flow arrows: Reusable charts -> Application consumers -->
+  <circle cx="598" cy="1040" r="3" fill="#66da43"/>
+  <path d="M 598 1043 V 1096" class="flow-gitops" marker-end="url(#arrow-green)"/>
+
+  <circle cx="1018" cy="1040" r="3" fill="#66da43"/>
+  <path d="M 1018 1043 V 1096" class="flow-gitops" marker-end="url(#arrow-green)"/>
+
+  <rect x="698" y="1057" width="220" height="24" rx="12" fill="#000000" stroke="#4d8a3b"/>
+  <text class="mono flow-label green" x="808" y="1073" text-anchor="middle">composed via valuesObject</text>
+
+  <!-- ==================== LAYER 3: APPLICATION CONSUMERS ==================== -->
+  <g aria-label="Application consumers composing shared integration charts">
+    <rect x="376" y="1102" width="864" height="82" rx="10" class="panel"/>
+    <rect x="376" y="1102" width="5" height="82" rx="2.5" fill="#66da43"/>
+    <text class="section" x="398" y="1136">Application consumers</text>
+    <text class="muted" x="636" y="1136">Multi-source Argo CD Applications in Apps repo</text>
+    <text class="body" x="398" y="1164">Declare routes, OIDC, DB access &amp; backups via values — zero manual secret or policy boilerplate.</text>
+  </g>
+
+  <!-- Footer -->
+  <path d="M 40 1208 H 1240" class="rule"/>
+  <text class="muted" x="40" y="1236">Desired ownership and reconciliation map; runtime acceptance and failover validation remain separate operational checks.</text>
 </svg>
