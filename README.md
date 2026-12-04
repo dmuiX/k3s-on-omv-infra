@@ -22,14 +22,14 @@ Configuration follows a native-first order: upstream Helm chart values first, th
 [![Platform ownership and reconciliation: private Bootstrap prepares K3s and Argo CD; Infra, Live and Apps supply declarative platform and consumer resources.](docs/images/platform-architecture.svg)](docs/images/platform-architecture.svg)
 
 - **Networking:** Istio Ambient + Gateway API replaces packaged Traefik and integrates with K3s Flannel. CoreDNS and ServiceLB stay K3s-owned; Metrics Server is GitOps-managed via official chart.
-- **Secrets & Identity:** OpenBao provides KV v2, dynamic/static PostgreSQL credentials, and OIDC (no OpenBao PKI). Crossplane (`provider-vault`) manages OpenBao config declaratively; VSO syncs secrets into workloads.
+- **Secrets & Identity:** OpenBao provides KV v2, dynamic/static PostgreSQL credentials, and OIDC (no OpenBao PKI). Crossplane (`provider-vault`) manages OpenBao config declaratively; VSO syncs secrets into workloads, and [`charts/openbao-secrets-helper`](charts/openbao-secrets-helper/) provides shared create-once (`cas: 0`) provisioning. OpenBao API ingress is restricted to core platform namespaces on `04-openbao` plus pod-scoped `openbao/allow-*` `NetworkPolicy` resources rendered by each consumer/chart.
 
 ### Backup paths
 
-[![Backup paths: PostgreSQL, OpenBao and etcd use separate native R2 backups and host-side OMV copies; K8up and Prometheus snapshot backups stay on SMB/OMV.](docs/images/backup-architecture.svg)](docs/images/backup-architecture.svg)
+[![Backup paths: PostgreSQL, OpenBao and etcd use separate native R2 backups and host-side OMV copies; Restic SMB backups stay on OMV.](docs/images/backup-architecture.svg)](docs/images/backup-architecture.svg)
 
 - **PostgreSQL, OpenBao, and etcd** write native backups to Cloudflare R2 with local `rclone copy` mirrors on OMV.
-- **Prometheus TSDB** uses the reusable [`charts/restic-backup`](charts/restic-backup/) chart (`CronJob/prometheus-tsdb-backup`): a tokenless 3-stage Pod (`backup-and-restore` → isolated PromQL `verify` → `promote-and-prune`) writing to SMB/OMV without K8up CRDs or Kubernetes API privileges.
+- **Prometheus TSDB & workload PVCs** use the reusable [`charts/restic-backup`](charts/restic-backup/) chart: a tokenless 3-stage Pod (`backup-and-restore` → isolated `verify` → `promote-and-prune`) writing to per-app SMB/OMV PVCs, with opt-in per-app OpenBao VSO credentials + create-once (`cas: 0`) password provisioning and a default-on `autoInit` Sync-Hook (`restic init` only on empty mountpoints). Legacy K8up has been retired.
 - See [docs/backup-contract.md](docs/backup-contract.md) for destinations, retention, and recovery procedures.
 
 ## 📦 Platform components
@@ -39,14 +39,14 @@ Configuration follows a native-first order: upstream Helm chart values first, th
 | Reconciliation | [Argo CD](01-bootstrap/argocd-config/app.yml), [Infra root](infra.yml) | Chart-based self-management with `sync-wave` ordering |
 | Networking | [Istio](01-bootstrap/istio/app.yml), [Gateway](01-bootstrap/istio-gateway/app.yml) | Ambient mesh (2-replica HA `istiod` with `podAntiAffinity`) and Gateway API |
 | Certificates | [cert-manager](02-controllers/cert-manager/app.yml), [issuers](00-letsencrypt-dns01-issuer/app.yml), [DNS credentials](06-platform/letsencrypt-dns01-credentials/app.yml) | ACME DNS-01 wildcard certificates via Cloudflare |
-| Secrets & identity | [OpenBao](04-openbao/app.yml), [Crossplane](02-controllers/crossplane/app.yml), [provider-vault](03-provider-vault/app.yml), [VSO](02-controllers/vault-secrets-operator/app.yml) | Declarative OpenBao config and VSO-only secret delivery (agent injector disabled) |
+| Secrets & identity | [OpenBao](04-openbao/app.yml), [Crossplane](02-controllers/crossplane/app.yml), [provider-vault](03-provider-vault/app.yml), [VSO](02-controllers/vault-secrets-operator/app.yml) | Declarative OpenBao config, pod-scoped OpenBao ingress, and VSO-only secret delivery |
 | Block storage | [Longhorn](02-controllers/longhorn/app.yml), [late config](06-platform/longhorn-config/app.yml) | Encrypted storage classes and hardened UI/OIDC proxy via `charts/web-access` |
-| Databases | [CloudNativePG](02-controllers/cloudnative-pg/app.yml), [Barman Cloud](02-controllers/barman-cloud/app.yml), [PostgreSQL](07-k3s-postgres/app.yml) | 3-instance HA PostgreSQL with R2 WAL/base backups |
-| Backup & restore | [`charts/restic-backup`](charts/restic-backup/), [K8up](02-controllers/k8up/app.yml), [SMB CSI](02-controllers/csi-driver-smb/app.yml), [OpenBao snapshots](06-platform/openbao-backups/app.yml), [validation](08-backup-validation/app.yml) | Fail-closed exact-ID restore verification, Restic SMB backups, and restore-validation jobs |
+| Databases | [CloudNativePG](02-controllers/cloudnative-pg/app.yml), [Barman Cloud](02-controllers/barman-cloud/app.yml), [PostgreSQL](07-k3s-postgres/app.yml) | 3-instance HA PostgreSQL 19 with R2 WAL/base backups |
+| Backup & restore | [`charts/restic-backup`](charts/restic-backup/), [SMB CSI](02-controllers/csi-driver-smb/app.yml), [OpenBao snapshots](06-platform/openbao-backups/app.yml), [validation](08-backup-validation/app.yml) | Fail-closed exact-ID restore verification, per-app Restic SMB backups, and PostgreSQL restore validation |
 | Metrics & observability | [Metrics Server](01-bootstrap/metrics-server/app.yml), [Prometheus CRDs](01-bootstrap/prometheus-operator-crds/app.yml), [kube-prometheus-stack](09-kube-prometheus-stack/app.yml) | Resource metrics, 2-replica HA Prometheus, Grafana, and platform alerts (Alertmanager `replicas: 0`) |
 | Security & policy | [Trivy Operator](02-controllers/trivy-operator/app.yml), [Tetragon](02-controllers/tetragon/app.yml), [Kyverno](02-controllers/kyverno/app.yml) | In-cluster CVE/config scanning, eBPF runtime observability, and image/Cosign admission policies |
 | Admission defaults | [Timezone defaults](01-bootstrap/timezone-defaults/app.yml), [resource defaults](01-bootstrap/resource-defaults/app.yml) | Native Kubernetes Mutating/ValidatingAdmissionPolicies |
-| Shared integration charts | [`charts/web-access`](charts/web-access/), [`charts/postgres-consumer`](charts/postgres-consumer/), [`charts/restic-backup`](charts/restic-backup/), [credential helper](adapters/credential-custody/) | Reusable Gateway routes, OIDC/PKCE/CORS, proxy + NetworkPolicy, PostgreSQL consumers, and Restic backups |
+| Shared integration charts | [`charts/web-access`](charts/web-access/), [`charts/postgres-consumer`](charts/postgres-consumer/), [`charts/restic-backup`](charts/restic-backup/), [`charts/openbao-secrets-helper`](charts/openbao-secrets-helper/) | Reusable Gateway routes, OIDC/PKCE/CORS, proxy + pod-scoped OpenBao ingress, PostgreSQL consumers, Restic backups, and `cas: 0` secret provisioning |
 
 Chart versions live directly in the Application manifests (`app.yml`). Applications combine inline `helm.valuesObject` with private `$live` value files.
 
@@ -64,7 +64,7 @@ infra.yml                         Argo CD Infra root
 07-k3s-postgres/                  CloudNativePG PostgreSQL cluster
 08-backup-validation/             Automated restore-validation jobs
 09-kube-prometheus-stack/         Prometheus, Grafana, alerts, and TSDB backup CronJob
-charts/                           Reusable charts (web-access, postgres-consumer, restic-backup)
+charts/                           Reusable charts (web-access, postgres-consumer, restic-backup, openbao-secrets-helper)
 adapters/                         Small helpers for API gaps
 tests/                            Public fixtures, render, binary, and admission tests
 docs/                             Architecture decisions, runbooks, and notes
