@@ -191,6 +191,7 @@ class RepositoryWorkloads(unittest.TestCase):
             "openbao-backups",
             "openbao-config",
             "shutdown-pod-preview",
+            "job-retry-cleanup",
             "k3s-postgres",
             "backup-validation",
             "victoria-metrics",

@@ -92,6 +92,7 @@ See [tests/README.md](tests/README.md) for local commands and scope details.
 - [Reusable Restic backup chart (`charts/restic-backup`)](charts/restic-backup/README.md)
 - [Backup destinations & recovery contract](docs/backup-contract.md)
 - [Retired Prometheus stack cleanup](docs/prometheus-tsdb-backup-runbook.md#clean-up-retired-resources)
+- [Cluster-wide cleanup of failed retry Pods](06-platform/job-retry-cleanup/README.md)
 - [PostgreSQL WAL recovery](docs/postgresql-wal-recovery.md)
 - [Service credentials & custody](docs/service-credentials.md)
 - [Platform contracts](docs/platform-contracts.md) & [Compatibility](COMPATIBILITY.md)
