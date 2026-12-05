@@ -24,20 +24,19 @@ experimental setup was actually deployed and its exact objects still exist.
   port override are sufficient. Its default HA monitor selector selects only
   `openbao-active: "true"`; preserve that selector, service registration and
   leader changes. No custom ServiceMonitor, exporter, proxy or issuer is needed.
-- Rendering kube-prometheus-stack 92.10.1 with Infra values and the isolated Live
-  overlay yields Prometheus ServiceAccount `kube-prometheus-stack-prometheus`
-  in namespace `kube-prometheus-stack`. Prometheus Operator 0.94.1 supplies the
-  standard `app.kubernetes.io/name: prometheus` pod label via
-  [makeSelectorLabels](https://github.com/prometheus-operator/prometheus-operator/blob/v0.94.1/pkg/prometheus/server/operator.go)
-  and [StatefulSet label construction](https://github.com/prometheus-operator/prometheus-operator/blob/v0.94.1/pkg/prometheus/server/statefulset.go). Verify the actual
-  workload has both properties before rollout. Do not substitute the operator,
-  Grafana, default SA or a namespace-wide identity. Verify trust domain
+- The scraper is vmagent (VictoriaMetrics), not Prometheus: ServiceAccount
+  `vmagent-victoria-metrics` in namespace `victoria-metrics`, pod label
+  `app.kubernetes.io/name: vmagent`. These match the DENY principal in
+  `04-openbao/resources/authorization.yaml` and the NetworkPolicy peer in
+  `04-openbao/app.yml`. Verify the actual workload has both properties before
+  rollout. Do not substitute the operator, Grafana, default SA or a
+  namespace-wide identity. Verify trust domain
   `cluster.local`, Ambient enrollment on both workloads, supported ztunnel 1.31.2
   and no waypoint/interception bypass for this port. Future waypoint insertion
   changes the identity seen at destination and requires a separate policy review.
 - [Istio L4 policy](https://istio.io/latest/docs/ambient/usage/l4-policy/)
   supports `source.notPrincipals` and destination `ports`. The DENY rule matches
-  port 9101 and any identity other than the exact Prometheus principal. In
+  port 9101 and any identity other than the exact vmagent principal. In
   [ztunnel 1.31.2 matching](https://github.com/istio/ztunnel/blob/1.31.2/src/rbac.rs),
   an absent identity becomes an empty string and negative exact matching still
   succeeds: direct plaintext is denied, even from a correctly labeled pod.
@@ -45,7 +44,7 @@ experimental setup was actually deployed and its exact objects still exist.
   identities from this denial. No HTTP attributes, JWT conditions or waypoint
   are used. This DENY does not impose a new ALLOW default on API/Raft ports.
 - NetworkPolicy permits direct 9101 only from the monitoring namespace AND
-  Prometheus pod label in the same peer. It preserves API 8200, Raft 8201 and
+  vmagent pod label in the same peer. It preserves API 8200, Raft 8201 and
   shared HBONE 15008. HBONE can carry metrics from other admitted namespaces;
   only workload identity authorization closes that path. Host/admin access and
   local process compromise are not prevented by these pod-network policies.
@@ -70,23 +69,24 @@ experimental setup was actually deployed and its exact objects still exist.
    those explicitly without opening the listener or deleting the policy.
 3. In an approved test environment, verify identity denial on the protected port
    before production exposure. Then sync chart configuration/ports/NetworkPolicy
-   with the policy still installed. Chart update strategy is `OnDelete`: a config
-   sync alone does not restart OpenBao. Roll one standby at a time using the
-   normal approved HA maintenance procedure, waiting for unseal, Ready and Raft
-   peer recovery; transition the active member last. Do not restart all replicas
-   together, delete PVCs, or treat the PDB as protection against manual deletion.
+   with the policy still installed. Chart update strategy is `RollingUpdate`
+   (earlier plans assumed `OnDelete`): a config sync restarts the replicas by
+   itself, so run it only in the approved HA maintenance window. Watch each
+   replica for unseal, Ready and Raft peer recovery and pause the sync if one
+   does not recover. Do not restart all replicas together, delete PVCs, or treat
+   the PDB as protection against manual deletion.
    If there is an existing monitor, keep it on its old config until the native
    new endpoint is available; a staged monitor-only sync may avoid scrape gaps.
    For a first metrics installation, enable the monitor only after the endpoint
    and enforcement gates pass.
 4. Switch the native ServiceMonitor to named port `metrics`, without any
    authorization/Secret reference. Accept only after all of these are verified:
-   - both Prometheus replicas scrape the active Service on 9101 over Ambient;
+   - vmagent scrapes the active Service on 9101 over Ambient;
      force a controlled leader transition and observe recovery/expected metrics;
    - another SA in the monitoring namespace and an existing API-client namespace
-     cannot scrape through HBONE, including a pod spoofing the Prometheus label;
+     cannot scrape through HBONE, including a pod spoofing the vmagent label;
    - direct plaintext to pod/Service 9101 fails closed, including a source with
-     the allowed namespace/label, while the real Prometheus identity succeeds;
+     the allowed namespace/label, while the real vmagent identity succeeds;
    - API 8200 metrics returns 403 even with an otherwise authorized token;
      API/health/login/UI and Raft on their existing ports still work;
    - from the permitted identity, non-metrics 9101 paths (health, login, KV, UI)
