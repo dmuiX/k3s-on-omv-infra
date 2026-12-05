@@ -53,6 +53,7 @@ rules:
     resourceNames:
       - postgresql-restore-test
     verbs:
+      - get
       - delete
   - apiGroups:
       - ''

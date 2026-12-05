@@ -150,7 +150,7 @@ class RetentionManifestTest(unittest.TestCase):
                  and doc["metadata"]["name"] == "restore-validation")
         for resource, api_group, named_verbs in (
             ("clusters", "postgresql.cnpg.io", {"get", "delete"}),
-            ("objectstores", "barmancloud.cnpg.io", {"delete"}),
+            ("objectstores", "barmancloud.cnpg.io", {"get", "delete"}),
         ):
             with self.subTest(resource=resource):
                 rules = [rule for rule in role["rules"] if resource in rule["resources"] or "*" in rule["resources"]]
