@@ -199,7 +199,7 @@ class BootstrapOrderTest(unittest.TestCase):
                     for resource in yaml.safe_load_all(path.read_text()):
                         if isinstance(resource, dict):
                             self.assertNotEqual(resource.get('metadata', {}).get('namespace'),
-                                                'backup-validation', f'{name}: {path}')
+                                                'cloudnative-pg-restore-test', f'{name}: {path}')
 
     def test_validation_kustomization_includes_its_openbao_access(self):
         directory = ROOT / '08-backup-validation/resources'

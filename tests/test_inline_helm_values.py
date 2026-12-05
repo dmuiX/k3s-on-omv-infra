@@ -167,7 +167,7 @@ class InlineHelmValuesTest(unittest.TestCase):
             'trivy-operator': ('trivy-operator', ambient),
             'vault-secrets-operator': ('vault-secrets-operator', ambient),
             'openbao': ('openbao', ambient),
-            'backup-validation': ('backup-validation', ambient),
+            'cloudnative-pg-restore-test': ('backup-validation', ambient),
             'victoria-metrics': ('victoria-metrics', ambient),
             'victoria-logs': ('victoria-logs', ambient),
             'victoria-logs-collector': (

@@ -22,8 +22,8 @@ SPEC.loader.exec_module(VALIDATOR)
 
 CLOSED = "server closed the connection unexpectedly"
 SOURCE = "k3s-postgres-rw.cloudnative-pg.svc"
-CLUSTER = "/apis/postgresql.cnpg.io/v1/namespaces/backup-validation/clusters"
-STORE = "/apis/barmancloud.cnpg.io/v1/namespaces/backup-validation/objectstores"
+CLUSTER = "/apis/postgresql.cnpg.io/v1/namespaces/cloudnative-pg-restore-test/clusters"
+STORE = "/apis/barmancloud.cnpg.io/v1/namespaces/cloudnative-pg-restore-test/objectstores"
 STORE_PATH = f"{STORE}/postgresql-restore-test"
 CLUSTER_PATH = f"{CLUSTER}/postgresql-restore-test"
 SOURCE_STORE = "/apis/barmancloud.cnpg.io/v1/namespaces/cloudnative-pg/objectstores/k3s-postgres-backups"
@@ -187,7 +187,7 @@ class PostgreSQLRestoreStartupTest(unittest.TestCase):
     def test_verify_app_databases_checks_radar_read_only(self) -> None:
         self.connect.return_value = self.db
         self.cursor.fetchone.side_effect = [(2,), (500,), (10000,)]
-        result = VALIDATOR.verify_app_databases("postgresql-restore-test-rw.backup-validation.svc")
+        result = VALIDATOR.verify_app_databases("postgresql-restore-test-rw.cloudnative-pg-restore-test.svc")
         self.assertEqual(
             result["radar"],
             {
@@ -201,7 +201,7 @@ class PostgreSQLRestoreStartupTest(unittest.TestCase):
 
         self.cursor.fetchone.side_effect = [(2,), (500,), (0,)]
         with self.assertRaisesRegex(RuntimeError, "radar.*radar_timeline_events.*empty"):
-            VALIDATOR.verify_app_databases("postgresql-restore-test-rw.backup-validation.svc")
+            VALIDATOR.verify_app_databases("postgresql-restore-test-rw.cloudnative-pg-restore-test.svc")
 
     def test_later_source_connect_error_is_not_retried_but_markers_are_cleaned(
         self,
