@@ -16,7 +16,7 @@ CLEANUP = runpy.run_path(
 class JobRetryCleanupTest(unittest.TestCase):
     def test_only_the_failed_attempt_of_a_successful_job_can_be_deleted(self) -> None:
         jobs: dict[str, dict[str, Any]] = {}
-        pods = []
+        pods: list[dict[str, Any]] = []
         for name, condition in (
             ("recovered", "Complete"),
             ("terminal-failure", "Failed"),
