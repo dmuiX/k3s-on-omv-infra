@@ -1,0 +1,78 @@
+# Entscheidungen zum Cluster
+
+Hier stehen wesentliche Entscheidungen mit ihrem Warum und öffentlichen Belegen. Ein offener PR ist kein Nachweis für einen Rollout. Offene Fragen sind keine Beschlüsse.
+
+## Ablösung des alten Prometheus-Stacks
+
+**Entscheidung:** Den alten Prometheus- und Alertmanager-Stack durch VictoriaMetrics und VictoriaLogs ersetzen. Grafana wurde danach als zustandslose Dashboard-Instanz für beide ergänzt, ohne eigene PostgreSQL-Datenbank.
+
+**Warum:** Der alte Stack brauchte mehr RAM, Speicher und Pflege als nötig; seine E-Mail-Alerts wurden nicht aktiv genutzt. VictoriaMetrics erhält die PromQL-Schnittstelle für bestehende Verbraucher. Bereits erfasste Workload-Logs bleiben innerhalb der Aufbewahrungsfrist auch nach dem Löschen der Pods auffindbar.
+
+**Belege:**
+
+- [Ursprüngliche Begründung (#304)](https://github.com/dmuiX/k3s-on-omv-infra/issues/304)
+- Parallelbetrieb zur Einführung: [PR #307](https://github.com/dmuiX/k3s-on-omv-infra/pull/307), [Commit `aa990e5`](https://github.com/dmuiX/k3s-on-omv-infra/commit/aa990e551f2ddcd4d820ec4b125f0cc19ea26f74)
+- Ablösung: [PR #314](https://github.com/dmuiX/k3s-on-omv-infra/pull/314), [Commit `dbe78ef`](https://github.com/dmuiX/k3s-on-omv-infra/commit/dbe78ef92d8f2fdf5ea93bb2fadb55e4be388067)
+- Zustandsloses Grafana: [PR #315](https://github.com/dmuiX/k3s-on-omv-infra/pull/315), [Commit `f799641`](https://github.com/dmuiX/k3s-on-omv-infra/commit/f7996419373943d1c0bc479301daf22946d424f3)
+
+## Entscheidungen vom 5. Dezember 2026
+
+### Reste des alten Stacks gezielt aufräumen
+
+**Entscheidung:** Verwaiste Ressourcen einzeln nach Runbook prüfen und entfernen, statt das Pruning für die gesamte Infra-App einzuschalten. Das Runbook nimmt Datenbanken, PVCs, PVs, Backup-Repositories und aktive Restore-Tests aus. Der offene Collector-Fix ist davon getrennt: Er soll es CSI ermöglichen, zwei alte Prometheus-Volumes regulär auszuhängen und zu löschen, nachdem deren Claims bereits entfernt wurden.
+
+**Warum:** Beim Entfernen der alten Argo-CD-Application wurden nicht alle Ressourcen mitgelöscht. Der breite `/var/lib`-Mount des Collectors hielt die CSI-Staging-Mounts dieser beiden Volumes offen. Der Fix entfernt diesen Mount, ohne Logpfade oder Lesepositionen zu ändern oder das Aushängen zu erzwingen.
+
+**Belege:** Runbook [PR #325](https://github.com/dmuiX/k3s-on-omv-infra/pull/325), [Commit `0187fde`](https://github.com/dmuiX/k3s-on-omv-infra/commit/0187fdef18e8df94c12d4841c69ef3735815eeb3) · Collector-Fix [PR #330](https://github.com/dmuiX/k3s-on-omv-infra/pull/330).
+
+### Doppelte Scrapes an der Quelle stoppen
+
+**Entscheidung:** Die Scrape-Konfigurationen im alten Namespace von der Erkennung ausschließen und die entsprechenden Ziele über VictoriaMetrics erfassen. Für Istio ist der Ausschluss gemergt; für API-Server, CoreDNS und Kubelet ist die Umstellung im offenen Folge-PR. Beide PRs lassen historische Samples unverändert; der Umgang mit der früheren Überlappung bleibt offen.
+
+**Warum:** Alte und neue Konfigurationen erfassten dieselben Endpunkte parallel. Der Ausschluss betrifft alte Scrape-Objekte, nicht die Namespaces der Ziel-Workloads. Die Endpunkte wurden abgeglichen und cAdvisor behält seinen 10-Sekunden-Takt. Abfragen für CoreDNS und Kubelet müssen die nativen Labels verwenden.
+
+**Belege:** Istio [PR #324](https://github.com/dmuiX/k3s-on-omv-infra/pull/324), [Commit `265ed4e`](https://github.com/dmuiX/k3s-on-omv-infra/commit/265ed4e6b8945fd4874f15b72839424fb6503ad0) · API-Server, CoreDNS und Kubelet [PR #327](https://github.com/dmuiX/k3s-on-omv-infra/pull/327).
+
+### Metrikzugriff nur dort ändern, wo er scheitert
+
+**Entscheidung:** In den offenen Fixes nur den nativen API-Server-Scrape auf 32 MiB anheben und nur dem bestehenden `vmagent`-Peer den HBONE-Transport zum OpenBao-Metriklistener erlauben. Das globale Scrape-Limit sowie der Zugang zu OpenBao-API und Raft bleiben unverändert.
+
+**Warum:** Das alte Größenlimit war für eine API-Server-Antwort zu klein. Eine Begrenzung an der Quelle hätte Details in Histogrammen zusammengefasst; das gezielte Limit erhält Metriken und Labels. OpenBao-Metriken scheiterten dagegen am Mesh-Transport, nicht an fehlenden Zugangsdaten. Die API-Server-Korrektur behebt keinen zu großen Kubelet-Scrape.
+
+**Belege:** API-Server [PR #331](https://github.com/dmuiX/k3s-on-omv-infra/pull/331) · OpenBao [PR #329](https://github.com/dmuiX/k3s-on-omv-infra/pull/329).
+
+### Endgültige Job-Fehler und Fehlversuche getrennt behandeln
+
+**Entscheidung:** Der Grafana-Zähler zählt wie die zugehörige Tabelle nur endgültig fehlgeschlagene Jobs. Für Fehlversuche ist ein zentraler Cleanup vorgesehen: Kandidaten sind fehlgeschlagene Pods von später erfolgreichen Jobs, sofern die Jobs keine TTL haben und die übrigen Schutzbedingungen erfüllt sind. Jobs selbst werden nie gelöscht. Der offene PR liefert den CronJob zunächst suspendiert und ohne Löschrechte aus. Vorschau und Löschbetrieb werden separat freigegeben.
+
+**Warum:** Ein erfolgreicher Retry ist kein endgültiger Fehlschlag. Wiederholte Fehlversuche sind aber ein Signal. Vor der Freigabe zur Pod-Löschung müssen Exit-Code, Terminierungsgrund und Kubernetes-Events in VictoriaLogs auch ohne Pod auffindbar sein. Der Nachweis muss auch Collector-Ausfälle abdecken. Weder eine erfolgreiche Vorschau noch die konfigurierten 30 Tage Aufbewahrung belegen, dass die Daten ankommen.
+
+**Noch offen:** Wie Pod-Status und Events erfasst werden, ob die Zustellung bestätigt werden muss und welche Wartezeit vor der Löschung gilt.
+
+**Belege:** Grafana [PR #323](https://github.com/dmuiX/k3s-on-omv-infra/pull/323), [Commit `768c332`](https://github.com/dmuiX/k3s-on-omv-infra/commit/768c332550f1f9bb539debff15b7026d4cdcdd1e) · Cleanup [PR #326](https://github.com/dmuiX/k3s-on-omv-infra/pull/326) · Diagnose [Issue #337](https://github.com/dmuiX/k3s-on-omv-infra/issues/337).
+
+### Backups verständlich benennen und Restore-Tests isoliert halten
+
+**Entscheidung:** Neue Ressourcen nach ihrer Aufgabe benennen, Ausnahmen besprechen und bestehende Namen nicht nebenbei ändern. Ein eigener ServiceAccount folgt seinem Workload; bei einer dedizierten Rolle mit genau einem Binding und einem Empfänger stimmen Rollen- und Binding-Name überein. Der Namensentwurf hält auch die Standards für NetworkPolicies, VSO und Restic fest.
+
+Die Entwürfe trennen zwei Migrationen: zuerst `openbao-raft-backup` und `postgresql-backup-restore-test` als neue CronJob-Namen, ohne ServiceAccounts oder RBAC umzubenennen. Die alten Zeitpläne werden dafür angehalten und laufende Jobs abgewartet. Danach übernimmt der Namespace-PR den neuen CronJob-Namen von `main` und sieht `cloudnative-pg-restore-test` als eigenen Test-Namespace vor. Der Restore-Zeitplan dort bleibt bis zur Übergabe und Prüfung des bestehenden Backup-Mirrors suspendiert. Die Retention wird erst nach einem erfolgreichen planmäßigen Restore im neuen Namespace wieder aktiviert.
+
+**Warum:** Im Namen soll sichtbar sein, ob ein Job ein Backup schreibt oder einen Restore testet. Der Test-Namespace ist eine Berechtigungsgrenze: Der Test darf dort temporäre Datenbank- und Speicherressourcen anlegen und entfernen, ohne Schreibrechte im Produktions-Namespace zu bekommen. Backup-Ziele ändern sich nicht.
+
+**Belege:** Namensregeln [PR #328](https://github.com/dmuiX/k3s-on-omv-infra/pull/328) · CronJob-Namen [PR #332](https://github.com/dmuiX/k3s-on-omv-infra/pull/332) · Namespace [PR #333](https://github.com/dmuiX/k3s-on-omv-infra/pull/333).
+
+### Nur die tatsächlich geprüfte Restore-Abdeckung versprechen
+
+**Entscheidung:** Die Recovery-Doku soll die tatsächlichen Prüfungen nennen: Restore zum Zielzeitpunkt, Lesbarkeit der Radar-Datenbank und Katalogeinträge abgeschlossener Basisbackups im Spiegel. Die Status-Lease enthält das Ergebnis, drei Prüfflags und den Zeitpunkt der Erneuerung. Der offene Doku-PR ändert den Test selbst nicht.
+
+**Warum:** Der Validator prüft die Grafana-Datenbank nicht und hinterlegt weder Backup-ID noch WAL-Segmente in der Lease. Ein früher Fehler kann die vorige Erfolgs-Lease stehen lassen; das bleibt ein separater Codepunkt.
+
+**Beleg:** [PR #336](https://github.com/dmuiX/k3s-on-omv-infra/pull/336).
+
+### CI-Korrekturen von Cluster-Rollouts trennen
+
+**Entscheidung:** Veraltete Prometheus-Admission-Fälle aus der CI entfernen, die Prüfungen aktiver Workloads aber beibehalten. Den CI-Fix separat und vor den Backup-Rollouts liefern. Ein weiterer offener PR entfernt den veralteten Cross-Repo-Prüfer `verify-contracts.rb`; die aktiven Python-Suiten bleiben bestehen.
+
+**Warum:** Der Admission-Test versuchte, die Konfiguration des entfernten Stacks aus dem Repository zu laden, und brach bereits auf `main` ab. Beim Ruby-Prüfer waren die Inventare veraltet. CI prüfte nur seine Syntax; mit der Entfernung entfällt die Abdeckung, die es nur bei der Offline-Ausführung gab.
+
+**Belege:** Admission [PR #334](https://github.com/dmuiX/k3s-on-omv-infra/pull/334) · Ruby-Prüfer [PR #335](https://github.com/dmuiX/k3s-on-omv-infra/pull/335).
