@@ -46,7 +46,7 @@ class RemainingAPINetwork(unittest.TestCase):
         self.assertNotIn('ref', source)
         self.assertFalse((LIVE / source['path'] / 'kustomization.yaml').exists())
         policy = load(LIVE / source['path'] / 'api-network-policy.yaml')
-        self.assertEqual(policy['metadata']['namespace'], 'backup-validation')
+        self.assertEqual(policy['metadata']['namespace'], 'cloudnative-pg-restore-test')
         self.assertEqual(policy['spec'], {
             'podSelector': NON_RESTORE_TEST_PODS, 'policyTypes': ['Egress'], 'egress': api_rules()})
 
@@ -72,7 +72,7 @@ class RemainingAPINetwork(unittest.TestCase):
         labels = {'app.kubernetes.io/name': pod_labels['app.kubernetes.io/name']}
         policy, = (d for d in yaml.safe_load_all((root / 'network-policy.yaml').read_text())
                    if d['metadata']['name'] == 'allow-restore-validator-postgresql-hbone')
-        self.assertEqual(job['metadata']['namespace'], 'backup-validation')
+        self.assertEqual(job['metadata']['namespace'], 'cloudnative-pg-restore-test')
         self.assertEqual(policy['metadata']['namespace'], job['metadata']['namespace'])
         self.assertEqual(policy['spec'], {
             'podSelector': {'matchLabels': labels}, 'policyTypes': ['Egress'],
@@ -95,9 +95,9 @@ class RemainingAPINetwork(unittest.TestCase):
         job, = (d for d in docs if d['kind'] == 'CronJob' and d['metadata']['name'] == 'postgresql-backup-restore-test')
         labels = job['spec']['jobTemplate']['spec']['template']['metadata']['labels']
         self.assertLessEqual(validator['matchLabels'].items(), labels.items())
-        self.assertEqual(job['metadata']['namespace'], 'backup-validation')
+        self.assertEqual(job['metadata']['namespace'], 'cloudnative-pg-restore-test')
         policies = {d['metadata']['name']: d['spec'] for d in docs if d['kind'] == 'NetworkPolicy'
-                    and d['metadata']['namespace'] == 'backup-validation'}
+                    and d['metadata']['namespace'] == 'cloudnative-pg-restore-test'}
         self.assertEqual(policies.get('allow-restore-instance-ingress'), {
             'podSelector': restore, 'policyTypes': ['Ingress'], 'ingress': [
                 {'from': [operator], 'ports': tcp(8000, 15008)},
@@ -124,11 +124,15 @@ class RemainingAPINetwork(unittest.TestCase):
                 selector = NON_RESTORE_TEST_PODS if directory == 'backup-validation' else internal['spec']['podSelector']
                 self.assertEqual(external['spec'], {
                     'podSelector': selector,
-                    'policyTypes': ['Egress'], 'egress': [{'ports': tcp(443)}]})
-                # Additive policies: this deliberately permits EVERY destination
-                # on TCP 443, including API Service 443; exact API rules cannot
-                # restrict it. It does not grant API endpoint TCP 6443.
-                self.assertNotIn('to', external['spec']['egress'][0])
+                    'policyTypes': ['Egress'],
+                    'egress': [{
+                        'to': [{'ipBlock': {'cidr': '0.0.0.0/0', 'except': [
+                            '10.0.0.0/8', '172.16.0.0/12', '192.168.0.0/16',
+                            '169.254.0.0/16',
+                        ]}}],
+                        'ports': tcp(443),
+                    }],
+                })
                 for doc in infra_docs:
                     for rule in doc['spec'].get('egress', []):
                         if not rule.get('to'):

@@ -2,7 +2,7 @@ apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
   name: default-deny
-  namespace: backup-validation
+  namespace: cloudnative-pg-restore-test
 spec:
   podSelector: {}
   policyTypes:
@@ -13,7 +13,7 @@ apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
   name: allow-backup-validation-egress
-  namespace: backup-validation
+  namespace: cloudnative-pg-restore-test
 spec:
   podSelector: {}
   policyTypes:
@@ -51,7 +51,7 @@ apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
   name: allow-restore-validator-postgresql-hbone
-  namespace: backup-validation
+  namespace: cloudnative-pg-restore-test
 spec:
   podSelector:
     matchLabels:
@@ -75,7 +75,7 @@ apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
   name: allow-backup-validation-metrics
-  namespace: backup-validation
+  namespace: cloudnative-pg-restore-test
 spec:
   podSelector: {}
   policyTypes:
@@ -93,7 +93,7 @@ apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
   name: allow-restore-instance-ingress
-  namespace: backup-validation
+  namespace: cloudnative-pg-restore-test
 spec:
   podSelector:
     matchLabels:
@@ -131,7 +131,7 @@ apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
   name: allow-validator-to-restore-instance
-  namespace: backup-validation
+  namespace: cloudnative-pg-restore-test
 spec:
   podSelector:
     matchLabels:

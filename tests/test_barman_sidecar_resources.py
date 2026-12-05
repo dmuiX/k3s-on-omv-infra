@@ -124,15 +124,15 @@ class BarmanSidecarResourcesTest(unittest.TestCase):
             d for d in documents if d["kind"] == "CronJob"
             and d["metadata"]["name"] == "postgresql-backup-restore-test"
         ]
-        self.assertEqual(job["metadata"]["namespace"], "backup-validation")
-        self.assertIs(job["spec"]["suspend"], False, "Full sync can reopen the validator")
+        self.assertEqual(job["metadata"]["namespace"], "cloudnative-pg-restore-test")
+        self.assertIs(job["spec"]["suspend"], True, "Wait for the retained mirror to be rebound")
         pod = job["spec"]["jobTemplate"]["spec"]["template"]["spec"]
         (volume,) = [v for v in pod["volumes"] if v["name"] == "validator"]
         name = volume["configMap"]["name"]
         self.assertEqual(name, "postgresql-restore-test-script")
         (config,) = [
             d for d in documents if d["kind"] == "ConfigMap"
-            and d["metadata"]["namespace"] == "backup-validation"
+            and d["metadata"]["namespace"] == "cloudnative-pg-restore-test"
             and d["metadata"]["name"] == name
         ]
         script = repo.root / "08-backup-validation/resources/postgresql_restore_test.py"
