@@ -7,8 +7,7 @@ This document defines the supported procedures for **ad-hoc CloudNativePG backup
 The daily `postgresql-restore-validation` CronJob (`04:00 Europe/Berlin`, `backup-validation` namespace) verifies three independent properties against a disposable `postgresql-restore-test` cluster (`longhorn-single-node-delete`):
 
 1. **Point-in-time recovery (PITR)**: Restores to an exact `before`/`after` timestamp boundary and asserts only the `before` marker exists.
-2. **Application database readability (`k3s-on-omv.io/app-databases-verified=true`)**: Connects read-only (`default_transaction_read_only=on`) to both restored application databases on the isolated cluster and asserts non-empty schema/data:
-   - `grafana`: `migration_log`, `org`, `"user"`
+2. **Application database readability (`k3s-on-omv.io/app-databases-verified=true`)**: Connects read-only (`default_transaction_read_only=on`) to the restored `radar` database on the isolated cluster and asserts non-empty data:
    - `radar`: `radar_timeline_schema_migrations`, `radar_timeline_seen_resources`, `radar_timeline_events`
 3. **Local mirror completeness (`k3s-on-omv.io/omv-mirror-verified=true`)**: Confirms every `DONE` Barman base backup in the remote catalog is present on the local NAS mirror (`/omv`).
 
@@ -43,20 +42,20 @@ kubectl -n cloudnative-pg get backups.postgresql.cnpg.io -w
 Every completed R2 Barman base backup and WAL archive is continuously mirrored locally to the NAS (`postgresql-backup-mirror-validation` read-only mount / host path on the NAS) so both remote R2 and local NAS copies always exist. You can recover directly from the local mirror at any time (for example, for fast LAN restores, offline drills, or if remote S3/R2 is unavailable):
 
 ### Pre-Recovery Verification
-1. Inspect the local mirror directory on the NAS to confirm the desired `base/<backup_id>/backup.info` and corresponding `wals/` segments exist and match the last verified `postgresql-restore-status` Lease.
+1. Inspect the local mirror directory on the NAS to confirm the desired `base/<backup_id>/backup.info` and corresponding `wals/` segments exist. The `postgresql-restore-status` Lease records only the result, the three verification flags and the renew time, not a backup ID or WAL position; the validator's mirror check covers every completed (`DONE`) base backup.
 2. **Never** restore directly over live `k3s-postgres` PVCs. Always restore into an **isolated** cluster (or offline PostgreSQL container) first.
 
 ### Recovery Path
 1. **Option A — In-cluster isolated recovery via local S3-compatible endpoint (e.g., temporary MinIO/rclone S3 gateway serving the read-only NAS mirror)**:
    - Point a disposable CNPG `ObjectStore` + `Cluster` (`bootstrap.recovery.source`) at the local S3 endpoint serving the mirrored `k3s-postgres` prefix.
-   - Verify `grafana` and `radar` tables read-only before promoting or dumping data.
+   - Verify `radar` tables read-only before promoting or dumping data.
 2. **Option B — Offline host-level recovery using `barman-cloud-restore` / `tar` extraction**:
    - Extract the base backup tarball (`base/<backup_id>/data.tar.gz` + tablespaces if any) into a disposable data directory owned by `postgres:postgres` (`0700`).
    - Configure `restore_command` to copy WAL segments from the mirrored `wals/` directory (e.g., `gzip -dc /mirror/k3s-postgres/wals/%f.gz > %p`).
-   - Create `recovery.signal`, start an isolated PostgreSQL 18.7 instance, confirm `pg_is_in_recovery()` transitions to `false`, and verify `grafana` and `radar` schemas before any cutover.
+   - Create `recovery.signal`, start an isolated PostgreSQL 18.7 instance, confirm `pg_is_in_recovery()` transitions to `false`, and verify the `radar` schema before any cutover.
 
 ### Post-Recovery Acceptance Gate
-Before pointing live `grafana` or `radar` workloads at a recovered cluster, verify:
+Before pointing the live `radar` workload at a recovered cluster, verify:
 - All 3 production instances reach `streaming` replication with `0 B` lag (`pg_stat_replication` + `pg_replication_slots`).
-- `grafana` (`migration_log`, `org`, `"user"`) and `radar` (`radar_timeline_events`, `radar_timeline_seen_resources`) respond cleanly.
+- `radar` (`radar_timeline_events`, `radar_timeline_seen_resources`) responds cleanly.
 - A fresh base backup completes and `postgresql-restore-validation` returns `result=success`.
