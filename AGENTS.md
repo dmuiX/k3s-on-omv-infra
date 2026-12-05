@@ -1,6 +1,6 @@
 # Repo instructions
 
-Read this file before working in this repository. When delegating, give the agent the repo root and require it to read this file first. Find the owning `app.yml` and the closest current peer on `main`; check rendered names and references when a chart is involved. If peers disagree, use the defaults below for new objects and call out any unresolved naming choice in the PR. Do not normalize existing names as part of unrelated work.
+Read this file before working in this repository. When delegating, give the agent the repo root and require it to read this file first. Find the owning `app.yml` and the closest current peer on `main`; check rendered names and references when a chart is involved. Use the defaults below for new objects. Discuss departures from them before implementing them; do not normalize existing names as part of unrelated work.
 
 ## Ownership and layout
 
@@ -10,18 +10,22 @@ Read this file before working in this repository. When delegating, give the agen
 
 ## Naming defaults for new resources
 
-Use lowercase kebab-case for new authored identities. Use the same component stem where the identity is the same; give a distinct workload a name that says what it does.
+Use lowercase kebab-case for new authored identities. Keep predefined and upstream chart-generated names unless a separately approved integration change requires otherwise.
 
-| Resource | Preferred naming | Current examples |
+| Resource | Default for new objects | Example |
 | --- | --- | --- |
-| Argo Application, dedicated namespace, primary Helm release | `<component>` where each belongs to that component. Shared namespaces keep their own identity. | `grafana`, `victoria-metrics`; `k3s-postgres` deploys into `cloudnative-pg`. |
-| Shared chart release | `<component>-<purpose>`. Set explicit chart identity values where supported; release name is not necessarily the resource name. | Release `grafana-web-access` renders Secret `grafana-oidc-proxy`; backup release `victoria-metrics-backup`. |
-| Job/CronJob and its dedicated identity | `<component>-<operation>` when distinct from the Application. Reuse the runner stem for its Pod selector, ServiceAccount and dedicated RBAC instead of adding kind suffixes. | `openbao-snapshot`, `shutdown-pod-preview`, `k3s-postgres-manager-provisioner`. |
-| NetworkPolicy | `default-deny` for a namespace-wide deny in both directions, `default-deny-ingress` for ingress only; `allow-<workload>-<purpose>` for a scoped grant (omit the purpose for a combined workload policy). API-only egress uses `allow-<workload>-api`, normally in `api-network-policy.yaml`. | `allow-vmagent-ingress`, `allow-victoria-logs-collector-api`, `allow-grafana`. `shutdown-pod-preview-api` is an existing exception, not the default for new API grants. |
-| Secret producer and VSO reader | Use a purpose-based `*-provisioner` name for the producer; `*-vso` for new dedicated VSO reader identities. Name the delivered Secret for what it contains, not the controller that writes it. | `k3s-postgres-manager-provisioner`, `backup-validation-vso`, `postgresql-validation-r2`. |
-| Restic workload backup and repository | `<workload>-backup` for the CronJob/release; `<workload>-backup-repository` for a new repository claim. | `victoria-metrics-backup` and `victoria-metrics-backup-repository`. |
+| Argo Application, primary Helm release | `<component>`. For a shared chart release use `<component>-<purpose>` and set explicit chart identity values where supported. | `grafana`, `grafana-web-access` |
+| Namespace | `<component>` for a dedicated namespace. Shared namespaces keep their names; agree on exceptions before implementing them. | `victoria-metrics`; `k3s-postgres` in `cloudnative-pg` |
+| Job / CronJob | Name the concrete task. Include the system it acts on when that clarifies the task; do not repeat the namespace just for scoping. Leave generated Job names to the controller. | `encrypted-volume-trim`, `postgresql-backup-restore-test` |
+| Dedicated workload ServiceAccount | Use the `metadata.name` of the workload that uses it. Sharing an identity is a separate decision to discuss first; if approved, name it after the common task. | `shutdown-pod-preview` |
+| Role / ClusterRole and binding | Name the resource or task and capability: `-reader` for read-only, `-writer` for a bounded write purpose. Name combined lifecycle rights after the task. For a dedicated role, one binding, and one subject, give the binding the same name as its role. `roleRef.name` always references the actual role name. Discuss other cases before choosing names, including shared roles and multiple recipients in one scope. | `restore-validation-source-reader`; `restore-test-lifecycle` for a role and its single binding |
+| NetworkPolicy | For namespace-wide baselines, use `default-deny` for both directions or `default-deny-ingress` for ingress only. Use `allow-<workload>-<purpose>` for a scoped grant; omit the purpose for a combined workload policy. API-only egress uses `allow-<workload>-api`, normally in `api-network-policy.yaml`. | `allow-vmagent-ingress`, `allow-victoria-logs-collector-api` |
+| Credential provisioner Job | `<component>-<purpose>-provisioner`. | `k3s-postgres-manager-provisioner` |
+| Dedicated VSO identity | `<namespace>-<task>-vso` for `VaultAuth`, ServiceAccount, and the OpenBao auth role. Use `<namespace>-vso` when the namespace alone identifies the identity. `vaultAuthRef` references the actual `VaultAuth` name. Discuss any shared identity first. | `victoria-metrics-backup-vso`, `radar-vso` |
+| Secret synchronization | For a 1:1 sync, `VaultStaticSecret` or `VaultDynamicSecret` has the same `metadata.name` as its `spec.destination.name`. Name the Secret after what it contains, not with a `-vso` suffix. | `victoria-metrics-backup-password` |
+| Restic backup | `<workload>-backup` for the CronJob/release; `<workload>-backup-repository` for the repository PVC. | `victoria-metrics-backup`, `victoria-metrics-backup-repository` |
 
-**Existing identities are contracts.** Preserve namespaces, Helm releases, labels/selectors, Service DNS names, references, Secret/KV paths, and PVC/PV identities. An apparent naming cleanup can create a second object or orphan the old one when pruning is disabled. A rename requires its own reference inventory and migration plan.
+**Existing identities are contracts.** Keep existing names until a separate, reviewed migration proposes a rename and inventories its references. Keep workload identities unchanged during unrelated renames. Check for stale objects where pruning is disabled; preserve storage bindings and backup destinations rather than provisioning a replacement repository under a new name.
 
 ## Before review
 
