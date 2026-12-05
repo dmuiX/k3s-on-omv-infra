@@ -1,6 +1,7 @@
 """Check which failed Pods the cluster-wide cleanup would actually delete."""
 
 from datetime import UTC, datetime
+import io
 from pathlib import Path
 import runpy
 from typing import Any
@@ -8,12 +9,20 @@ import unittest
 from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[1]
-CLEANUP = runpy.run_path(
+MODULE = runpy.run_path(
     str(ROOT / "06-platform/job-retry-cleanup/resources/cleanup.py")
-)["cleanup"]
+)
+CLEANUP = MODULE["cleanup"]
 
 
 class JobRetryCleanupTest(unittest.TestCase):
+    def test_delete_mode_needs_the_exact_option(self) -> None:
+        with (
+            patch("sys.argv", ["cleanup.py", "--d"]),
+            patch("sys.stderr", io.StringIO()),
+            self.assertRaises(SystemExit),
+        ):
+            MODULE["main"]()
     def test_only_the_failed_attempt_of_a_successful_job_can_be_deleted(self) -> None:
         jobs: dict[str, dict[str, Any]] = {}
         pods: list[dict[str, Any]] = []
