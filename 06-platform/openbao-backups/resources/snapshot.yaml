@@ -8,7 +8,7 @@ automountServiceAccountToken: false
 apiVersion: batch/v1
 kind: CronJob
 metadata:
-  name: openbao-snapshot
+  name: openbao-raft-backup
   namespace: openbao
 spec:
   schedule: "17 2 * * *"
