@@ -9,7 +9,9 @@ Use these defaults for new objects and discuss exceptions before implementing th
 
 - **Infra** owns platform Applications, portable resources, and public chart
   values. **Live** owns site-specific peers, addresses, hostnames, and storage
-  overlays under `infra/<component>/`. **Apps** owns workload integrations;
+  overlays at the path the owning `app.yml` selects (read its
+  `directory.include`; `infra/<component>/` is the usual layout, not a rule).
+  **Apps** owns workload integrations;
   **Bootstrap** owns host setup. Follow [architecture and ownership](docs/architecture.md)
   before adding or moving a component.
 - Prefer upstream chart values, then native Kubernetes or existing operator
@@ -20,7 +22,8 @@ Use these defaults for new objects and discuss exceptions before implementing th
 - Put `app.yml` in the owning numbered phase at a depth selected by `infra.yml`.
   Keep `kustomization.yaml` in sync for the legacy wrapper and CI. The directory
   number does not set the sync wave. Keep the existing owner and prune policy
-  unless the change explicitly proposes a handoff.
+  unless the change explicitly proposes a handoff. A handoff does not exempt the
+  change from the prune allowlist; state any prune change explicitly.
 
 ## Naming defaults for new resources
 
