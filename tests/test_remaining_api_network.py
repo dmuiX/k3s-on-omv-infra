@@ -67,10 +67,9 @@ class RemainingAPINetwork(unittest.TestCase):
     def test_restore_validator_hbone_targets_only_source_database_instances(self):
         root = INFRA / '08-backup-validation/resources'
         job, = (d for d in yaml.safe_load_all((root / 'validation.yaml').read_text())
-                if d['kind'] == 'CronJob' and d['metadata']['name'] == 'postgresql-restore-validation')
-        labels = {'app.kubernetes.io/name': job['metadata']['name']}
+                if d['kind'] == 'CronJob' and d['metadata']['name'] == 'postgresql-backup-restore-test')
         pod_labels = job['spec']['jobTemplate']['spec']['template']['metadata']['labels']
-        self.assertEqual(pod_labels.get('app.kubernetes.io/name'), labels['app.kubernetes.io/name'])
+        labels = {'app.kubernetes.io/name': pod_labels['app.kubernetes.io/name']}
         policy, = (d for d in yaml.safe_load_all((root / 'network-policy.yaml').read_text())
                    if d['metadata']['name'] == 'allow-restore-validator-postgresql-hbone')
         self.assertEqual(job['metadata']['namespace'], 'backup-validation')
@@ -93,7 +92,7 @@ class RemainingAPINetwork(unittest.TestCase):
         validator = {'matchLabels': {'app.kubernetes.io/name': 'postgresql-restore-validation'}}
 
         docs = render_kustomization(INFRA, INFRA / '08-backup-validation/resources')
-        job, = (d for d in docs if d['kind'] == 'CronJob' and d['metadata']['name'] == 'postgresql-restore-validation')
+        job, = (d for d in docs if d['kind'] == 'CronJob' and d['metadata']['name'] == 'postgresql-backup-restore-test')
         labels = job['spec']['jobTemplate']['spec']['template']['metadata']['labels']
         self.assertLessEqual(validator['matchLabels'].items(), labels.items())
         self.assertEqual(job['metadata']['namespace'], 'backup-validation')

@@ -122,7 +122,7 @@ class BarmanSidecarResourcesTest(unittest.TestCase):
         documents = repo.render("backup-validation")
         (job,) = [
             d for d in documents if d["kind"] == "CronJob"
-            and d["metadata"]["name"] == "postgresql-restore-validation"
+            and d["metadata"]["name"] == "postgresql-backup-restore-test"
         ]
         self.assertEqual(job["metadata"]["namespace"], "backup-validation")
         self.assertIs(job["spec"]["suspend"], False, "Full sync can reopen the validator")

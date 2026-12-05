@@ -26,7 +26,7 @@ Get separate approval before executing any live deletion. Run the steps in order
    kubectl --context k3s-on-omv -n kube-prometheus-stack delete vaultdynamicsecret/grafana-db
    ```
 
-3. The two `pod-executor-namespaced` RoleBindings grant nothing after K8up's `ClusterRole/k8up-executor` was removed. On both bindings, confirm `roleRef` still targets that missing ClusterRole and the sole subject is the same namespace's `ServiceAccount/pod-executor`. The active `backup-validation/postgresql-restore-validation` CronJob uses `ServiceAccount/backup-validation` and separate RBAC. Leave that CronJob and its RBAC in place.
+3. The two `pod-executor-namespaced` RoleBindings grant nothing after K8up's `ClusterRole/k8up-executor` was removed. On both bindings, confirm `roleRef` still targets that missing ClusterRole and the sole subject is the same namespace's `ServiceAccount/pod-executor`. The active `backup-validation/postgresql-backup-restore-test` CronJob uses `ServiceAccount/backup-validation` and separate RBAC. Leave that CronJob and its RBAC in place.
 
    ```sh
    kubectl --context k3s-on-omv -n kube-prometheus-stack delete rolebinding/pod-executor-namespaced

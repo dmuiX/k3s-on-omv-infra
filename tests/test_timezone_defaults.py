@@ -475,10 +475,10 @@ class NativeTimezoneAdmissionTest(unittest.TestCase):
         self.assertEqual(
             found,
             {
-                ("backup-validation", "postgresql-restore-validation"),
+                ("backup-validation", "postgresql-backup-restore-test"),
                 ("cloudnative-pg", "postgresql-r2-backup-budget-preview"),
                 ("job-retry-cleanup", "job-retry-cleanup"),
-                ("openbao", "openbao-snapshot"),
+                ("openbao", "openbao-raft-backup"),
                 ("shutdown-pod-preview", "shutdown-pod-preview"),
             },
         )
