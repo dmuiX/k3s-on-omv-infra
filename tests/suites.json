@@ -67,7 +67,7 @@
       "OpenBaoMetricsTests.test_separate_native_listeners_and_ha_preserved",
       "OpenBaoMetricsTests.test_pinned_monitor_and_active_service_have_named_metrics_port",
       "OpenBaoMetricsTests.test_l4_deny_is_port_scoped_and_persistent_before_workload_sync",
-      "OpenBaoMetricsTests.test_direct_network_peer_and_shared_hbone_are_distinct",
+      "OpenBaoMetricsTests.test_vmagent_peer_has_metrics_and_hbone_only",
       "OpenBaoMetricsTests.test_prometheus_identity_from_exact_monitoring_chart_with_live_inputs",
       "OpenBaoMetricsTests.test_no_metrics_token_producers_or_provider_grants",
       "OpenBaoMetricsTests.test_rollout_documents_security_and_orphan_retirement_gates"

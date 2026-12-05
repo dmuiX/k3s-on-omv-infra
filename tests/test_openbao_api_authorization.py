@@ -46,6 +46,9 @@ class OpenBaoAPIAuthorizationTest(unittest.TestCase):
             self.assertRegex(principal, SPIFFE)
 
         allowed = set(principals)
+        self.assertNotIn(
+            "cluster.local/ns/victoria-metrics/sa/vmagent-victoria-metrics", allowed
+        )
         for required in (
             "cluster.local/ns/openbao/sa/openbao",
             "cluster.local/ns/openbao/sa/openbao-snapshot",

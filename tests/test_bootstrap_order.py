@@ -213,10 +213,14 @@ class BootstrapOrderTest(unittest.TestCase):
         policy = app['spec']['sources'][0]['helm']['valuesObject']['server']['networkPolicy']
         self.assertTrue(policy['enabled'])
         hbone = [r for r in policy['ingress'] if any(p['port'] == 15008 for p in r['ports'])]
-        self.assertEqual(len(hbone), 1)
         clients = next(r['from'] for r in policy['ingress'] if any('namespaceSelector' in p for p in r['from'])
                        and any(p['port'] == 8200 for p in r['ports']))
-        self.assertEqual(hbone[0]['from'], [{'podSelector': {}}, *clients])
+        vmagent = {'namespaceSelector': {'matchLabels': {'kubernetes.io/metadata.name': 'victoria-metrics'}},
+                   'podSelector': {'matchLabels': {'app.kubernetes.io/name': 'vmagent'}}}
+        self.assertCountEqual(hbone, [
+            {'from': [{'podSelector': {}}, *clients], 'ports': [{'protocol': 'TCP', 'port': 15008}]},
+            {'from': [vmagent], 'ports': [{'protocol': 'TCP', 'port': 9101}, {'protocol': 'TCP', 'port': 15008}]},
+        ])
         peers = [{'podSelector': {'matchLabels': {'app.kubernetes.io/name': 'openbao'}}}]
         egress = next(r for r in policy['egress'] if r.get('to') == peers)
         self.assertEqual({p['port'] for p in egress['ports']}, {8200, 8201, 15008})
