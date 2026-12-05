@@ -25,9 +25,11 @@ class PostgresAPINetwork(unittest.TestCase):
         # Reconstruct the published snapshot with the approved removals undone
         # (broad API egress moved to Live, kube-prometheus-stack retired).
         # This protects every other rule, including the separate ingress peers.
-        policy['spec']['ingress'][1]['from'][0]['namespaceSelector'][
+        peers = policy['spec']['ingress'][1]['from'][0]['namespaceSelector'][
             'matchExpressions'
-        ][0]['values'].insert(1, 'kube-prometheus-stack')
+        ][0]['values']
+        peers[peers.index('cloudnative-pg-restore-test')] = 'backup-validation'
+        peers.insert(1, 'kube-prometheus-stack')
         policy['spec']['egress'].append({'ports': [
             {'protocol': 'TCP', 'port': 443}, {'protocol': 'TCP', 'port': 6443}]})
         digest = hashlib.sha256(json.dumps(docs, sort_keys=True).encode()).hexdigest()

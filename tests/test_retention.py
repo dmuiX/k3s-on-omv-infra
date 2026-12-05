@@ -17,7 +17,8 @@ import yaml
 
 PATH = Path(__file__).parents[1] / "07-k3s-postgres/retention/retention.py"
 VALIDATOR = PATH.parents[2] / "08-backup-validation/resources/postgresql_restore_test.py"
-LEASE_PATH = "/apis/coordination.k8s.io/v1/namespaces/backup-validation/leases"
+RESTORE_NAMESPACE = "cloudnative-pg-restore-test"
+LEASE_PATH = f"/apis/coordination.k8s.io/v1/namespaces/{RESTORE_NAMESPACE}/leases"
 LEASE_NAME = "postgresql-restore-status"
 SPEC = spec_from_file_location("retention", PATH)
 MODULE = module_from_spec(SPEC)
@@ -51,7 +52,7 @@ class RetentionManifestTest(unittest.TestCase):
         spec.loader.exec_module(adapter)
         target = "2026-11-20T03:06:00Z"
         restore = adapter.validation_cluster(target)
-        self.assertEqual(restore["metadata"], {"namespace": "backup-validation", "name": "postgresql-restore-test"})
+        self.assertEqual(restore["metadata"], {"namespace": RESTORE_NAMESPACE, "name": "postgresql-restore-test"})
         self.assertEqual(restore["spec"]["storage"], {"size": "5Gi", "storageClass": "longhorn-single-node-delete"})
         self.assertEqual(restore["spec"]["inheritedMetadata"]["annotations"]["k8up.io/backup"], "false")
         self.assertEqual(restore["spec"]["bootstrap"]["recovery"]["recoveryTarget"], {"targetTime": target})
@@ -75,7 +76,7 @@ class RetentionManifestTest(unittest.TestCase):
         spec.loader.exec_module(adapter)
         legacy = {
             "metadata": {
-                "name": LEASE_NAME, "namespace": "backup-validation", "resourceVersion": "1234",
+                "name": LEASE_NAME, "namespace": RESTORE_NAMESPACE, "resourceVersion": "1234",
                 "annotations": {
                     "k3s-on-omv.io/result": "success", "k3s-on-omv.io/pitr-verified": "true",
                     "k3s-on-omv.io/omv-mirror-verified": "true",
@@ -101,7 +102,7 @@ class RetentionManifestTest(unittest.TestCase):
                     (call(named_path, "PUT", body) if current else call(LEASE_PATH, "POST", body)),
                 ])
                 self.assertEqual(body["metadata"]["name"], LEASE_NAME)
-                self.assertEqual(body["metadata"]["namespace"], "backup-validation")
+                self.assertEqual(body["metadata"]["namespace"], RESTORE_NAMESPACE)
                 self.assertEqual(body["metadata"].get("resourceVersion"), "1234" if current else None)
                 self.assertEqual(body["metadata"]["annotations"], {
                     "k3s-on-omv.io/result": result,
@@ -112,7 +113,7 @@ class RetentionManifestTest(unittest.TestCase):
                 self.assertEqual(body["spec"]["holderIdentity"], "postgresql-restore-test")
                 renewed = MODULE._parse_time(body["spec"]["renewTime"])
                 self.assertGreaterEqual(renewed, started)
-                with (patch.dict(MODULE.os.environ, RESTORE_LEASE_NAMESPACE="backup-validation",
+                with (patch.dict(MODULE.os.environ, RESTORE_LEASE_NAMESPACE=RESTORE_NAMESPACE,
                                  RESTORE_LEASE_NAME=LEASE_NAME,
                                  BASE_BACKUP_BUDGET_BYTES=str(MODULE.BUDGET)),
                       patch.object(MODULE.Path, "read_text", return_value="mock-token"),
@@ -145,11 +146,11 @@ class RetentionManifestTest(unittest.TestCase):
     def test_restore_validator_role_limits_existing_resources_to_its_own_name(self) -> None:
         documents = yaml.safe_load_all((VALIDATOR.parent / "validation.yaml").read_text())
         role, = (doc for doc in documents if doc["kind"] == "Role"
-                 and doc["metadata"]["namespace"] == "backup-validation"
+                 and doc["metadata"]["namespace"] == RESTORE_NAMESPACE
                  and doc["metadata"]["name"] == "restore-validation")
         for resource, api_group, named_verbs in (
             ("clusters", "postgresql.cnpg.io", {"get", "delete"}),
-            ("objectstores", "barmancloud.cnpg.io", {"delete"}),
+            ("objectstores", "barmancloud.cnpg.io", {"get", "delete"}),
         ):
             with self.subTest(resource=resource):
                 rules = [rule for rule in role["rules"] if resource in rule["resources"] or "*" in rule["resources"]]
@@ -208,7 +209,7 @@ class RetentionManifestTest(unittest.TestCase):
                 clone = adapter.validation_store(source, local_url)
                 self.assertEqual(source, baseline)
                 self.assertEqual(clone["metadata"], {
-                    "name": "postgresql-restore-test", "namespace": "backup-validation",
+                    "name": "postgresql-restore-test", "namespace": RESTORE_NAMESPACE,
                 })
                 self.assertEqual(clone["spec"]["instanceSidecarConfiguration"], {
                     **sidecar, "env": [extra_env],

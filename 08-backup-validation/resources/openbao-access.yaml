@@ -10,7 +10,7 @@ spec:
     boundServiceAccountNames:
       - backup-validation-vso
     boundServiceAccountNamespaces:
-      - backup-validation
+      - cloudnative-pg-restore-test
     tokenPolicies:
       - platform-r2-read
     tokenTtl: 900

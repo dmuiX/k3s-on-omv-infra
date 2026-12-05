@@ -10,6 +10,6 @@ generatorOptions:
   disableNameSuffixHash: true
 configMapGenerator:
   - name: postgresql-restore-test-script
-    namespace: backup-validation
+    namespace: cloudnative-pg-restore-test
     files:
       - postgresql_restore_test.py

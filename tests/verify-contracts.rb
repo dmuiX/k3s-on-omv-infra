@@ -709,7 +709,7 @@ class PlatformContractTest < Minitest::Test
     namespaces += shared_documents.map do |_path, doc|
       doc.dig('metadata', 'namespace') if doc['kind'] == 'NetworkPolicy' && doc.dig('metadata', 'name') == 'default-deny'
     end.compact
-    assert_equal %w[backup-validation cloudnative-pg openbao radar], namespaces.sort
+    assert_equal %w[cloudnative-pg cloudnative-pg-restore-test openbao radar], namespaces.sort
   end
 
   def test_official_smb_driver_and_dynamic_local_k8up_repositories
@@ -797,7 +797,7 @@ class PlatformContractTest < Minitest::Test
     ]
     static_secrets = credential_files.flat_map { |path| yaml_documents(path) }
       .select { |document| document["kind"] == "VaultStaticSecret" && document.dig("spec", "path") == "platform/r2" }
-    assert_equal %w[backup-validation cloudnative-pg kube-system openbao], static_secrets.map { |document| document.dig("metadata", "namespace") }.sort
+    assert_equal %w[cloudnative-pg cloudnative-pg-restore-test kube-system openbao], static_secrets.map { |document| document.dig("metadata", "namespace") }.sort
     assert_equal %w[etcd-s3-config-secret openbao-snapshot-r2 postgresql-r2-credentials postgresql-validation-r2], static_secrets.map { |document| document.dig("spec", "destination", "name") }.sort
     etcd_destination = static_secrets.find { |document| document.dig("metadata", "namespace") == "kube-system" }
     assert_equal "etcd.k3s.cattle.io/s3-config-secret", etcd_destination.dig("spec", "destination", "type")

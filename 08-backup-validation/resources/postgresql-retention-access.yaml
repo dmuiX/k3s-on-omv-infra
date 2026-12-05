@@ -4,7 +4,7 @@ apiVersion: rbac.authorization.k8s.io/v1
 kind: Role
 metadata:
   name: postgresql-size-retention
-  namespace: backup-validation
+  namespace: cloudnative-pg-restore-test
 rules:
   - apiGroups:
       - coordination.k8s.io
@@ -19,7 +19,7 @@ apiVersion: rbac.authorization.k8s.io/v1
 kind: RoleBinding
 metadata:
   name: postgresql-size-retention
-  namespace: backup-validation
+  namespace: cloudnative-pg-restore-test
 subjects:
   - kind: ServiceAccount
     name: postgresql-size-retention
