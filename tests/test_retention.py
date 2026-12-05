@@ -138,7 +138,7 @@ class RetentionManifestTest(unittest.TestCase):
     def test_restore_validator_pod_uses_runtime_default_seccomp(self):
         path = PATH.parents[2] / "08-backup-validation/resources/validation.yaml"
         job, = (doc for doc in yaml.safe_load_all(path.read_text())
-                if doc["kind"] == "CronJob" and doc["metadata"]["name"] == "postgresql-restore-validation")
+                if doc["kind"] == "CronJob" and doc["metadata"]["name"] == "postgresql-backup-restore-test")
         pod = job["spec"]["jobTemplate"]["spec"]["template"]["spec"]
         self.assertEqual(pod.get("securityContext", {}).get("seccompProfile"), {"type": "RuntimeDefault"})
 
@@ -168,7 +168,7 @@ class RetentionManifestTest(unittest.TestCase):
         self.assertEqual(keys, {"access-key-id", "secret-access-key", "region", "S3_ENDPOINT"})
         documents = list(yaml.safe_load_all((root / "validation.yaml").read_text()))
         job = next(doc for doc in documents
-                   if doc["metadata"]["name"] == "postgresql-restore-validation")
+                   if doc["metadata"]["name"] == "postgresql-backup-restore-test")
         container = job["spec"]["jobTemplate"]["spec"]["template"]["spec"]["containers"][0]
         self.assertNotIn("envFrom", container)
         refs = {env["name"]: env["valueFrom"]["secretKeyRef"]
