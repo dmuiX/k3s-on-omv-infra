@@ -145,7 +145,7 @@ def kube_request() -> Request:
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description=__doc__)
+    parser = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
     parser.add_argument(
         "--delete", action="store_true", help="Delete instead of previewing"
     )
