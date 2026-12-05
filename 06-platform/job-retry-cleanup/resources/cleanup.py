@@ -37,10 +37,12 @@ def eligible(job: Document, owner: Document, cutoff: datetime) -> bool:
         return False
     spec = job.get("spec", {})
     # Respect existing retention. An Indexed Job can succeed with failed indices
-    # that were not retried, so its overall success is not enough either.
+    # that were not retried, so its overall success is not enough either. A Job
+    # without completions is a work queue: a failed worker was not retried.
     if (
         spec.get("ttlSecondsAfterFinished") is not None
         or spec.get("completionMode") == "Indexed"
+        or spec.get("completions") is None
     ):
         return False
     status = job.get("status", {})
@@ -58,6 +60,9 @@ def cleanup(request: Request, cutoff: datetime, *, delete: bool) -> None:
     for pod in failed_pods(request):
         meta, status = pod["metadata"], pod["status"]
         if status.get("phase") != "Failed" or meta.get("deletionTimestamp"):
+            continue
+        # Deleting the Pod also deletes the claim of its ephemeral volumes.
+        if any("ephemeral" in v for v in pod.get("spec", {}).get("volumes", [])):
             continue
         # Termination messages in Pod status are not necessarily in shipped logs.
         if any(

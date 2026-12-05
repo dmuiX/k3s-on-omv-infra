@@ -24,14 +24,21 @@ class JobRetryCleanupTest(unittest.TestCase):
             ("replaced", "Complete"),
             ("with-retention", "Complete"),
             ("earlier-diagnostics", "Complete"),
+            ("work-queue", "Complete"),
+            ("ephemeral-volume", "Complete"),
         ):
             jobs[name] = {
                 "metadata": {"uid": name if name != "replaced" else "new-job-uid"},
-                "spec": (
-                    {"ttlSecondsAfterFinished": 86400}
-                    if name == "with-retention"
-                    else {}
-                ),
+                # The API server defaults completions to 1; only a work-queue
+                # Job keeps it unset, and its failed worker is not a retry.
+                "spec": {
+                    **({} if name == "work-queue" else {"completions": 1}),
+                    **(
+                        {"ttlSecondsAfterFinished": 86400}
+                        if name == "with-retention"
+                        else {}
+                    ),
+                },
                 "status": {
                     "conditions": (
                         [{"type": condition, "status": "True"}] if condition else []
@@ -59,10 +66,15 @@ class JobRetryCleanupTest(unittest.TestCase):
                     "status": {"phase": "Failed"},
                 }
             )
+        by_name = {pod["metadata"]["name"]: pod for pod in pods}
         # Evidence from an earlier container run must protect the Pod as well.
-        pods[-1]["status"]["containerStatuses"] = [
+        by_name["earlier-diagnostics-attempt"]["status"]["containerStatuses"] = [
             {"lastState": {"terminated": {"message": "earlier failure"}}}
         ]
+        # Deleting the Pod would also delete its own ephemeral volume claim.
+        by_name["ephemeral-volume-attempt"]["spec"] = {
+            "volumes": [{"name": "scratch", "ephemeral": {}}]
+        }
         deletes: list[tuple[str, dict[str, Any] | None]] = []
 
         def request(
