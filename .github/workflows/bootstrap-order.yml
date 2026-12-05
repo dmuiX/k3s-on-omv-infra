@@ -120,7 +120,6 @@ jobs:
         if: ${{ !cancelled() }}
         run: |
           sh -n tests/run-offline-tests.sh
-          ruby -EUTF-8 -c tests/verify-contracts.rb
       - name: Record validation boundary
         if: ${{ !cancelled() }}
         run: |

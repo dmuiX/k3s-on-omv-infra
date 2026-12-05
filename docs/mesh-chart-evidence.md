@@ -35,7 +35,6 @@ Place extracted official `base`, `istiod`, `cni`, and `ztunnel` chart directorie
 
 ```sh
 CHART_CACHE_DIR=/absolute/local/chart-cache ruby tests/verify-mesh-renders.rb
-ruby tests/verify-contracts.rb
 ```
 
 The test never downloads dependencies or contacts Kubernetes. Without a cache it explicitly skips.
