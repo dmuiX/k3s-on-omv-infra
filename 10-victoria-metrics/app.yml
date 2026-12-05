@@ -95,8 +95,14 @@ spec:
             port: '8429'
             replicaCount: 1
             selectAllByDefault: true
-            # The retired stack still has converted copies of the two Istio PodMonitors.
+            # Ignore converted monitors left behind in the retired stack's namespace.
             podScrapeNamespaceSelector:
+              matchExpressions:
+              - key: kubernetes.io/metadata.name
+                operator: NotIn
+                values:
+                - kube-prometheus-stack
+            serviceScrapeNamespaceSelector:
               matchExpressions:
               - key: kubernetes.io/metadata.name
                 operator: NotIn
@@ -175,6 +181,12 @@ spec:
             capabilities:
               drop:
               - ALL
+        kubelet:
+          vmScrapes:
+            cadvisor:
+              spec:
+                # Preserve the interval previously supplied by the retired ServiceScrape.
+                interval: 10s
         kubeControllerManager:
           enabled: false
         kubeScheduler:
