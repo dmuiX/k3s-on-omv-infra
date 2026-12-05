@@ -132,7 +132,7 @@ spec:
 apiVersion: batch/v1
 kind: CronJob
 metadata:
-  name: postgresql-restore-validation
+  name: postgresql-backup-restore-test
   namespace: backup-validation
 spec:
   suspend: false

@@ -4,7 +4,7 @@ This document defines the supported procedures for **ad-hoc CloudNativePG backup
 
 ## 1. Automated Verification Scope
 
-The daily `postgresql-restore-validation` CronJob (`04:00 Europe/Berlin`, `backup-validation` namespace) verifies three independent properties against a disposable `postgresql-restore-test` cluster (`longhorn-single-node-delete`):
+The daily `postgresql-backup-restore-test` CronJob (`04:00 Europe/Berlin`, `backup-validation` namespace) verifies three independent properties against a disposable `postgresql-restore-test` cluster (`longhorn-single-node-delete`):
 
 1. **Point-in-time recovery (PITR)**: Restores to an exact `before`/`after` timestamp boundary and asserts only the `before` marker exists.
 2. **Application database readability (`k3s-on-omv.io/app-databases-verified=true`)**: Connects read-only (`default_transaction_read_only=on`) to the restored `radar` database on the isolated cluster and asserts non-empty data:
@@ -33,7 +33,7 @@ kubectl -n cloudnative-pg get backups.postgresql.cnpg.io -w
 
 ### Interaction with Retention & Validation
 - Ad-hoc backups are written to the same `k3s-postgres-backups` Barman `ObjectStore` and follow the same retention window once superseded by newer completed backups.
-- `postgresql-restore-validation` continues to validate the latest completed base backup + WAL stream automatically; do not bypass scheduled validation after an ad-hoc backup.
+- `postgresql-backup-restore-test` continues to validate the latest completed base backup + WAL stream automatically; do not bypass scheduled validation after an ad-hoc backup.
 
 ---
 
@@ -58,4 +58,4 @@ Every completed R2 Barman base backup and WAL archive is continuously mirrored l
 Before pointing the live `radar` workload at a recovered cluster, verify:
 - All 3 production instances reach `streaming` replication with `0 B` lag (`pg_stat_replication` + `pg_replication_slots`).
 - `radar` (`radar_timeline_events`, `radar_timeline_seen_resources`) responds cleanly.
-- A fresh base backup completes and `postgresql-restore-validation` returns `result=success`.
+- A fresh base backup completes and `postgresql-backup-restore-test` returns `result=success`.

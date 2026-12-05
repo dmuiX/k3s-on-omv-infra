@@ -12,7 +12,7 @@ class RepositoryWorkloads(unittest.TestCase):
         from workload_contracts import Repository
 
         cases = (
-            ("openbao-backups", "openbao-snapshot", "CronJob"),
+            ("openbao-backups", "openbao-raft-backup", "CronJob"),
             ("k3s-postgres", "k3s-postgres-manager-provisioner", "Job"),
             ("longhorn-config", "longhorn-oidc-provisioner", "Job"),
         )
@@ -609,9 +609,9 @@ class RepositoryWorkloads(unittest.TestCase):
         self.assertEqual(
             {d["metadata"]["name"] for d in jobs},
             {
-                "openbao-snapshot",
+                "openbao-raft-backup",
                 "postgresql-r2-backup-budget-preview",
-                "postgresql-restore-validation",
+                "postgresql-backup-restore-test",
             },
         )
         for job in jobs:
