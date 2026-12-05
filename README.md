@@ -88,6 +88,7 @@ See [tests/README.md](tests/README.md) for local commands and scope details.
 ## 📚 Operational documentation
 
 - [Architecture & design decisions](docs/architecture.md)
+- [Cluster decision log](docs/decisions.md)
 - [Reusable Restic backup chart (`charts/restic-backup`)](charts/restic-backup/README.md)
 - [Backup destinations & recovery contract](docs/backup-contract.md)
 - [Retired Prometheus stack cleanup](docs/prometheus-tsdb-backup-runbook.md#clean-up-retired-resources)
