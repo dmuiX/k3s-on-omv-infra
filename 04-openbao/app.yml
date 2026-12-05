@@ -69,7 +69,7 @@ spec:
               ports:
               - protocol: TCP
                 port: 8200
-            # Direct traffic is constrained too; HBONE authorization is in authorization.yaml.
+            # Allow the metrics peer's Ambient tunnel; authorization.yaml still gates its inner port.
             - from:
               - namespaceSelector:
                   matchLabels:
@@ -80,6 +80,8 @@ spec:
               ports:
               - protocol: TCP
                 port: 9101
+              - protocol: TCP
+                port: 15008
             egress:
             - to:
               - namespaceSelector:
