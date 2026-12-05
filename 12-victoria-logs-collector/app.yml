@@ -17,6 +17,15 @@ spec:
     helm:
       releaseName: victoria-logs-collector
       valuesObject:
+        # Containerd logs are under /var/log. Mounting all of /var/lib pins kubelet CSI mounts.
+        defaultVolumes:
+        - name: varlog
+          hostPath:
+            path: /var/log
+        defaultVolumeMounts:
+        - name: varlog
+          mountPath: /var/log
+          readOnly: true
         collector:
           msgField:
           - message
