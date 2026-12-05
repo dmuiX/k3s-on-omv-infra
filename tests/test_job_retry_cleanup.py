@@ -23,6 +23,7 @@ class JobRetryCleanupTest(unittest.TestCase):
             ("still-retrying", None),
             ("replaced", "Complete"),
             ("with-retention", "Complete"),
+            ("earlier-diagnostics", "Complete"),
         ):
             jobs[name] = {
                 "metadata": {"uid": name if name != "replaced" else "new-job-uid"},
@@ -58,6 +59,10 @@ class JobRetryCleanupTest(unittest.TestCase):
                     "status": {"phase": "Failed"},
                 }
             )
+        # Evidence from an earlier container run must protect the Pod as well.
+        pods[-1]["status"]["containerStatuses"] = [
+            {"lastState": {"terminated": {"message": "earlier failure"}}}
+        ]
         deletes: list[tuple[str, dict[str, Any] | None]] = []
 
         def request(
