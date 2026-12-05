@@ -13,6 +13,7 @@ CAPPED_PROFILES = (
     ("argocd-config", "argo-cd", "redis.resources"),
     ("cert-manager", "cert-manager", "cainjector.resources"),
     ("cert-manager", "cert-manager", "webhook.resources"),
+    ("victoria-metrics", "victoria-metrics-k8s-stack", "kube-state-metrics.resources"),
     ("istio-core", "ztunnel", "resources"),
     ("crossplane", "crossplane", "resourcesRBACManager"),
 )
