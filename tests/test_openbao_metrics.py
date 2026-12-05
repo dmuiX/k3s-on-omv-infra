@@ -21,7 +21,8 @@ VMAGENT_PEER = {
     'podSelector': {'matchLabels': {'app.kubernetes.io/name': 'vmagent'}},
 }
 METRICS_INGRESS = {'from': [VMAGENT_PEER],
-                   'ports': [{'protocol': 'TCP', 'port': 9101}]}
+                   'ports': [{'protocol': 'TCP', 'port': 9101},
+                             {'protocol': 'TCP', 'port': 15008}]}
 
 
 class OpenBaoMetricsTests(unittest.TestCase):
@@ -121,13 +122,13 @@ class OpenBaoMetricsTests(unittest.TestCase):
                 denied = port == 9101 and principal not in source['notPrincipals']
                 self.assertEqual(denied, port == 9101 and principal not in METRICS_PRINCIPALS)
 
-    def test_direct_network_peer_and_shared_hbone_are_distinct(self):
+    def test_vmagent_peer_has_metrics_and_hbone_only(self):
         policy, = native.kind(self.docs, 'NetworkPolicy')
         ingress = policy['spec']['ingress']
         self.assertEqual([r for r in ingress if any(
             p['port'] == 9101 for p in r.get('ports', []))], [METRICS_INGRESS])
-        self.assertTrue(any(any(p['port'] == 15008 for p in r.get('ports', []))
-                            for r in ingress))
+        self.assertEqual([r for r in ingress if VMAGENT_PEER in r.get('from', [])],
+                         [METRICS_INGRESS])
         # Existing API/Raft ingress must still exist; full baseline lives next door.
         self.assertTrue(any(any(p['port'] == 8200 for p in r.get('ports', []))
                             for r in ingress))
@@ -167,8 +168,8 @@ class OpenBaoMetricsTests(unittest.TestCase):
             self.skipTest('requires sibling Bootstrap checkout or PLATFORM_BOOTSTRAP_REPO')
         text = policy.read_text()
         self.assertNotIn('openbao-metrics', text)
-        for path in ('sys/policies/acl/grafana-credentials',
-                     'auth/kubernetes/role/grafana-credentials'):
+        for path in ('sys/policies/acl/grafana-oidc-proxy-read',
+                     'auth/kubernetes/role/grafana-oidc-proxy'):
             self.assertIn('path "' + path + '"', text)
 
     def test_rollout_documents_security_and_orphan_retirement_gates(self):
