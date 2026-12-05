@@ -42,7 +42,7 @@ spec:
                   - openbao
                   - radar
                   - secobserve
-                  - backup-validation
+                  - cloudnative-pg-restore-test
       ports:
         - protocol: TCP
           port: 5432

@@ -4,14 +4,14 @@ This document defines the supported procedures for **ad-hoc CloudNativePG backup
 
 ## 1. Automated Verification Scope
 
-The daily `postgresql-backup-restore-test` CronJob (`04:00 Europe/Berlin`, `backup-validation` namespace) verifies three independent properties against a disposable `postgresql-restore-test` cluster (`longhorn-single-node-delete`):
+The daily `postgresql-backup-restore-test` CronJob (`04:00 Europe/Berlin`, `cloudnative-pg-restore-test` namespace after the [namespace cutover](backup-contract.md#postgresql-restore-namespace-cutover)) verifies three independent properties against a disposable `postgresql-restore-test` cluster (`longhorn-single-node-delete`):
 
 1. **Point-in-time recovery (PITR)**: Restores to an exact `before`/`after` timestamp boundary and asserts only the `before` marker exists.
 2. **Application database readability (`k3s-on-omv.io/app-databases-verified=true`)**: Connects read-only (`default_transaction_read_only=on`) to the restored `radar` database on the isolated cluster and asserts non-empty data:
    - `radar`: `radar_timeline_schema_migrations`, `radar_timeline_seen_resources`, `radar_timeline_events`
 3. **Local mirror completeness (`k3s-on-omv.io/omv-mirror-verified=true`)**: Confirms every `DONE` Barman base backup in the remote catalog is present on the local NAS mirror (`/omv`).
 
-> **Safety invariant:** `enableSuperuserAccess: true` is enabled **only** on the short-lived disposable `postgresql-restore-test` cluster in `backup-validation`, never on production `k3s-postgres`.
+> **Safety invariant:** `enableSuperuserAccess: true` is enabled **only** on the short-lived disposable `postgresql-restore-test` cluster in the restore-test namespace, never on production `k3s-postgres`.
 
 ---
 
@@ -42,7 +42,7 @@ kubectl -n cloudnative-pg get backups.postgresql.cnpg.io -w
 Every completed R2 Barman base backup and WAL archive is continuously mirrored locally to the NAS (`postgresql-backup-mirror-validation` read-only mount / host path on the NAS) so both remote R2 and local NAS copies always exist. You can recover directly from the local mirror at any time (for example, for fast LAN restores, offline drills, or if remote S3/R2 is unavailable):
 
 ### Pre-Recovery Verification
-1. Inspect the local mirror directory on the NAS to confirm the desired `base/<backup_id>/backup.info` and corresponding `wals/` segments exist. The `postgresql-restore-status` Lease records only the result, the three verification flags and the renew time, not a backup ID or WAL position; the validator's mirror check covers every completed (`DONE`) base backup.
+1. Inspect the local mirror directory on the NAS to confirm the desired `base/<backup_id>/backup.info` and corresponding `wals/` segments exist. After the namespace cutover, check the `cloudnative-pg-restore-test/postgresql-restore-status` Lease (do not use the retained old Lease as evidence); it records only the result, the three verification flags and the renew time, not a backup ID or WAL position, while the validator's mirror check covers every completed (`DONE`) base backup.
 2. **Never** restore directly over live `k3s-postgres` PVCs. Always restore into an **isolated** cluster (or offline PostgreSQL container) first.
 
 ### Recovery Path
