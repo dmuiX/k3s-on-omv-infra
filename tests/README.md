@@ -147,16 +147,12 @@ TIMEZONE_TEST_CONTAINER="$test_id" PYTHONDONTWRITEBYTECODE=1 \
 
 ## Native RAM-limit API checks
 
-The owned API job executes
-`test_memory_limits.NativeMemoryLimitApiTest` (three tests), without private
-inputs or Helm preparation in that job. It uses the guarded test API's actual
-Kubernetes strategic-merge engine and dry-run Pod admission: paired init RAM
-overrides are accepted, inheriting the smaller steady reloader default without
-an init limit is rejected, generated synthetic init image/args survive, and
-explicit requests/CPU caps stay unchanged across capped profiles. See
-[the profile and acceptance boundary](../docs/memory-limit-profile.md).
-No fixture image executes; no production context or actual Prometheus Operator
-is used. Native merge/admission is NOT full operator/runtime acceptance.
+The owned API job executes `test_memory_limits.NativeMemoryLimitApiTest`
+without private inputs or Helm preparation. It checks that actual Kubernetes
+dry-run Pod admission preserves the resource settings of active workload
+profiles. The old Prometheus reloader scenarios were retired with
+`kube-prometheus-stack`. No fixture image executes or uses production context.
+See [the profile and acceptance boundary](../docs/memory-limit-profile.md).
 
 ## Per-Application coverage
 

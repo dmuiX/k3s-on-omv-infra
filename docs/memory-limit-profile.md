@@ -81,11 +81,12 @@ Existing request regressions now preserve independent caps; Dex init selection
 uses zero requests in the render-only baseline instead of falling back to the
 newly capped Dex server. Historical request counterfactuals are NOT admitted Pods.
 
-The existing owned network-isolated K3s API job also verifies explicit requests
-are not defaulted up to limits, real Kubernetes strategic merge preserves init
-image/args, paired override is admitted, and inherited128Mi without init512Mi is
-rejected. It has no agents or image execution. This is native merge/API proof,
-NOT execution of Prometheus Operator or actual production startup.
+The owned network-isolated K3s API job verifies that resource settings survive
+admission for active profiles. It has no agents or image execution.
+While the Prometheus stack was active, it also verified that strategic merge
+preserved the reloader init image/args, that the paired override was admitted,
+and that inherited 128 MiB without the 512 MiB init cap was rejected. Those
+reloader checks were retired with the stack.
 
 Before merge/activation, separately accept normal GitOps lifecycle: startup/
 reconcile, mesh reconnect/load, Argo sync, Crossplane RBAC init and generated
