@@ -61,7 +61,8 @@ def cleanup(request: Request, cutoff: datetime, *, delete: bool) -> None:
             continue
         # Termination messages in Pod status are not necessarily in shipped logs.
         if any(
-            c.get("state", {}).get("terminated", {}).get("message")
+            c.get(field, {}).get("terminated", {}).get("message")
+            for field in ("state", "lastState")
             for key in (
                 "containerStatuses",
                 "initContainerStatuses",
