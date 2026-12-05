@@ -36,7 +36,7 @@ class NativeMemoryLimitApiTest(unittest.TestCase):
         # Exact owned-container/no-bind/no-network guard; never host kubeconfig.
         timezone.NativeTimezoneAdmissionTest.setUpClass()
 
-    def test_api_keeps_explicit_requests_and_existing_cpu_caps(self) -> None:
+    def test_api_preserves_resource_settings(self) -> None:
         repo = Repository()
         containers: list[Document] = []
         for index, (app, chart, path) in enumerate(CAPPED_PROFILES):

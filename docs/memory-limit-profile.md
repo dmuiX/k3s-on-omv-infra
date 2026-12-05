@@ -81,8 +81,8 @@ Existing request regressions now preserve independent caps; Dex init selection
 uses zero requests in the render-only baseline instead of falling back to the
 newly capped Dex server. Historical request counterfactuals are NOT admitted Pods.
 
-The owned network-isolated K3s API job verifies that explicit requests and CPU
-caps survive admission for active profiles. It has no agents or image execution.
+The owned network-isolated K3s API job verifies that resource settings survive
+admission for active profiles. It has no agents or image execution.
 While the Prometheus stack was active, it also verified that strategic merge
 preserved the reloader init image/args, that the paired override was admitted,
 and that inherited 128 MiB without the 512 MiB init cap was rejected. Those

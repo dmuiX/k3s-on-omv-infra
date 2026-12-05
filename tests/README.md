@@ -149,8 +149,8 @@ TIMEZONE_TEST_CONTAINER="$test_id" PYTHONDONTWRITEBYTECODE=1 \
 
 The owned API job executes `test_memory_limits.NativeMemoryLimitApiTest`
 without private inputs or Helm preparation. It checks that actual Kubernetes
-dry-run Pod admission preserves explicit requests and CPU caps from active
-workload profiles. The old Prometheus reloader scenarios were retired with
+dry-run Pod admission preserves the resource settings of active workload
+profiles. The old Prometheus reloader scenarios were retired with
 `kube-prometheus-stack`. No fixture image executes or uses production context.
 See [the profile and acceptance boundary](../docs/memory-limit-profile.md).
 
