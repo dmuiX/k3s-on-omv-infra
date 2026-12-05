@@ -181,6 +181,18 @@ spec:
           enabled: false
         kubeProxy:
           enabled: false
+        kubeApiServer:
+          vmScrape:
+            spec:
+              # Helm replaces endpoint lists; retain the chart's API server TLS and token settings.
+              endpoints:
+              - port: https
+                scheme: https
+                bearerTokenFile: /var/run/secrets/kubernetes.io/serviceaccount/token
+                tlsConfig:
+                  caFile: /var/run/secrets/kubernetes.io/serviceaccount/ca.crt
+                  serverName: kubernetes
+                max_scrape_size: '33554432' # 32 MiB
         kubeEtcd:
           enabled: false
         kube-state-metrics:
