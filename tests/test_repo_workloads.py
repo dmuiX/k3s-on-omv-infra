@@ -576,6 +576,27 @@ class RepositoryWorkloads(unittest.TestCase):
         self.assertEqual(vmsingle["spec"]["retentionPeriod"], "30d")
         vmagent = next(d for d in docs if d["kind"] == "VMAgent")
         self.assertTrue(vmagent["spec"]["selectAllByDefault"])
+        # The retired stack's converted monitors must not be scraped again.
+        retired = [
+            {
+                "key": "kubernetes.io/metadata.name",
+                "operator": "NotIn",
+                "values": ["kube-prometheus-stack"],
+            }
+        ]
+        for selector in (
+            "podScrapeNamespaceSelector",
+            "serviceScrapeNamespaceSelector",
+        ):
+            self.assertEqual(vmagent["spec"][selector], {"matchExpressions": retired})
+        # Native cAdvisor keeps the 10 s interval the retired ServiceScrape set.
+        cadvisor = next(
+            d
+            for d in docs
+            if d["kind"] == "VMNodeScrape"
+            and d["metadata"]["name"].endswith("-cadvisor")
+        )
+        self.assertEqual(cadvisor["spec"]["interval"], "10s")
         node_exporter = next(
             d
             for d in docs
