@@ -76,3 +76,21 @@ Die Entwürfe trennen zwei Migrationen: zuerst `openbao-raft-backup` und `postgr
 **Warum:** Der Admission-Test versuchte, die Konfiguration des entfernten Stacks aus dem Repository zu laden, und brach bereits auf `main` ab. Beim Ruby-Prüfer waren die Inventare veraltet. CI prüfte nur seine Syntax; mit der Entfernung entfällt die Abdeckung, die es nur bei der Offline-Ausführung gab.
 
 **Belege:** Admission [PR #334](https://github.com/dmuiX/k3s-on-omv-infra/pull/334) · Ruby-Prüfer [PR #335](https://github.com/dmuiX/k3s-on-omv-infra/pull/335).
+
+## Entscheidungen vom 6. Dezember 2026
+
+### Project-Bot-RSS-Zeitplan deklarativ über Helm steuern
+
+**Entscheidung:** Den RSS-Scan-Zeitplan von `project-bot` optional beim Pod-Start über Deployment-Konfiguration überschreiben und im Dashboard als schreibgeschützt sperren, statt nur einmalig per `customConfig.schedulesJson` zu seeden. Die App-Unterstützung ist gemergt; die strukturierten Helm-Chart-Values (`rssSchedule`) liegen im offenen Folge-PR. Bestehende Workflow-Schritte und Ausführungshistorie bleiben beim Übernehmen der Schedule-ID erhalten.
+
+**Warum:** Der bisherige Init-Seed griff nur bei leerem PVC, sodass spätere Zeitplan-Änderungen über Helm wirkungslos blieben. Mit dem deklarativen Override steuert GitOps Takt, Zeitzone und Aktivierung reproduzierbar ohne Image-Neubau, während manuelle Läufe und Historie im Dashboard nutzbar bleiben.
+
+**Belege:** App-Logik [project-bot PR #58](https://github.com/dmuiX/project-bot/pull/58), [Commit `72d1165`](https://github.com/dmuiX/project-bot/commit/72d11658ba6cda1988bcc9d0437646258ec2f2d2) · Helm-Values [project-bot PR #59](https://github.com/dmuiX/project-bot/pull/59).
+
+### Konsistente App-Snapshots für Project-Bot statt Live-PVC-Kopie
+
+**Entscheidung:** Für die spätere Anbindung von `project-bot` an `charts/restic-backup` stellt die App selbst einen zeitlich begrenzten Write-Pause-Snapshot (`POST /api/v1/backup/capture`) sowie ein Restore-Prüfkommando (`backup_capture.py verify`) bereit, statt das laufende PVC direkt zu sichern oder den Pod per `kubectl scale` anzuhalten. Die Umsetzung liegt im offenen PR; das Cluster-Onboarding über `charts/restic-backup` folgt danach.
+
+**Warum:** `project-bot` schreibt Zustand verteilt über mehrere Dateien (`projects/*.md` und `data/*.json`) ohne transaktionale Datenbank. Ein direktes PVC-Backup während eines laufenden RSS-Scans könnte beschädigtes JSON oder Mischzustände sichern. Der App-Snapshot vermeidet Kubernetes-API-Schreibrechte im Backup-CronJob (`automountServiceAccountToken: false`) und liefert gleichzeitig die Stage-2-Restore-Prüfung vor der Snapshot-Promotion.
+
+**Belege:** Anforderung [project-bot Issue #56](https://github.com/dmuiX/project-bot/issues/56) · Umsetzung [project-bot PR #60](https://github.com/dmuiX/project-bot/pull/60) · Backup-Muster [Issue #289](https://github.com/dmuiX/k3s-on-omv-infra/issues/289).
