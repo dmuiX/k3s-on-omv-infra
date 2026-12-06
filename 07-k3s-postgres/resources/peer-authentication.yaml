@@ -21,5 +21,5 @@ spec:
   mtls:
     mode: STRICT
   portLevelMtls:
-    9443:
+    "9443":
       mode: PERMISSIVE

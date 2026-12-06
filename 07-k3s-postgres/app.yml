@@ -18,9 +18,6 @@ spec:
     - repoURL: 'https://github.com/dmuiX/k3s-on-omv-infra.git'
       targetRevision: main
       path: charts/openbao-secrets-helper
-    - repoURL: 'https://github.com/dmuiX/k3s-on-omv-infra.git'
-      targetRevision: main
-      path: 07-k3s-postgres/retention
     - repoURL: 'https://github.com/dmuiX/k3s-on-omv-live.git'
       targetRevision: main
       path: infra/k3s-postgres

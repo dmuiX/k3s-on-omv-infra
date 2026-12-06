@@ -1,11 +1,14 @@
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
-namespace: cloudnative-pg
+resources:
+  - openbao-access.yaml
+  - snapshot.yaml
 generatorOptions:
   disableNameSuffixHash: true
   labels:
     app.kubernetes.io/managed-by: argocd
 configMapGenerator:
-  - name: postgresql-size-retention-adapter
+  - name: openbao-snapshot-adapter
+    namespace: openbao
     files:
-      - retention.py
+      - snapshot.py

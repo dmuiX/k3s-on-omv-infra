@@ -15,7 +15,7 @@ from uuid import UUID
 
 import yaml
 
-PATH = Path(__file__).parents[1] / "07-k3s-postgres/retention/retention.py"
+PATH = Path(__file__).parents[1] / "07-k3s-postgres/resources/retention.py"
 VALIDATOR = PATH.parents[2] / "08-backup-validation/resources/postgresql_restore_test.py"
 RESTORE_NAMESPACE = "cloudnative-pg-restore-test"
 LEASE_PATH = f"/apis/coordination.k8s.io/v1/namespaces/{RESTORE_NAMESPACE}/leases"
@@ -32,7 +32,7 @@ class RetentionManifestTest(unittest.TestCase):
         identities = {}
         for path in resources.glob("*.yaml"):
             for doc in yaml.safe_load_all(path.read_text()):
-                if not doc:
+                if not doc or doc.get("kind") == "Kustomization":
                     continue
                 metadata = doc["metadata"]
                 identity = (doc["apiVersion"], doc["kind"],

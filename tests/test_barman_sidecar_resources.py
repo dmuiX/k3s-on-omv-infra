@@ -31,7 +31,6 @@ class BarmanSidecarResourcesTest(unittest.TestCase):
                 for repo, path in (
                     (OWN_REPO, "07-k3s-postgres/resources"),
                     (OWN_REPO, "charts/openbao-secrets-helper"),
-                    (OWN_REPO, "07-k3s-postgres/retention"),
                     (LIVE_REPO, "infra/k3s-postgres"),
                 )
             ],

@@ -3,7 +3,7 @@ from datetime import datetime, timezone
 from importlib.util import module_from_spec, spec_from_file_location
 from pathlib import Path
 
-PATH = Path(__file__).parents[1] / "06-platform/openbao-backups/snapshot/snapshot.py"
+PATH = Path(__file__).parents[1] / "06-platform/openbao-backups/resources/snapshot.py"
 SPEC = spec_from_file_location("snapshot", PATH)
 MODULE = module_from_spec(SPEC)
 SPEC.loader.exec_module(MODULE)
