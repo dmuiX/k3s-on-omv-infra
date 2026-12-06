@@ -125,7 +125,7 @@ class BarmanSidecarResourcesTest(unittest.TestCase):
             and d["metadata"]["name"] == "postgresql-backup-restore-test"
         ]
         self.assertEqual(job["metadata"]["namespace"], "cloudnative-pg-restore-test")
-        self.assertIs(job["spec"]["suspend"], True, "Wait for the retained mirror to be rebound")
+        self.assertFalse(job["spec"].get("suspend", False))
         pod = job["spec"]["jobTemplate"]["spec"]["template"]["spec"]
         (volume,) = [v for v in pod["volumes"] if v["name"] == "validator"]
         name = volume["configMap"]["name"]

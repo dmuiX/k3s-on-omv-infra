@@ -136,8 +136,6 @@ metadata:
   name: postgresql-backup-restore-test
   namespace: cloudnative-pg-restore-test
 spec:
-  # Enable only after the retained mirror is rebound and restore access is ready.
-  suspend: true
   schedule: '0 4 * * *'
   concurrencyPolicy: Forbid
   successfulJobsHistoryLimit: 1
