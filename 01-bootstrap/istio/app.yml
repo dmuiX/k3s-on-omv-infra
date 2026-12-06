@@ -53,9 +53,10 @@ spec:
               - cookie
               - authorization
               - proxy-authorization
-              - x-forwarded-proto
-              - x-forwarded-host
-              - x-forwarded-uri
+              includeAdditionalHeadersInCheck:
+                X-Forwarded-Proto: "%REQ(:SCHEME)%"
+                X-Forwarded-Host: "%REQ(:AUTHORITY)%"
+                X-Forwarded-Uri: "%REQ(:PATH)%"
               headersToUpstreamOnAllow:
               - remote-user
               - remote-groups

@@ -11,7 +11,7 @@ import unittest
 import yaml
 
 ROOT = Path(__file__).resolve().parents[1]
-AUTHELIA_DIR = ROOT / "15-authelia"
+AUTHELIA_DIR = ROOT / "09-authelia"
 WEB_ACCESS = ROOT / "charts/web-access"
 DIGEST_RE = re.compile(r"@sha256:[0-9a-f]{64}$")
 
@@ -25,7 +25,7 @@ def load_docs(path: Path) -> list[dict[str, Any]]:
 class AutheliaAndExtAuthzContractsTest(unittest.TestCase):
     def test_authelia_application_and_ha_deployment_contracts(self) -> None:
         kustomization = yaml.safe_load((ROOT / "kustomization.yaml").read_text())
-        self.assertIn("15-authelia/app.yml", kustomization["resources"])
+        self.assertIn("09-authelia/app.yml", kustomization["resources"])
 
         app = yaml.safe_load((AUTHELIA_DIR / "app.yml").read_text())
         self.assertEqual(app["metadata"]["name"], "authelia")
@@ -72,6 +72,15 @@ class AutheliaAndExtAuthzContractsTest(unittest.TestCase):
         self.assertEqual(http_cfg["port"], 9091)
         self.assertEqual(http_cfg["pathPrefix"], "/api/authz/ext-authz/")
         self.assertIn("cookie", http_cfg["includeRequestHeadersInCheck"])
+        self.assertNotIn("x-forwarded-host", http_cfg["includeRequestHeadersInCheck"])
+        self.assertEqual(
+            http_cfg["includeAdditionalHeadersInCheck"],
+            {
+                "X-Forwarded-Proto": "%REQ(:SCHEME)%",
+                "X-Forwarded-Host": "%REQ(:AUTHORITY)%",
+                "X-Forwarded-Uri": "%REQ(:PATH)%",
+            },
+        )
         self.assertIn("remote-user", http_cfg["headersToUpstreamOnAllow"])
         self.assertIn("location", http_cfg["headersToDownstreamOnDeny"])
 
@@ -80,11 +89,17 @@ class AutheliaAndExtAuthzContractsTest(unittest.TestCase):
         )
         self.assertEqual(envoy_filter["kind"], "EnvoyFilter")
         self.assertEqual(envoy_filter["metadata"]["namespace"], "istio-gateway")
-        lua = envoy_filter["spec"]["configPatches"][0]["patch"]["value"][
-            "typed_config"
-        ]["default_source_code"]["inline_string"]
+        patches = envoy_filter["spec"]["configPatches"]
+        self.assertEqual(len(patches), 2)
+        pre_lua = patches[0]["patch"]["value"]["typed_config"]["default_source_code"][
+            "inline_string"
+        ]
+        self.assertIn("remote-user", pre_lua)
+        lua = patches[1]["patch"]["value"]["typed_config"]["default_source_code"][
+            "inline_string"
+        ]
         self.assertIn("authelia_session=", lua)
-        self.assertIn("origin_host ~= authority", lua)
+        self.assertIn("o_host ~= authority", lua)
 
     def test_postgres_allowlists_include_authelia(self) -> None:
         conn = yaml.safe_load(
@@ -139,13 +154,13 @@ class AutheliaAndExtAuthzContractsTest(unittest.TestCase):
         docs = [d for d in yaml.safe_load_all(proc.stdout) if isinstance(d, dict)]
         by_key = {(d["kind"], d["metadata"]["name"]): d for d in docs}
 
-        custom = by_key["AuthorizationPolicy", "sample-ui-ext-authz"]
+        custom = by_key["AuthorizationPolicy", "sample-sample-ui-ext-authz"]
         self.assertEqual(custom["metadata"]["namespace"], "istio-gateway")
         self.assertEqual(custom["spec"]["action"], "CUSTOM")
         self.assertEqual(custom["spec"]["provider"]["name"], "authelia")
         self.assertEqual(
             custom["spec"]["rules"][0]["to"][0]["operation"]["hosts"],
-            ["sample.example.invalid"],
+            ["sample.example.invalid", "sample.example.invalid:*"],
         )
 
         guard = by_key["AuthorizationPolicy", "sample-ui-gateway-only"]
@@ -171,6 +186,49 @@ class AutheliaAndExtAuthzContractsTest(unittest.TestCase):
         )
         self.assertNotEqual(bad.returncode, 0)
         self.assertIn("mutually exclusive", bad.stderr)
+
+    def test_authelia_provisioner_executes_against_helper(self) -> None:
+        docs = load_docs(AUTHELIA_DIR / "resources/provision-credentials.yaml")
+        (cm,) = [d for d in docs if d["kind"] == "ConfigMap"]
+        script = cm["data"]["provision.py"]
+        helper_src = (
+            ROOT / "charts/openbao-secrets-helper/files/openbao_secrets_helper.py"
+        ).read_text()
+        ns: dict[str, Any] = {}
+        exec(compile(helper_src, "openbao_secrets_helper.py", "exec"), ns)
+        written: dict[str, dict[str, str]] = {}
+
+        def fake_ensure(
+            _token: str,
+            path: str,
+            factory: Any,
+            validator: Any,
+        ) -> None:
+            data = factory()
+            validator(data)
+            written[path] = data
+
+        mod_ns: dict[str, Any] = {
+            "__name__": "test_provision",
+            "ensure": fake_ensure,
+            "fields": ns["fields"],
+            "login": lambda _role: "fake-token",
+            "random_value": ns["random_value"],
+            "run": lambda fn: fn(),
+        }
+        # Strip helper import lines so we exercise the exact provisioner body.
+        body = "\n".join(
+            line
+            for line in script.splitlines()
+            if "openbao_secrets_helper" not in line and 'sys.path.insert' not in line
+        )
+        exec(compile(body, "provision.py", "exec"), mod_ns)
+        mod_ns["main"]()
+        self.assertIn("authelia/core", written)
+        self.assertEqual(
+            set(written["authelia/core"]),
+            {"jwt_secret", "session_secret", "storage_encryption_key"},
+        )
 
 
 if __name__ == "__main__":

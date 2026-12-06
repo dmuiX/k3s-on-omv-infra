@@ -10,7 +10,7 @@ from typing import Any
 import yaml
 
 ROOT = Path(__file__).resolve().parents[1]
-VALKEY_DIR = ROOT / "14-valkey"
+VALKEY_DIR = ROOT / "08-valkey"
 DIGEST_RE = re.compile(r"@sha256:[0-9a-f]{64}$")
 
 
@@ -23,7 +23,7 @@ def load_docs(path: Path) -> list[dict[str, Any]]:
 class ValkeyContractsTest(unittest.TestCase):
     def test_application_registered_with_restricted_ambient_namespace(self) -> None:
         kustomization = yaml.safe_load((ROOT / "kustomization.yaml").read_text())
-        self.assertIn("14-valkey/app.yml", kustomization["resources"])
+        self.assertIn("08-valkey/app.yml", kustomization["resources"])
 
         app = yaml.safe_load((VALKEY_DIR / "app.yml").read_text())
         self.assertEqual(app["metadata"]["name"], "valkey")
@@ -32,7 +32,7 @@ class ValkeyContractsTest(unittest.TestCase):
         self.assertEqual(labels["istio.io/dataplane-mode"], "ambient")
         self.assertEqual(labels["pod-security.kubernetes.io/enforce"], "restricted")
         source_paths = [s.get("path") for s in app["spec"]["sources"]]
-        self.assertIn("14-valkey/resources", source_paths)
+        self.assertIn("08-valkey/resources", source_paths)
         self.assertIn("charts/openbao-secrets-helper", source_paths)
 
     def test_deployment_is_pinned_restricted_and_cache_only(self) -> None:

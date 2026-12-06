@@ -99,6 +99,7 @@ jobs:
                  tests/test_tetragon.py
                  tests/test_trivy_operator.py tests/test_kyverno.py
                  tests/test_openbao_api_authorization.py tests/test_restic_backup.py
+                 tests/test_authelia.py tests/test_valkey.py
                  tests/test_web_access.py
                  tests/test_workflow_security.py
                  .github/scripts/image_sbom_scan.py
