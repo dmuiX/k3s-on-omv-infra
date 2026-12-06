@@ -1,0 +1,14 @@
+postgresConsumer:
+  enabled: true
+  name: authelia
+  databaseName: authelia
+  username: authelia
+  roleDisplayName: Authelia
+  databaseNamespace: cloudnative-pg
+  clusterName: k3s-postgres
+  providerConfigRef: openbao
+  vaultAuthRef: authelia-vso
+  secretName: authelia-db
+  deploymentName: authelia
+  credentialFormat: split
+  host: k3s-postgres-rw.cloudnative-pg.svc

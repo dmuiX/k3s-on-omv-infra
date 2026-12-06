@@ -1,0 +1,179 @@
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: authelia
+  namespace: authelia
+automountServiceAccountToken: false
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: authelia
+  namespace: authelia
+  labels:
+    app.kubernetes.io/name: authelia
+    app.kubernetes.io/instance: authelia
+spec:
+  replicas: 2
+  revisionHistoryLimit: 2
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxUnavailable: 1
+      maxSurge: 0
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: authelia
+      app.kubernetes.io/instance: authelia
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: authelia
+        app.kubernetes.io/instance: authelia
+    spec:
+      serviceAccountName: authelia
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      affinity:
+        podAntiAffinity:
+          preferredDuringSchedulingIgnoredDuringExecution:
+          - weight: 100
+            podAffinityTerm:
+              topologyKey: kubernetes.io/hostname
+              labelSelector:
+                matchLabels:
+                  app.kubernetes.io/name: authelia
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        fsGroup: 1000
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+      - name: authelia
+        image: docker.io/authelia/authelia:4.39.28@sha256:bd97cff4fcbf715b5ff1f9ae286afbe6033afce385302520b0368122d43a6f54
+        args:
+        - --config=/config/configuration.yml
+        env:
+        - name: AUTHELIA_IDENTITY_VALIDATION_RESET_PASSWORD_JWT_SECRET_FILE
+          value: /run/secrets/authelia-core/jwt_secret
+        - name: AUTHELIA_SESSION_SECRET_FILE
+          value: /run/secrets/authelia-core/session_secret
+        - name: AUTHELIA_STORAGE_ENCRYPTION_KEY_FILE
+          value: /run/secrets/authelia-core/storage_encryption_key
+        - name: AUTHELIA_STORAGE_POSTGRES_PASSWORD_FILE
+          value: /run/secrets/authelia-db/password
+        - name: AUTHELIA_SESSION_REDIS_PASSWORD_FILE
+          value: /run/secrets/authelia-valkey/password
+        ports:
+        - name: http
+          containerPort: 9091
+          protocol: TCP
+        readinessProbe:
+          exec:
+            command:
+            - sh
+            - -c
+            - wget -qO- http://127.0.0.1:9091/api/health >/dev/null
+          initialDelaySeconds: 5
+          periodSeconds: 10
+          timeoutSeconds: 3
+          failureThreshold: 3
+        livenessProbe:
+          exec:
+            command:
+            - sh
+            - -c
+            - wget -qO- http://127.0.0.1:9091/api/health >/dev/null
+          initialDelaySeconds: 15
+          periodSeconds: 15
+          timeoutSeconds: 3
+          failureThreshold: 3
+        resources:
+          requests:
+            cpu: 50m
+            memory: 96Mi
+          limits:
+            cpu: 500m
+            memory: 256Mi
+        securityContext:
+          allowPrivilegeEscalation: false
+          readOnlyRootFilesystem: true
+          capabilities:
+            drop:
+            - ALL
+        volumeMounts:
+        - name: config
+          mountPath: /config
+          readOnly: true
+        - name: users
+          mountPath: /run/secrets/authelia-users
+          readOnly: true
+        - name: core-secrets
+          mountPath: /run/secrets/authelia-core
+          readOnly: true
+        - name: db-secrets
+          mountPath: /run/secrets/authelia-db
+          readOnly: true
+        - name: valkey-secrets
+          mountPath: /run/secrets/authelia-valkey
+          readOnly: true
+        - name: tmp
+          mountPath: /tmp
+      volumes:
+      - name: config
+        configMap:
+          name: authelia-config
+      - name: users
+        secret:
+          secretName: authelia-users
+          defaultMode: 0400
+      - name: core-secrets
+        secret:
+          secretName: authelia-core
+          defaultMode: 0400
+      - name: db-secrets
+        secret:
+          secretName: authelia-db
+          defaultMode: 0400
+      - name: valkey-secrets
+        secret:
+          secretName: authelia-valkey
+          defaultMode: 0400
+      - name: tmp
+        emptyDir:
+          medium: Memory
+          sizeLimit: 32Mi
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: authelia
+  namespace: authelia
+spec:
+  minAvailable: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: authelia
+      app.kubernetes.io/instance: authelia
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: authelia
+  namespace: authelia
+  labels:
+    app.kubernetes.io/name: authelia
+    app.kubernetes.io/instance: authelia
+spec:
+  type: ClusterIP
+  selector:
+    app.kubernetes.io/name: authelia
+    app.kubernetes.io/instance: authelia
+  ports:
+  - name: http
+    port: 9091
+    targetPort: http
+    protocol: TCP
+    appProtocol: http

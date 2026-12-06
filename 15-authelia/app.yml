@@ -1,0 +1,61 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: authelia
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: '15'
+spec:
+  project: default
+  destination:
+    name: in-cluster
+    namespace: authelia
+  sources:
+  - repoURL: https://github.com/dmuiX/k3s-on-omv-infra.git
+    targetRevision: main
+    path: 15-authelia/resources
+  - repoURL: https://github.com/dmuiX/k3s-on-omv-infra.git
+    targetRevision: main
+    path: charts/openbao-secrets-helper
+  - repoURL: https://github.com/dmuiX/k3s-on-omv-infra.git
+    targetRevision: main
+    path: charts/postgres-consumer
+    helm:
+      releaseName: authelia-postgres
+      valueFiles:
+      - $live/infra/authelia/values.yml
+  - repoURL: https://github.com/dmuiX/k3s-on-omv-infra.git
+    targetRevision: main
+    path: charts/web-access
+    helm:
+      releaseName: authelia-web-access
+      valueFiles:
+      - $live/infra/authelia/web-access-values.yml
+      valuesObject:
+        name: authelia
+        namespace: authelia
+        route:
+          enabled: true
+          backend:
+            name: authelia
+            port: 9091
+  - repoURL: https://github.com/dmuiX/k3s-on-omv-live.git
+    targetRevision: main
+    path: infra/authelia
+    ref: live
+    directory:
+      exclude: '*values.y*ml'
+  syncPolicy:
+    managedNamespaceMetadata:
+      labels:
+        istio.io/dataplane-mode: ambient
+        pod-security.kubernetes.io/enforce: restricted
+    automated:
+      enabled: true
+      prune: false
+      selfHeal: true
+      allowEmpty: false
+    syncOptions:
+    - CreateNamespace=true
+    - ServerSideApply=true
+    - SkipDryRunOnMissingResource=true

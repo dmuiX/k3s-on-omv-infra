@@ -36,3 +36,4 @@ resources:
 - 12-victoria-logs-collector/app.yml
 - 13-grafana/app.yml
 - 14-valkey/app.yml
+- 15-authelia/app.yml

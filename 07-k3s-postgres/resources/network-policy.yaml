@@ -42,6 +42,7 @@ spec:
                   - openbao
                   - radar
                   - secobserve
+                  - authelia
                   - cloudnative-pg-restore-test
       ports:
         - protocol: TCP

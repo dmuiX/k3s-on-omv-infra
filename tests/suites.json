@@ -1,5 +1,6 @@
 {
   "repository": [
+    "test_authelia",
     "test_barman_sidecar_resources",
     "test_ci_dependencies",
     "test_job_retry_cleanup",

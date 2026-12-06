@@ -1,0 +1,96 @@
+{{- if .Values.extAuthz.enabled }}
+  {{- /* --- 1. Resolve identity and validate ext_authz configuration --- */ -}}
+  {{- $extAuthz     := .Values.extAuthz -}}
+  {{- $route        := .Values.route -}}
+  {{- $ingressGuard := $extAuthz.ingressGuard -}}
+  {{- $appName      := include "web-access.name" . -}}
+  {{- $appNamespace := include "web-access.namespace" . -}}
+
+  {{- if .Values.proxy.enabled -}}
+    {{- fail "extAuthz.enabled and proxy.enabled are mutually exclusive" -}}
+  {{- end -}}
+  {{- if empty $route.hostnames -}}
+    {{- fail "route.hostnames must be non-empty when extAuthz.enabled is true" -}}
+  {{- end -}}
+  {{- $_ := required "extAuthz.provider is required when extAuthz.enabled is true" $extAuthz.provider -}}
+  {{- $_ := required "extAuthz.gatewayNamespace is required when extAuthz.enabled is true" $extAuthz.gatewayNamespace -}}
+  {{- $_ := required "extAuthz.gatewayName is required when extAuthz.enabled is true" $extAuthz.gatewayName -}}
+
+  {{- /* --- 2. Render Gateway-scoped Istio CUSTOM AuthorizationPolicy --- */ -}}
+apiVersion: security.istio.io/v1
+kind: AuthorizationPolicy
+metadata:
+  name: {{ printf "%s-ext-authz" $appName | quote }}
+  namespace: {{ $extAuthz.gatewayNamespace | quote }}
+  {{- if $extAuthz.syncWave }}
+  annotations:
+    argocd.argoproj.io/sync-wave: {{ $extAuthz.syncWave | quote }}
+  {{- end }}
+spec:
+  targetRefs:
+    - group: gateway.networking.k8s.io
+      kind: Gateway
+      name: {{ $extAuthz.gatewayName | quote }}
+  action: CUSTOM
+  provider:
+    name: {{ $extAuthz.provider | quote }}
+  rules:
+    - to:
+        - operation:
+            hosts:
+              {{- toYaml $route.hostnames | nindent 14 }}
+{{/* --- 3. Optional app-side ingress guard (NetworkPolicy + Ambient DENY) --- */}}
+{{- if $ingressGuard.enabled }}
+  {{- if empty $ingressGuard.upstreamPodSelector -}}
+    {{- fail "extAuthz.ingressGuard.upstreamPodSelector is required when extAuthz.ingressGuard.enabled is true" -}}
+  {{- end -}}
+  {{- if empty $ingressGuard.upstreamPort -}}
+    {{- fail "extAuthz.ingressGuard.upstreamPort is required when extAuthz.ingressGuard.enabled is true" -}}
+  {{- end }}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ printf "allow-%s-gateway-ingress" $appName | quote }}
+  namespace: {{ $appNamespace | quote }}
+spec:
+  podSelector:
+    matchLabels:
+      {{- toYaml $ingressGuard.upstreamPodSelector | nindent 6 }}
+  policyTypes:
+    - Ingress
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: {{ $extAuthz.gatewayNamespace | quote }}
+          podSelector:
+            matchLabels:
+              gateway.networking.k8s.io/gateway-name: {{ $extAuthz.gatewayName | quote }}
+      ports:
+        - protocol: TCP
+          port: {{ int $ingressGuard.upstreamPort }}
+        - protocol: TCP
+          port: 15008
+---
+apiVersion: security.istio.io/v1
+kind: AuthorizationPolicy
+metadata:
+  name: {{ printf "%s-gateway-only" $appName | quote }}
+  namespace: {{ $appNamespace | quote }}
+spec:
+  selector:
+    matchLabels:
+      {{- toYaml $ingressGuard.upstreamPodSelector | nindent 6 }}
+  action: DENY
+  rules:
+    - from:
+        - source:
+            notPrincipals:
+              - {{ $extAuthz.gatewayPrincipal | quote }}
+      to:
+        - operation:
+            ports:
+              - {{ printf "%d" (int $ingressGuard.upstreamPort) | quote }}
+  {{- end }}
+{{- end }}

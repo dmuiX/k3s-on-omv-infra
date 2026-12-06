@@ -42,6 +42,31 @@ spec:
                     app: istiod
         meshConfig:
           accessLogFile: /dev/stdout
+          extensionProviders:
+          - name: authelia
+            envoyExtAuthzHttp:
+              service: authelia.authelia.svc.cluster.local
+              port: 9091
+              pathPrefix: /api/authz/ext-authz/
+              includeRequestHeadersInCheck:
+              - accept
+              - cookie
+              - authorization
+              - proxy-authorization
+              - x-forwarded-proto
+              - x-forwarded-host
+              - x-forwarded-uri
+              headersToUpstreamOnAllow:
+              - remote-user
+              - remote-groups
+              - remote-name
+              - remote-email
+              headersToDownstreamOnAllow:
+              - set-cookie
+              headersToDownstreamOnDeny:
+              - content-type
+              - set-cookie
+              - location
         base:
           validationFailurePolicy: Fail
         resources:

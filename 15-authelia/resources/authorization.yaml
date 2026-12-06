@@ -1,0 +1,23 @@
+# Restrict Authelia HTTP/ext_authz port 9091 to istio-gateway over Ambient mTLS.
+# Readiness/liveness probes run in-container via exec (wget 127.0.0.1:9091/api/health).
+apiVersion: security.istio.io/v1
+kind: AuthorizationPolicy
+metadata:
+  name: authelia-ports
+  namespace: authelia
+  annotations:
+    argocd.argoproj.io/sync-wave: '-1'
+spec:
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: authelia
+      app.kubernetes.io/instance: authelia
+  action: DENY
+  rules:
+    - from:
+        - source:
+            notPrincipals:
+              - cluster.local/ns/istio-gateway/sa/istio-gateway-istio
+      to:
+        - operation:
+            ports: ['9091']
