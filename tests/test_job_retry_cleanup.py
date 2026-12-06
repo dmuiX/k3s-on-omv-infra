@@ -2,6 +2,7 @@
 
 from datetime import UTC, datetime
 import io
+import json
 from pathlib import Path
 import runpy
 from typing import Any
@@ -13,6 +14,9 @@ MODULE = runpy.run_path(
     str(ROOT / "06-platform/job-retry-cleanup/resources/cleanup.py")
 )
 CLEANUP = MODULE["cleanup"]
+WATCHER = runpy.run_path(
+    str(ROOT / "06-platform/job-retry-cleanup/resources/event_watcher.py")
+)
 
 
 class JobRetryCleanupTest(unittest.TestCase):
@@ -118,3 +122,112 @@ class JobRetryCleanupTest(unittest.TestCase):
                 )
             ],
         )
+
+    def test_pod_status_json_is_emitted_before_delete(self) -> None:
+        pod = {
+            "metadata": {
+                "namespace": "victoria-metrics",
+                "name": "vm-backup-1",
+                "uid": "pod-uid-1",
+                "resourceVersion": "42",
+                "ownerReferences": [
+                    {
+                        "controller": True,
+                        "apiVersion": "batch/v1",
+                        "kind": "Job",
+                        "uid": "job-uid-1",
+                        "name": "vm-backup",
+                    }
+                ],
+            },
+            "spec": {"nodeName": "omv"},
+            "status": {
+                "phase": "Failed",
+                "reason": "Error",
+                "initContainerStatuses": [
+                    {
+                        "name": "verify",
+                        "restartCount": 0,
+                        "state": {
+                            "terminated": {
+                                "exitCode": 1,
+                                "reason": "Error",
+                            }
+                        },
+                    }
+                ],
+                "containerStatuses": [],
+            },
+        }
+        job = {
+            "metadata": {"uid": "job-uid-1"},
+            "spec": {"completions": 1},
+            "status": {
+                "conditions": [{"type": "Complete", "status": "True"}],
+                "completionTime": "2026-12-04T20:30:00Z",
+            },
+        }
+
+        def request(
+            method: str, path: str, body: dict[str, Any] | None
+        ) -> dict[str, Any]:
+            if path.startswith("/api/v1/pods?"):
+                return {"metadata": {}, "items": [pod]}
+            if method == "GET":
+                return job
+            return {}
+
+        buf = io.StringIO()
+        cutoff = datetime(2026, 12, 4, 20, 45, tzinfo=UTC)
+        with patch("sys.stdout", buf):
+            CLEANUP(request, cutoff, delete=False)
+        first_line = json.loads(buf.getvalue().splitlines()[0])
+        self.assertEqual(first_line["source"], "job-retry-cleanup")
+        self.assertEqual(first_line["action"], "preview")
+        self.assertEqual(first_line["pod"], "vm-backup-1")
+        self.assertEqual(first_line["node"], "omv")
+        self.assertEqual(first_line["initContainers"][0]["state"]["exitCode"], 1)
+
+    def test_event_watcher_formats_events_tracks_bookmarks_and_resets_on_410(
+        self,
+    ) -> None:
+        buf = io.StringIO()
+        added = json.dumps(
+            {
+                "type": "ADDED",
+                "object": {
+                    "metadata": {"namespace": "longhorn", "resourceVersion": "101"},
+                    "type": "Warning",
+                    "reason": "BackOff",
+                    "message": "Back-off restarting failed container",
+                    "involvedObject": {
+                        "kind": "Pod",
+                        "name": "trim-1",
+                        "namespace": "longhorn",
+                        "uid": "u1",
+                    },
+                    "count": 2,
+                    "firstTimestamp": "2026-12-06T01:00:00Z",
+                    "lastTimestamp": "2026-12-06T01:01:00Z",
+                },
+            }
+        ).encode()
+        bookmark = json.dumps(
+            {"type": "BOOKMARK", "object": {"metadata": {"resourceVersion": "105"}}}
+        ).encode()
+        gone = json.dumps({"type": "ERROR", "object": {"code": 410}}).encode()
+
+        with patch("sys.stdout", buf):
+            rv, reset = WATCHER["process_watch_line"](added, "100")
+            self.assertEqual((rv, reset), ("101", False))
+            rv, reset = WATCHER["process_watch_line"](bookmark, rv)
+            self.assertEqual((rv, reset), ("105", False))
+            rv, reset = WATCHER["process_watch_line"](gone, rv)
+            self.assertEqual((rv, reset), ("", True))
+
+        lines = buf.getvalue().splitlines()
+        self.assertEqual(len(lines), 1)
+        emitted = json.loads(lines[0])
+        self.assertEqual(emitted["source"], "k8s-event-watcher")
+        self.assertEqual(emitted["reason"], "BackOff")
+        self.assertEqual(emitted["involved_name"], "trim-1")

@@ -55,6 +55,54 @@ def eligible(job: Document, owner: Document, cutoff: datetime) -> bool:
     return bool(completed and datetime.fromisoformat(completed) <= cutoff)
 
 
+def _container_summary(statuses: list[Document]) -> list[Document]:
+    items: list[Document] = []
+    for entry in statuses:
+        record: Document = {
+            "name": entry.get("name"),
+            "restartCount": entry.get("restartCount", 0),
+        }
+        for field in ("state", "lastState"):
+            terminated = entry.get(field, {}).get("terminated")
+            if isinstance(terminated, dict):
+                record[field] = {
+                    "exitCode": terminated.get("exitCode"),
+                    "signal": terminated.get("signal"),
+                    "reason": terminated.get("reason"),
+                    "message": terminated.get("message"),
+                }
+        items.append(record)
+    return items
+
+
+def pod_status_record(pod: Document, job_name: str, action: str) -> Document:
+    """Build a compact one-line JSON summary of a Failed Pod before deletion."""
+    meta, spec, status = pod["metadata"], pod.get("spec", {}), pod["status"]
+    return {
+        "source": "job-retry-cleanup",
+        "action": action,
+        "namespace": meta["namespace"],
+        "pod": meta["name"],
+        "uid": meta.get("uid"),
+        "job": job_name,
+        "node": spec.get("nodeName"),
+        "phase": status.get("phase"),
+        "reason": status.get("reason"),
+        "message": status.get("message"),
+        "conditions": [
+            {
+                "type": c.get("type"),
+                "status": c.get("status"),
+                "reason": c.get("reason"),
+                "message": c.get("message"),
+            }
+            for c in status.get("conditions", [])
+        ],
+        "initContainers": _container_summary(status.get("initContainerStatuses", [])),
+        "containers": _container_summary(status.get("containerStatuses", [])),
+    }
+
+
 def cleanup(request: Request, cutoff: datetime, *, delete: bool) -> None:
     candidates = removed = 0
     for pod in failed_pods(request):
@@ -93,6 +141,10 @@ def cleanup(request: Request, cutoff: datetime, *, delete: bool) -> None:
             continue
         candidates += 1
         name = quote(meta["name"], safe="")
+        record = pod_status_record(
+            pod, owner["name"], "delete" if delete else "preview"
+        )
+        print(json.dumps(record, separators=(",", ":")), flush=True)
         if not delete:
             print(f"Candidate: {namespace}/{name} (Job: {job_name})", flush=True)
             continue

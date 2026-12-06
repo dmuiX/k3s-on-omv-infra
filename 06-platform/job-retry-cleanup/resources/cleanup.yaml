@@ -104,3 +104,85 @@ spec:
           - name: code
             configMap:
               name: job-retry-cleanup-code
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: k8s-event-watcher
+  namespace: job-retry-cleanup
+automountServiceAccountToken: false
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: k8s-event-watcher
+rules:
+- apiGroups: ['']
+  resources: [events]
+  verbs: [list, watch]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: k8s-event-watcher
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: k8s-event-watcher
+subjects:
+- kind: ServiceAccount
+  name: k8s-event-watcher
+  namespace: job-retry-cleanup
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: k8s-event-watcher
+  namespace: job-retry-cleanup
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: job-retry-cleanup
+      app.kubernetes.io/component: event-watcher
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: job-retry-cleanup
+        app.kubernetes.io/component: event-watcher
+    spec:
+      serviceAccountName: k8s-event-watcher
+      automountServiceAccountToken: true
+      enableServiceLinks: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        runAsGroup: 65532
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+      - name: event-watcher
+        image: python:3.15.2-slim-trixie@sha256:08a4c22c92b79ec821a7ad49768480039ee5b7accac3955228e75366e30abc8e
+        command: [python3, -B, /cleanup/event_watcher.py]
+        resources:
+          requests:
+            cpu: 25m
+            memory: 32Mi
+          limits:
+            cpu: 100m
+            memory: 64Mi
+        securityContext:
+          allowPrivilegeEscalation: false
+          readOnlyRootFilesystem: true
+          capabilities:
+            drop: [ALL]
+        volumeMounts:
+        - name: code
+          mountPath: /cleanup
+          readOnly: true
+      volumes:
+      - name: code
+        configMap:
+          name: job-retry-cleanup-code
