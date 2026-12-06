@@ -601,7 +601,7 @@ data:
               "refId": "A",
               "instant": true,
               "expr": "topk(10, (kubelet_volume_stats_used_bytes / kubelet_volume_stats_capacity_bytes) * 100)",
-              "legendFormat": "{{namespace}}/{{persistentvolumeclaim}}"
+              "legendFormat": "{{persistentvolumeclaim}}"
             }
           ],
           "options": {
@@ -1196,11 +1196,11 @@ data:
             "name": "filter",
             "label": "Tetragon Filter (LogsQL)",
             "type": "textbox",
-            "query": "-process_kprobe.process.binary:\"/usr/local/bin/instance-manager-liveness-probe\"",
+            "query": "-process_kprobe.process.binary:in(\"/usr/local/bin/instance-manager-liveness-probe\",\"/usr/local/bin/argocd-repo-server\",\"/usr/lib/postgresql/19/bin/postgres\",\"/usr/lib/postgresql/19/bin/initdb\",\"/usr/lib/postgresql/19/bin/pg_ctl\")",
             "current": {
               "selected": false,
-              "text": "-process_kprobe.process.binary:\"/usr/local/bin/instance-manager-liveness-probe\"",
-              "value": "-process_kprobe.process.binary:\"/usr/local/bin/instance-manager-liveness-probe\""
+              "text": "-process_kprobe.process.binary:in(\"/usr/local/bin/instance-manager-liveness-probe\",\"/usr/local/bin/argocd-repo-server\",\"/usr/lib/postgresql/19/bin/postgres\",\"/usr/lib/postgresql/19/bin/initdb\",\"/usr/lib/postgresql/19/bin/pg_ctl\")",
+              "value": "-process_kprobe.process.binary:in(\"/usr/local/bin/instance-manager-liveness-probe\",\"/usr/local/bin/argocd-repo-server\",\"/usr/lib/postgresql/19/bin/postgres\",\"/usr/lib/postgresql/19/bin/initdb\",\"/usr/lib/postgresql/19/bin/pg_ctl\")"
             }
           }
         ]
