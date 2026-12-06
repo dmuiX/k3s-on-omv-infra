@@ -2,7 +2,7 @@
 
 [![Repository workload contracts](https://github.com/dmuiX/k3s-on-omv-infra/actions/workflows/bootstrap-order.yml/badge.svg?branch=main)](https://github.com/dmuiX/k3s-on-omv-infra/actions/workflows/bootstrap-order.yml)
 
-The public infrastructure layer of my **K3s homelab on Debian and OpenMediaVault**. Argo CD manages the platform stack (Istio Ambient, OpenBao, Crossplane, Longhorn, CloudNativePG, VictoriaMetrics/VictoriaLogs, Grafana, Kyverno, Tetragon, Trivy Operator) with minimal imperative host bootstrap.
+The public infrastructure layer of my **K3s homelab on Debian and OpenMediaVault**. Argo CD manages the platform stack (Istio Ambient, OpenBao, Authelia HA + Valkey, Crossplane, Longhorn, CloudNativePG, VictoriaMetrics/VictoriaLogs, Grafana, Kyverno, Tetragon, Trivy Operator) with minimal imperative host bootstrap.
 
 Configuration follows a native-first order: upstream Helm chart values first, then native Kubernetes resources and operator CRDs, with small charts only for real API gaps (see [docs/architecture.md](docs/architecture.md)).
 
@@ -22,7 +22,7 @@ Configuration follows a native-first order: upstream Helm chart values first, th
 [![Platform ownership and reconciliation: private Bootstrap prepares K3s and Argo CD; Infra, Live and Apps supply declarative platform and consumer resources.](docs/images/platform-architecture.svg)](docs/images/platform-architecture.svg)
 
 - **Networking:** Istio Ambient + Gateway API replaces packaged Traefik and integrates with K3s Flannel. CoreDNS and ServiceLB stay K3s-owned; Metrics Server is GitOps-managed via official chart.
-- **Secrets & Identity:** OpenBao provides KV v2, dynamic/static PostgreSQL credentials, and OIDC (no OpenBao PKI). Crossplane (`provider-vault`) manages OpenBao config declaratively; VSO syncs secrets into workloads, and [`charts/openbao-secrets-helper`](charts/openbao-secrets-helper/) provides shared create-once (`cas: 0`) provisioning. OpenBao API ingress is restricted to core platform namespaces on `04-openbao` plus pod-scoped `openbao/allow-*` `NetworkPolicy` resources rendered by each consumer/chart.
+- **Secrets & Identity:** **OpenBao** provides KV v2, dynamic/static PostgreSQL credentials, and declarative `auth/oidc` admin login (no OpenBao PKI, no `userpass`). **Authelia HA** (2 replicas backed by PostgreSQL + Valkey) serves as the single cluster IdP — protecting 6 web UIs at the Istio Gateway via `ext_authz` (with header-stripping, CSRF origin guard, and `Set-Cookie` tossing protection) and 5 native OIDC clients (Audiobookshelf, Radar, SecObserve, Argo CD, OpenBao). Crossplane (`provider-vault`, 10 active CRDs) manages OpenBao config declaratively; VSO syncs secrets into workloads, and [`charts/openbao-secrets-helper`](charts/openbao-secrets-helper/) provides shared create-once (`cas: 0`) provisioning.
 
 ### Backup paths
 
@@ -39,14 +39,14 @@ Configuration follows a native-first order: upstream Helm chart values first, th
 | Reconciliation | [Argo CD](01-bootstrap/argocd-config/app.yml), [Infra root](infra.yml) | Chart-based self-management with `sync-wave` ordering |
 | Networking | [Istio](00-foundation/istio/app.yml), [Gateway](00-foundation/istio-gateway/app.yml) | Ambient mesh (2-replica HA `istiod` with `podAntiAffinity`) and Gateway API |
 | Certificates | [cert-manager](00-foundation/cert-manager/app.yml), [issuers](00-foundation/letsencrypt-dns01-issuer/app.yml), [DNS credentials](06-platform/letsencrypt-dns01-credentials/app.yml) | ACME DNS-01 wildcard certificates via Cloudflare |
-| Secrets & identity | [OpenBao](04-openbao/app.yml), [Crossplane](02-controllers/crossplane/app.yml), [provider-vault](03-provider-vault/app.yml), [VSO](02-controllers/vault-secrets-operator/app.yml) | Declarative OpenBao config, pod-scoped OpenBao ingress, and VSO-only secret delivery |
-| Block storage | [Longhorn](02-controllers/longhorn/app.yml), [late config](06-platform/longhorn-config/app.yml) | Encrypted storage classes and hardened UI/OIDC proxy via `charts/web-access` |
+| Secrets & identity | [OpenBao](04-openbao/app.yml), [Crossplane](02-controllers/crossplane/app.yml), [provider-vault](03-provider-vault/app.yml), [VSO](02-controllers/vault-secrets-operator/app.yml), [Valkey](08-valkey/app.yml), [Authelia](09-authelia/app.yml) | Declarative OpenBao KV/DB/`auth/oidc`, VSO-only secret delivery, and Authelia HA SSO (Gateway `ext_authz` + native OIDC) |
+| Block storage | [Longhorn](02-controllers/longhorn/app.yml), [late config](06-platform/longhorn-config/app.yml) | Encrypted storage classes and Authelia `ext_authz`-protected UI via `charts/web-access` |
 | Databases | [CloudNativePG](02-controllers/cloudnative-pg/app.yml), [Barman Cloud](02-controllers/barman-cloud/app.yml), [PostgreSQL](07-k3s-postgres/app.yml) | 3-instance HA PostgreSQL 19 with R2 WAL/base backups |
 | Backup & restore | [`charts/restic-backup`](charts/restic-backup/), [SMB CSI](02-controllers/csi-driver-smb/app.yml), [OpenBao snapshots](06-platform/openbao-backups/app.yml), [validation](08-backup-validation/app.yml) | Fail-closed exact-ID restore verification, per-app Restic SMB backups, and PostgreSQL restore validation |
-| Metrics & observability | [Metrics Server](00-foundation/metrics-server/app.yml), [Prometheus CRDs](01-bootstrap/prometheus-operator-crds/app.yml), [VictoriaMetrics](10-victoria-metrics/app.yml), [VictoriaLogs](11-victoria-logs/app.yml), [Log Collector](12-victoria-logs-collector/app.yml) | Resource metrics, VictoriaMetrics (`vmsingle`/`vmagent` + `vmui` via OIDC), VictoriaLogs + PSA-isolated log collector, and Grafana dashboards; the legacy Prometheus stack is retired |
+| Metrics & observability | [Metrics Server](00-foundation/metrics-server/app.yml), [Prometheus CRDs](01-bootstrap/prometheus-operator-crds/app.yml), [VictoriaMetrics](10-victoria-metrics/app.yml), [VictoriaLogs](11-victoria-logs/app.yml), [Log Collector](12-victoria-logs-collector/app.yml), [Grafana](13-grafana/app.yml) | Resource metrics, VictoriaMetrics (`vmsingle`/`vmagent`), VictoriaLogs + PSA-isolated log collector, and 4 focused Grafana dashboards (`Cluster Logs`, `Homelab Health`, `Jobs & Failures`, `Security & Auth`) |
 | Security & policy | [Trivy Operator](02-controllers/trivy-operator/app.yml), [Tetragon](02-controllers/tetragon/app.yml), [Kyverno](02-controllers/kyverno/app.yml) | In-cluster CVE/config scanning, eBPF runtime observability, and image/Cosign admission policies |
 | Admission defaults | [Timezone defaults](01-bootstrap/timezone-defaults/app.yml), [resource defaults](01-bootstrap/resource-defaults/app.yml) | Native Kubernetes Mutating/ValidatingAdmissionPolicies |
-| Shared integration charts | [`charts/web-access`](charts/web-access/), [`charts/postgres-consumer`](charts/postgres-consumer/), [`charts/restic-backup`](charts/restic-backup/), [`charts/openbao-secrets-helper`](charts/openbao-secrets-helper/) | Reusable Gateway routes, OIDC/PKCE/CORS, proxy + pod-scoped OpenBao ingress, PostgreSQL consumers, Restic backups, and `cas: 0` secret provisioning |
+| Shared integration charts | [`charts/web-access`](charts/web-access/), [`charts/postgres-consumer`](charts/postgres-consumer/), [`charts/restic-backup`](charts/restic-backup/), [`charts/openbao-secrets-helper`](charts/openbao-secrets-helper/) | Reusable Gateway `HTTPRoute` + Istio `ext_authz`, PostgreSQL consumers, Restic backups, and `cas: 0` secret provisioning |
 
 Chart versions live directly in the Application manifests (`app.yml`). Applications combine inline `helm.valuesObject` with private `$live` value files.
 
@@ -63,9 +63,12 @@ infra.yml                         Argo CD Infra root
 06-platform/                      Shared backup credentials and late platform config
 07-k3s-postgres/                  CloudNativePG PostgreSQL cluster
 08-backup-validation/             Automated restore-validation jobs
+08-valkey/                        Valkey session store for Authelia HA
+09-authelia/                      Authelia HA IdP (OIDC + Gateway ext_authz) and Argo CD / OpenBao OIDC bindings
 10-victoria-metrics/              VictoriaMetrics (vmsingle, vmagent, kube-state-metrics, vmui via web-access, restic-backup)
 11-victoria-logs/                 VictoriaLogs single-node store, UI via web-access, and restic-backup
 12-victoria-logs-collector/       PSA-isolated VictoriaLogs DaemonSet log collector
+13-grafana/                       Stateless Grafana (4 dashboards: Cluster Logs, Homelab Health, Jobs & Failures, Security & Auth)
 charts/                           Reusable charts (web-access, postgres-consumer, restic-backup, openbao-secrets-helper)
 adapters/                         Small helpers for API gaps
 tests/                            Public fixtures, render, binary, and admission tests
