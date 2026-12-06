@@ -119,7 +119,18 @@ class JobRetryCleanupTest(unittest.TestCase):
                             "resourceVersion": "37",
                         },
                     },
-                )
+                ),
+                (
+                    "/api/v1/namespaces/kube-system/pods/with-retention-attempt",
+                    {
+                        "apiVersion": "v1",
+                        "kind": "DeleteOptions",
+                        "preconditions": {
+                            "uid": "with-retention-pod-uid",
+                            "resourceVersion": "37",
+                        },
+                    },
+                ),
             ],
         )
 

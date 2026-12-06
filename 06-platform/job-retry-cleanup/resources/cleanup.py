@@ -36,14 +36,11 @@ def eligible(job: Document, owner: Document, cutoff: datetime) -> bool:
     ):
         return False
     spec = job.get("spec", {})
-    # Respect existing retention. An Indexed Job can succeed with failed indices
-    # that were not retried, so its overall success is not enough either. A Job
-    # without completions is a work queue: a failed worker was not retried.
-    if (
-        spec.get("ttlSecondsAfterFinished") is not None
-        or spec.get("completionMode") == "Indexed"
-        or spec.get("completions") is None
-    ):
+    # An Indexed Job can succeed with failed indices that were not retried, so
+    # its overall success is not enough. A Job without completions is a work
+    # queue: a failed worker was not retried. Jobs with ttlSecondsAfterFinished
+    # are still eligible so stale retry Pods do not linger for 24h after recovery.
+    if spec.get("completionMode") == "Indexed" or spec.get("completions") is None:
         return False
     status = job.get("status", {})
     conditions = {
