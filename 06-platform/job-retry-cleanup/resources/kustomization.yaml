@@ -7,3 +7,4 @@ configMapGenerator:
   namespace: job-retry-cleanup
   files:
   - cleanup.py
+  - event_watcher.py
