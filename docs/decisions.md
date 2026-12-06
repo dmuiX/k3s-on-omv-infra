@@ -110,3 +110,35 @@ Die Entwürfe trennen zwei Migrationen: zuerst `openbao-raft-backup` und `postgr
 **Warum:** Alle übrigen `charts/restic-backup`-Nutzer folgen dem Schema `<app>/restic-password`. Mit der Vereinheitlichung entfällt der alte `monitoring/`-Präfix aus Zeiten von `kube-prometheus-stack` vollständig.
 
 **Beleg:** [PR #339](https://github.com/dmuiX/k3s-on-omv-infra/pull/339), [Commit `50cc9d8`](https://github.com/dmuiX/k3s-on-omv-infra/commit/50cc9d89b05c14a926910dc3f8d12bd5d41ff415).
+
+### Kubernetes-Events und Pod-Status per `stdout` in VictoriaLogs sichern und `job-retry-cleanup` aktivieren
+
+**Entscheidung:** Statt `kubernetes-event-exporter` oder direkter HTTP-Writes nach VictoriaLogs streamt ein minimaler Python-Stdlib-Event-Watcher (`Deployment/k8s-event-watcher` im Namespace `job-retry-cleanup`, PSA `restricted`, read-only `events: [list, watch]`) alle Kubernetes-Events als 1-Zeilen-JSON auf `stdout` an den bestehenden `victoria-logs-collector`. `cleanup.py` loggt vor jeder Vorschau/Löschung ebenfalls ein strukturiertes Pod-Status-JSON inkl. lesbarem `message`-Feld (`_msg`). Nach erfolgreicher Live-Ende-zu-Ende-Verifikation in VictoriaLogs ist `CronJob/job-retry-cleanup` mit `--delete` (`*/15 * * * *`, 15 Minuten Grace Period, UID/RV-Preconditions) scharf geschaltet.
+
+**Warum:** Kubernetes verwirft Events nach ca. 1 Stunde und verliert Pod-Status/Exit-Codes beim Löschen von Pods. Der `stdout`-Pfad über den bestehenden Collector vermeidet zusätzliche Egress-/`AuthorizationPolicy`-Ausnahmen und externe Helm-Abhängigkeiten; die 15-Minuten-Wartezeit reicht als Puffer für die Log-Erfassung aus.
+
+**Belege:** [Issue #337](https://github.com/dmuiX/k3s-on-omv-infra/issues/337) · Event-Watcher & Diagnose [PR #344](https://github.com/dmuiX/k3s-on-omv-infra/pull/344), [Commit `545ceff`](https://github.com/dmuiX/k3s-on-omv-infra/commit/545cefff7befc3fa4c9d02657d4c0b2501eebcf8) · Lesbares `_msg` & Aktivierung [PR #347](https://github.com/dmuiX/k3s-on-omv-infra/pull/347), [Commit `f6e73fd`](https://github.com/dmuiX/k3s-on-omv-infra/commit/f6e73fd) · Victoria-Verify-Diagnose [Issue #343](https://github.com/dmuiX/k3s-on-omv-infra/issues/343).
+
+### Backup-CronJob-Rename und Umzug in `cloudnative-pg-restore-test` abgeschlossen
+
+**Entscheidung:** Beide gestuften Backup-Migrationen wurden in der dokumentierten Reihenfolge live durchgeführt: erst die Umbenennung auf `openbao/openbao-raft-backup` und `postgresql-backup-restore-test`, danach der Namespace-Umzug des PostgreSQL-Restore-Tests nach `cloudnative-pg-restore-test` inkl. UID-gesichertem Rebind des bestehenden `Retain`-Mirror-PVs (`postgresql-backup-mirror-validation`). Nach erfolgreichen Live-Testläufen beider neuer Jobs (inkl. frischer `postgresql-restore-status`-Lease mit allen drei Prüfflags) wurde `suspend: true` entfernt, die beiden alten CronJobs gelöscht und Argo-CD-Auto-Sync wieder aktiviert.
+
+**Warum:** Die Namen trennen nun eindeutig zwischen Backup (`openbao-raft-backup`) und Restore-Test (`postgresql-backup-restore-test`), und der isolierte Test-Namespace trennt Berechtigungen sauber von Legacy-Altlasten im alten `backup-validation`-Namespace, ohne Backup-Daten oder den Mirror zu verändern.
+
+**Belege:** CronJob-Rename [PR #332](https://github.com/dmuiX/k3s-on-omv-infra/pull/332), [Commit `af8afa5`](https://github.com/dmuiX/k3s-on-omv-infra/commit/af8afa5) · Namespace-Migration [PR #333](https://github.com/dmuiX/k3s-on-omv-infra/pull/333), [Commit `9f1860f`](https://github.com/dmuiX/k3s-on-omv-infra/commit/9f1860f) · Aktivierung [PR #345](https://github.com/dmuiX/k3s-on-omv-infra/pull/345), [Commit `5bcd145`](https://github.com/dmuiX/k3s-on-omv-infra/commit/5bcd145).
+
+### Keine Kustomize-Zusammenlegung der `resources/`-Ordner bei `openbao-backups` und `k3s-postgres`
+
+**Entscheidung:** Nach vollständigem Audit aller Multi-Source-Applications bleiben die kleinen Script-Ordner (`06-platform/openbao-backups/snapshot` und `07-k3s-postgres/retention`) getrennt von den jeweiligen `resources/`-Ordnern.
+
+**Warum:** Alle übrigen Multi-Source-Apps kombinieren lediglich `resources/` mit wiederverwendbaren Helm-Charts (`charts/web-access`, `charts/openbao-secrets-helper`, `charts/restic-backup`), die zwingend eigene Argo-CD-Sources bleiben. Für nur zwei Apps rechtfertigt das Einsparen je eines `spec.sources`-Blocks nicht die zusätzliche Wartungskomplexität einer `kustomization.yaml` in `resources/` (Pflegepflicht für jede neue YAML-Datei). Gleichzeitig bleiben `snapshot.py` und `retention.py` echte, direkt lint- und testbare Python-Dateien.
+
+**Beleg:** Audit abgeschlossen in [Issue #241](https://github.com/dmuiX/k3s-on-omv-infra/issues/241).
+
+### Explizites Lookback-Fenster (`step=2h`) beim VictoriaMetrics-Backup-Verify
+
+**Entscheidung:** `charts/restic-backup` übergibt beim Stage-2-Verify gegen VictoriaMetrics explizit `step=<lookback>` (`restoreTest.verify.victoriaMetrics.lookback`, Default `2h`, strikt als Duration validiert) an `POST /api/v1/query`.
+
+**Warum:** Ohne `step` nutzt VictoriaMetrics für Instant-Queries ein 5-Minuten-Lookback-Fenster (`now - 5m`). Dauerte Stage 1 (`backup-and-restore`) länger als 5 Minuten (z. B. ~8m44s auf Attempt 1), lag der letzte Sample im Snapshot außerhalb des Fensters und `query=up` lieferte trotz intaktem Backup ein leeres Ergebnis; erst Attempt 2 bestand durch deduplizierte Restic-Chunks.
+
+**Belege:** [Issue #343](https://github.com/dmuiX/k3s-on-omv-infra/issues/343), [PR #348](https://github.com/dmuiX/k3s-on-omv-infra/pull/348), [Commit `12dc593`](https://github.com/dmuiX/k3s-on-omv-infra/commit/12dc593086122b813796d324a16b8d76fad20cab).
