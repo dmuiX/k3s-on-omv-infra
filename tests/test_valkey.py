@@ -57,9 +57,7 @@ class ValkeyContractsTest(unittest.TestCase):
         self.assertRegex(container["image"], DIGEST_RE)
         self.assertIs(container["securityContext"]["allowPrivilegeEscalation"], False)
         self.assertIs(container["securityContext"]["readOnlyRootFilesystem"], True)
-        self.assertEqual(
-            container["securityContext"]["capabilities"]["drop"], ["ALL"]
-        )
+        self.assertEqual(container["securityContext"]["capabilities"]["drop"], ["ALL"])
         self.assertIn("exec", container["readinessProbe"])
         self.assertIn("exec", container["livenessProbe"])
 
