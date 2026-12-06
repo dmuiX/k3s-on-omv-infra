@@ -4,7 +4,6 @@
     'config:recommended',
     ':dependencyDashboard',
     ':semanticCommits',
-    'docker:pinDigests',
   ],
   timezone: 'Europe/Berlin',
   labels: ['dependencies'],
@@ -12,6 +11,7 @@
   rebaseWhen: 'behind-base-branch',
   prHourlyLimit: 5,
   prConcurrentLimit: 10,
+  prCreation: 'immediate',
   automerge: false,
   vulnerabilityAlerts: {
     enabled: false,
@@ -58,13 +58,6 @@
         'major',
       ],
       dependencyDashboardApproval: true,
-    },
-    {
-      description: 'Pin immutable sha256 digests on all container images',
-      matchDatasources: [
-        'docker',
-      ],
-      pinDigests: true,
     },
     {
       description: 'Group monitoring and observability stack updates',
