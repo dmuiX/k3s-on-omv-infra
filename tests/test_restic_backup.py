@@ -590,7 +590,7 @@ class ResticBackupChartContractTest(unittest.TestCase):
             },
         )
         vso_policy = by_key["Policy", "sample-direct-backup-vso-read"]
-        self.assertEqual(vso_policy["spec"]["deletionPolicy"], "Orphan")
+        self.assertEqual(vso_policy["spec"]["deletionPolicy"], "Delete")
         self.assertIn(
             'path "kv/data/sample-app/restic-password" { capabilities = ["read"] }',
             vso_policy["spec"]["forProvider"]["policy"],

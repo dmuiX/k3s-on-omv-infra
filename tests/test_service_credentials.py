@@ -100,8 +100,17 @@ class ServiceCredentialContracts(unittest.TestCase):
                 for resource in yaml.safe_load_all(path.read_text()):
                     if not isinstance(resource, dict) or resource.get('kind') not in ('Policy', 'AuthBackendRole', 'Mount', 'Backend'):
                         continue
-                    self.assertEqual(resource['spec'].get('deletionPolicy'), 'Orphan',
-                        f"{path}: {resource['metadata']['name']} must preserve its external secret/auth object")
+                    expected_policy = (
+                        'Delete'
+                        if resource.get('kind') in ('Policy', 'AuthBackendRole')
+                        else 'Orphan'
+                    )
+                    self.assertEqual(
+                        resource['spec'].get('deletionPolicy'),
+                        expected_policy,
+                        f"{path}: {resource['metadata']['name']} must use "
+                        f"deletionPolicy {expected_policy}",
+                    )
                     if resource['kind'] in ('Mount', 'Backend'):
                         self.assertEqual(resource['metadata']['annotations'].get('crossplane.io/external-name'),
                                          resource['spec']['forProvider']['path'],

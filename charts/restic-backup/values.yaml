@@ -39,7 +39,7 @@ repository:
   credentials:
     enabled: false
     providerConfigName: openbao
-    deletionPolicy: Orphan
+    deletionPolicy: Delete
     # OpenBao KV v2 path (without kv/data/ prefix), e.g. "project-bot/restic-password".
     # Defaults to "<name>/restic-password".
     kvPath: ""
