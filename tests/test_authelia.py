@@ -98,6 +98,9 @@ class AutheliaAndExtAuthzContractsTest(unittest.TestCase):
         ]
         self.assertIn("authelia_session=", lua)
         self.assertIn("o_host ~= authority", lua)
+        self.assertIn("function envoy_on_response", lua)
+        self.assertIn('headers:remove("set-cookie")', lua)
+        self.assertIn("norm ~= host_only", lua)
 
     def test_postgres_allowlists_include_authelia(self) -> None:
         conn = yaml.safe_load(

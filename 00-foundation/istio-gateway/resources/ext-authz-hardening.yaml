@@ -6,6 +6,8 @@
 #       cookies) before forwarding to non-Authelia upstreams.
 #    b) Enforce same-origin (scheme + host[:port] match, plus Sec-Fetch-Site guard)
 #       on state-changing HTTP methods to block cross-subdomain CSRF.
+#    c) Strip upstream Set-Cookie headers targeting authelia_session or any
+#       Domain broader than the request host (parent-domain cookie-tossing guard).
 apiVersion: networking.istio.io/v1alpha3
 kind: EnvoyFilter
 metadata:
@@ -75,6 +77,9 @@ spec:
                   local authority = string.lower(headers:get(":authority") or "")
                   local host_only = string.match(authority, "^([^:]+)") or ""
                   local is_authelia = string.sub(host_only, 1, 9) == "authelia."
+                  local meta = request_handle:streamInfo():dynamicMetadata()
+                  meta:set("authelia_hardening", "is_authelia", is_authelia)
+                  meta:set("authelia_hardening", "host_only", host_only)
 
                   -- 1. Strip authelia_session from all Cookie headers (HTTP/1.1 + HTTP/2).
                   if not is_authelia then
@@ -134,6 +139,49 @@ spec:
                         )
                         return
                       end
+                    end
+                  end
+                end
+
+                function envoy_on_response(response_handle)
+                  local state = response_handle:streamInfo():dynamicMetadata():get("authelia_hardening")
+                  if not state or state["is_authelia"] then
+                    return
+                  end
+                  local host_only = state["host_only"] or ""
+                  local headers = response_handle:headers()
+                  local raw_set_cookies = {}
+                  for k, v in pairs(headers) do
+                    if string.lower(k) == "set-cookie" then
+                      table.insert(raw_set_cookies, v)
+                    end
+                  end
+                  if #raw_set_cookies == 0 then
+                    return
+                  end
+                  local kept = {}
+                  local stripped = false
+                  for _, cookie in ipairs(raw_set_cookies) do
+                    local lower = string.lower(cookie)
+                    local is_session_cookie = string.match(lower, "^%s*authelia_session%s*=") ~= nil
+                    local domain_attr = string.match(lower, ";%s*domain%s*=%s*([^;%s]+)")
+                    local is_foreign_domain = false
+                    if domain_attr then
+                      local norm = string.gsub(domain_attr, "^%.", "")
+                      if norm ~= host_only then
+                        is_foreign_domain = true
+                      end
+                    end
+                    if is_session_cookie or is_foreign_domain then
+                      stripped = true
+                    else
+                      table.insert(kept, cookie)
+                    end
+                  end
+                  if stripped then
+                    headers:remove("set-cookie")
+                    for _, cookie in ipairs(kept) do
+                      headers:add("set-cookie", cookie)
                     end
                   end
                 end
