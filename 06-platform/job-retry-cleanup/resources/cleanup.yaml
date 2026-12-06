@@ -19,7 +19,7 @@ metadata:
 rules:
 - apiGroups: ['']
   resources: [pods]
-  verbs: [list]
+  verbs: [list, delete]
 - apiGroups: [batch]
   resources: [jobs]
   verbs: [get]
@@ -54,7 +54,7 @@ metadata:
 spec:
   schedule: '*/15 * * * *'
   timeZone: Europe/Berlin
-  suspend: true
+  suspend: false
   concurrencyPolicy: Forbid
   startingDeadlineSeconds: 120
   successfulJobsHistoryLimit: 1
@@ -82,8 +82,7 @@ spec:
           containers:
           - name: cleanup
             image: python:3.15.2-slim-trixie@sha256:08a4c22c92b79ec821a7ad49768480039ee5b7accac3955228e75366e30abc8e
-            # Default to reporting candidates. Enable --delete only after preview review.
-            command: [python3, -B, /cleanup/cleanup.py]
+            command: [python3, -B, /cleanup/cleanup.py, --delete]
             resources:
               requests:
                 cpu: 25m
