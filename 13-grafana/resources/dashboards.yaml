@@ -506,7 +506,7 @@ data:
           "title": "Longhorn Node Storage Used (%)",
           "type": "bargauge",
           "gridPos": {
-            "h": 6,
+            "h": 5,
             "w": 12,
             "x": 0,
             "y": 11
@@ -546,14 +546,24 @@ data:
               "expr": "100 * longhorn_node_storage_usage_bytes / longhorn_node_storage_capacity_bytes",
               "legendFormat": "{{node}}"
             }
-          ]
+          ],
+          "options": {
+            "orientation": "horizontal",
+            "displayMode": "gradient",
+            "valueMode": "color",
+            "reduceOptions": {
+              "calcs": [
+                "lastNotNull"
+              ]
+            }
+          }
         },
         {
           "id": 10,
           "title": "Top 10 PVC Usage (%)",
           "type": "bargauge",
           "gridPos": {
-            "h": 6,
+            "h": 9,
             "w": 12,
             "x": 12,
             "y": 11
@@ -593,17 +603,27 @@ data:
               "expr": "topk(10, (kubelet_volume_stats_used_bytes / kubelet_volume_stats_capacity_bytes) * 100)",
               "legendFormat": "{{namespace}}/{{persistentvolumeclaim}}"
             }
-          ]
+          ],
+          "options": {
+            "orientation": "horizontal",
+            "displayMode": "gradient",
+            "valueMode": "color",
+            "reduceOptions": {
+              "calcs": [
+                "lastNotNull"
+              ]
+            }
+          }
         },
         {
           "id": 11,
           "title": "CronJobs & Backups: Age Since Last Success",
           "type": "table",
           "gridPos": {
-            "h": 8,
+            "h": 9,
             "w": 12,
             "x": 0,
-            "y": 17
+            "y": 16
           },
           "datasource": {
             "type": "prometheus",
@@ -636,7 +656,20 @@ data:
               "refId": "A",
               "instant": true,
               "format": "table",
-              "expr": "time() - kube_cronjob_status_last_successful_time"
+              "expr": "max by (namespace, cronjob) (time() - kube_cronjob_status_last_successful_time)"
+            }
+          ],
+          "transformations": [
+            {
+              "id": "organize",
+              "options": {
+                "excludeByName": {
+                  "Time": true
+                },
+                "renameByName": {
+                  "Value": "Age"
+                }
+              }
             }
           ]
         },
@@ -645,10 +678,10 @@ data:
           "title": "Top 15 Pods by Memory (Working Set)",
           "type": "bargauge",
           "gridPos": {
-            "h": 8,
+            "h": 9,
             "w": 12,
             "x": 12,
-            "y": 17
+            "y": 20
           },
           "datasource": {
             "type": "prometheus",
@@ -666,7 +699,17 @@ data:
               "expr": "topk(15, sum by (namespace, pod) (container_memory_working_set_bytes{container!=\"\",image!=\"\"}))",
               "legendFormat": "{{namespace}}/{{pod}}"
             }
-          ]
+          ],
+          "options": {
+            "orientation": "horizontal",
+            "displayMode": "gradient",
+            "valueMode": "color",
+            "reduceOptions": {
+              "calcs": [
+                "lastNotNull"
+              ]
+            }
+          }
         },
         {
           "id": 13,
@@ -689,6 +732,19 @@ data:
               "format": "table",
               "expr": "topk(20, sum by (namespace, pod) (increase(kube_pod_container_status_restarts_total[24h])) > 0)"
             }
+          ],
+          "transformations": [
+            {
+              "id": "organize",
+              "options": {
+                "excludeByName": {
+                  "Time": true
+                },
+                "renameByName": {
+                  "Value": "Restarts"
+                }
+              }
+            }
           ]
         },
         {
@@ -699,7 +755,7 @@ data:
             "h": 6,
             "w": 12,
             "x": 12,
-            "y": 25
+            "y": 29
           },
           "datasource": {
             "type": "prometheus",
@@ -710,7 +766,18 @@ data:
               "refId": "A",
               "instant": true,
               "format": "table",
-              "expr": "kube_pod_container_status_last_terminated_reason{reason=\"OOMKilled\"} == 1"
+              "expr": "max by (namespace, pod, container) (kube_pod_container_status_last_terminated_reason{reason=\"OOMKilled\"} == 1)"
+            }
+          ],
+          "transformations": [
+            {
+              "id": "organize",
+              "options": {
+                "excludeByName": {
+                  "Time": true,
+                  "Value": true
+                }
+              }
             }
           ]
         }
@@ -899,7 +966,18 @@ data:
               "refId": "A",
               "instant": true,
               "format": "table",
-              "expr": "kube_job_failed{namespace=~\"$namespace\",condition=\"true\"} == 1"
+              "expr": "max by (namespace, job_name) (kube_job_failed{namespace=~\"$namespace\",condition=\"true\"} == 1)"
+            }
+          ],
+          "transformations": [
+            {
+              "id": "organize",
+              "options": {
+                "excludeByName": {
+                  "Time": true,
+                  "Value": true
+                }
+              }
             }
           ]
         },
@@ -922,7 +1000,18 @@ data:
               "refId": "A",
               "instant": true,
               "format": "table",
-              "expr": "kube_pod_container_status_last_terminated_reason{namespace=~\"$namespace\",reason!=\"Completed\"} == 1"
+              "expr": "max by (namespace, pod, container, reason) (kube_pod_container_status_last_terminated_reason{namespace=~\"$namespace\",reason!=\"Completed\"} == 1)"
+            }
+          ],
+          "transformations": [
+            {
+              "id": "organize",
+              "options": {
+                "excludeByName": {
+                  "Time": true,
+                  "Value": true
+                }
+              }
             }
           ]
         },
@@ -945,7 +1034,18 @@ data:
               "refId": "A",
               "instant": true,
               "format": "table",
-              "expr": "kube_pod_container_status_waiting_reason{namespace=~\"$namespace\"} == 1"
+              "expr": "max by (namespace, pod, container, reason) (kube_pod_container_status_waiting_reason{namespace=~\"$namespace\"} == 1)"
+            }
+          ],
+          "transformations": [
+            {
+              "id": "organize",
+              "options": {
+                "excludeByName": {
+                  "Time": true,
+                  "Value": true
+                }
+              }
             }
           ]
         },
@@ -973,7 +1073,20 @@ data:
               "refId": "A",
               "instant": true,
               "format": "table",
-              "expr": "time() - kube_cronjob_status_last_successful_time{namespace=~\"$namespace\"}"
+              "expr": "max by (namespace, cronjob) (time() - kube_cronjob_status_last_successful_time{namespace=~\"$namespace\"})"
+            }
+          ],
+          "transformations": [
+            {
+              "id": "organize",
+              "options": {
+                "excludeByName": {
+                  "Time": true
+                },
+                "renameByName": {
+                  "Value": "Age"
+                }
+              }
             }
           ]
         },
@@ -1304,7 +1417,7 @@ data:
           },
           "options": {
             "showTime": true,
-            "showLabels": true,
+            "showLabels": false,
             "showCommonLabels": false,
             "wrapLogMessage": true,
             "prettifyLogMessage": false,
@@ -1317,7 +1430,7 @@ data:
               "refId": "A",
               "queryType": "instant",
               "maxLines": 200,
-              "expr": "kubernetes.pod_namespace:\"authelia\" (level:in(\"error\",\"warning\") OR path:in(\"/api/firstfactor\",\"/api/secondfactor/totp\",\"/api/secondfactor/webauthn\",\"/api/oidc/authorization\",\"/api/oidc/token\"))"
+              "expr": "kubernetes.pod_namespace:\"authelia\" (level:in(\"error\",\"warning\") OR path:in(\"/api/firstfactor\",\"/api/secondfactor/totp\",\"/api/secondfactor/webauthn\",\"/api/oidc/authorization\",\"/api/oidc/token\")) | format \"<level> | <path> | user=<username> client=<client_id> | <_msg>\""
             }
           ]
         },
@@ -1358,9 +1471,9 @@ data:
         {
           "id": 7,
           "title": "Tetragon: Top Target Namespaces & Binaries",
-          "type": "table",
+          "type": "bargauge",
           "gridPos": {
-            "h": 7,
+            "h": 9,
             "w": 24,
             "x": 0,
             "y": 12
@@ -1373,19 +1486,36 @@ data:
             {
               "refId": "A",
               "queryType": "stats",
-              "expr": "kubernetes.pod_namespace:\"tetragon\" kubernetes.container_name:\"export-stdout\" _msg:~\"^(${policy:regex})$\" process_kprobe.process.pod.namespace:~\"^(${target_namespace:regex})$\" ${filter} | stats by (process_kprobe.process.pod.namespace, process_kprobe.process.binary, _msg) count() as hits | sort by (hits desc) | limit 25"
+              "expr": "kubernetes.pod_namespace:\"tetragon\" kubernetes.container_name:\"export-stdout\" _msg:~\"^(${policy:regex})$\" process_kprobe.process.pod.namespace:~\"^(${target_namespace:regex})$\" ${filter} | stats by (process_kprobe.process.pod.namespace, process_kprobe.process.binary, _msg) count() as hits | sort by (hits desc) | limit 25",
+              "legendFormat": "{{process_kprobe.process.pod.namespace}} \u00b7 {{process_kprobe.process.binary}} ({{_msg}})"
             }
-          ]
+          ],
+          "options": {
+            "orientation": "horizontal",
+            "displayMode": "gradient",
+            "valueMode": "color",
+            "reduceOptions": {
+              "calcs": [
+                "lastNotNull"
+              ]
+            }
+          },
+          "fieldConfig": {
+            "defaults": {
+              "unit": "short",
+              "decimals": 0
+            }
+          }
         },
         {
           "id": 8,
           "title": "Tetragon Audit Event Stream",
           "type": "logs",
           "gridPos": {
-            "h": 12,
+            "h": 14,
             "w": 24,
             "x": 0,
-            "y": 19
+            "y": 21
           },
           "datasource": {
             "type": "victoriametrics-logs-datasource",
@@ -1393,7 +1523,7 @@ data:
           },
           "options": {
             "showTime": true,
-            "showLabels": true,
+            "showLabels": false,
             "showCommonLabels": false,
             "wrapLogMessage": true,
             "prettifyLogMessage": false,
@@ -1406,7 +1536,7 @@ data:
               "refId": "A",
               "queryType": "instant",
               "maxLines": 500,
-              "expr": "kubernetes.pod_namespace:\"tetragon\" kubernetes.container_name:\"export-stdout\" _msg:~\"^(${policy:regex})$\" process_kprobe.process.pod.namespace:~\"^(${target_namespace:regex})$\" ${filter}"
+              "expr": "kubernetes.pod_namespace:\"tetragon\" kubernetes.container_name:\"export-stdout\" _msg:~\"^(${policy:regex})$\" process_kprobe.process.pod.namespace:~\"^(${target_namespace:regex})$\" ${filter} | format \"<_msg> | <process_kprobe.process.pod.namespace>/<process_kprobe.process.pod.name> | <process_kprobe.process.binary> <process_kprobe.process.arguments>\""
             }
           ]
         }
