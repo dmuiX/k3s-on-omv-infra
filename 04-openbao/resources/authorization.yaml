@@ -27,22 +27,9 @@ spec:
               # Platform secret & configuration controllers
               - cluster.local/ns/vault-secrets-operator/sa/vault-secrets-operator-controller-manager
               - cluster.local/ns/crossplane-system/sa/provider-vault
-              # In-cluster OIDC backchannel proxies
-              - cluster.local/ns/longhorn/sa/longhorn-oidc-proxy
-              - cluster.local/ns/opencost/sa/opencost-oidc-proxy
-              - cluster.local/ns/project-bot/sa/project-bot-oidc-proxy
-              - cluster.local/ns/victoria-metrics/sa/victoria-metrics-oidc-proxy
-              - cluster.local/ns/victoria-logs/sa/victoria-logs-oidc-proxy
-              - cluster.local/ns/grafana/sa/grafana-oidc-proxy
               # Credential-custody provisioner and configurator Jobs
               - cluster.local/ns/cloudnative-pg/sa/k3s-postgres-manager-provisioner
-              - cluster.local/ns/longhorn/sa/longhorn-oidc-provisioner
               - cluster.local/ns/radar/sa/radar-auth-provisioner
-              - cluster.local/ns/opencost/sa/opencost-oidc-provisioner
-              - cluster.local/ns/project-bot/sa/project-bot-oidc-provisioner
-              - cluster.local/ns/victoria-metrics/sa/victoria-metrics-oidc-provisioner
-              - cluster.local/ns/victoria-logs/sa/victoria-logs-oidc-provisioner
-              - cluster.local/ns/grafana/sa/grafana-oidc-provisioner
               - cluster.local/ns/audiobookshelf/sa/audiobookshelf-configurator
               - cluster.local/ns/secobserve/sa/secobserve-app-provisioner
               - cluster.local/ns/project-bot/sa/project-bot-backup-password-provisioner

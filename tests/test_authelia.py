@@ -168,15 +168,8 @@ class AutheliaAndExtAuthzContractsTest(unittest.TestCase):
         self.assertEqual(guard["metadata"]["namespace"], "sample")
         self.assertEqual(guard["spec"]["action"], "DENY")
 
-        # Mutually exclusive with legacy proxy.enabled
-        values["proxy"] = {
-            "enabled": True,
-            "upstream": "http://sample-ui:8080",
-            "issuerURL": (
-                "https://openbao.example.invalid/v1/identity/oidc/provider/sample-ui"
-            ),
-            "redirectURL": "https://sample.example.invalid/oauth2/callback",
-        }
+        # Wildcard hostnames must fail closed when extAuthz is enabled
+        values["route"]["hostnames"] = ["*.example.invalid"]
         bad = subprocess.run(
             ["helm", "template", "sample-web-access", str(WEB_ACCESS), "-f", "-"],
             input=yaml.safe_dump(values),
@@ -186,7 +179,7 @@ class AutheliaAndExtAuthzContractsTest(unittest.TestCase):
             check=False,
         )
         self.assertNotEqual(bad.returncode, 0)
-        self.assertIn("mutually exclusive", bad.stderr)
+        self.assertIn("wildcard route.hostnames", bad.stderr)
 
     def test_authelia_provisioner_executes_against_helper(self) -> None:
         import os

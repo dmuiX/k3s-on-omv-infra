@@ -4,7 +4,7 @@ metadata:
   name: openbao-oidc-vso
   namespace: openbao
   annotations:
-    argocd.argoproj.io/sync-wave: '-2'
+    argocd.argoproj.io/sync-wave: '10'
 automountServiceAccountToken: false
 ---
 apiVersion: vault.vault.upbound.io/v1alpha1
@@ -12,7 +12,7 @@ kind: Policy
 metadata:
   name: openbao-oidc-vso-read
   annotations:
-    argocd.argoproj.io/sync-wave: '-2'
+    argocd.argoproj.io/sync-wave: '10'
 spec:
   deletionPolicy: Delete
   forProvider:
@@ -27,7 +27,7 @@ kind: AuthBackendRole
 metadata:
   name: openbao-oidc-vso
   annotations:
-    argocd.argoproj.io/sync-wave: '-2'
+    argocd.argoproj.io/sync-wave: '10'
 spec:
   deletionPolicy: Delete
   forProvider:
@@ -50,7 +50,7 @@ metadata:
   name: openbao-oidc-vso
   namespace: openbao
   annotations:
-    argocd.argoproj.io/sync-wave: '-1'
+    argocd.argoproj.io/sync-wave: '11'
 spec:
   vaultConnectionRef: vault-secrets-operator/default
   method: kubernetes
@@ -66,7 +66,7 @@ metadata:
   name: openbao-oidc-client
   namespace: openbao
   annotations:
-    argocd.argoproj.io/sync-wave: '-1'
+    argocd.argoproj.io/sync-wave: '11'
 spec:
   type: kv-v2
   mount: kv
@@ -95,7 +95,7 @@ metadata:
   name: allow-openbao-oidc-gateway-egress
   namespace: openbao
   annotations:
-    argocd.argoproj.io/sync-wave: '-1'
+    argocd.argoproj.io/sync-wave: '11'
 spec:
   podSelector:
     matchLabels:

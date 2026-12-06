@@ -168,8 +168,8 @@ class OpenBaoMetricsTests(unittest.TestCase):
             self.skipTest('requires sibling Bootstrap checkout or PLATFORM_BOOTSTRAP_REPO')
         text = policy.read_text()
         self.assertNotIn('openbao-metrics', text)
-        for path in ('sys/policies/acl/grafana-oidc-proxy-read',
-                     'auth/kubernetes/role/grafana-oidc-proxy'):
+        for path in ('sys/policies/acl/authelia-vso-read',
+                     'auth/kubernetes/role/authelia-vso'):
             self.assertIn('path "' + path + '"', text)
 
     def test_rollout_documents_security_and_orphan_retirement_gates(self):
