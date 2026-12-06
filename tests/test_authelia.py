@@ -189,6 +189,9 @@ class AutheliaAndExtAuthzContractsTest(unittest.TestCase):
         self.assertIn("mutually exclusive", bad.stderr)
 
     def test_authelia_provisioner_executes_against_helper(self) -> None:
+        import os
+        import tempfile
+
         docs = load_docs(AUTHELIA_DIR / "resources/provision-credentials.yaml")
         (cm,) = [d for d in docs if d["kind"] == "ConfigMap"]
         script = cm["data"]["provision.py"]
@@ -199,10 +202,13 @@ class AutheliaAndExtAuthzContractsTest(unittest.TestCase):
         exec(compile(helper_src, "openbao_secrets_helper.py", "exec"), ns)
         written: dict[str, dict[str, str]] = {}
 
-        def fake_ensure(_token: str, path: str, factory: Any, validator: Any) -> None:
-            data = factory()
+        def fake_ensure(
+            _token: str, path: str, factory: Any, validator: Any
+        ) -> dict[str, str]:
+            data: dict[str, str] = factory()
             validator(data)
             written[path] = data
+            return data
 
         mod_ns: dict[str, Any] = {
             "__name__": "test_provision",
@@ -218,13 +224,34 @@ class AutheliaAndExtAuthzContractsTest(unittest.TestCase):
             for line in script.splitlines()
             if "openbao_secrets_helper" not in line and "sys.path.insert" not in line
         )
-        exec(compile(body, "provision.py", "exec"), mod_ns)
-        mod_ns["main"]()
-        self.assertIn("authelia/core", written)
+        with tempfile.TemporaryDirectory() as tmp:
+            pem = Path(tmp) / "private.pem"
+            pem.write_text("-----BEGIN RSA PRIVATE KEY-----\ntest\n")
+            prev = os.environ.get("RSA_KEY_PATH")
+            os.environ["RSA_KEY_PATH"] = str(pem)
+            try:
+                exec(compile(body, "provision.py", "exec"), mod_ns)
+                mod_ns["main"]()
+            finally:
+                if prev is None:
+                    os.environ.pop("RSA_KEY_PATH", None)
+                else:
+                    os.environ["RSA_KEY_PATH"] = prev
+
         self.assertEqual(
             set(written["authelia/core"]),
             {"jwt_secret", "session_secret", "storage_encryption_key"},
         )
+        for cid in ("audiobookshelf", "radar", "argocd", "openbao"):
+            client_path = f"authelia/oidc-clients/{cid}"
+            self.assertEqual(written[client_path]["client_id"], cid)
+            self.assertTrue(written[client_path]["client_secret"])
+            self.assertRegex(
+                written["authelia/oidc"][f"{cid}_secret_hash"],
+                r"^\$pbkdf2-sha512\$310000\$[A-Za-z0-9./]+\$[A-Za-z0-9./]+$",
+            )
+        self.assertEqual(len(written["authelia/oidc"]["hmac_secret"]), 64)
+        self.assertIn("BEGIN RSA PRIVATE KEY", written["authelia/oidc"]["jwks_key"])
 
     def test_infra_uis_use_authelia_ext_authz_and_gateway_ingress(self) -> None:
         gateway_principal = "cluster.local/ns/istio-gateway/sa/istio-gateway-istio"

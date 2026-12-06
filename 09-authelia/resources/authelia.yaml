@@ -58,9 +58,13 @@ spec:
         args:
         - --config
         - /config/configuration.yml
+        - --config.experimental.filters
+        - template
         env:
         - name: AUTHELIA_IDENTITY_VALIDATION_RESET_PASSWORD_JWT_SECRET_FILE
           value: /run/secrets/authelia-core/jwt_secret
+        - name: AUTHELIA_IDENTITY_PROVIDERS_OIDC_HMAC_SECRET_FILE
+          value: /run/secrets/authelia-oidc/hmac_secret
         - name: AUTHELIA_SESSION_SECRET_FILE
           value: /run/secrets/authelia-core/session_secret
         - name: AUTHELIA_STORAGE_ENCRYPTION_KEY_FILE
@@ -116,6 +120,9 @@ spec:
         - name: core-secrets
           mountPath: /run/secrets/authelia-core
           readOnly: true
+        - name: oidc-secrets
+          mountPath: /run/secrets/authelia-oidc
+          readOnly: true
         - name: db-secrets
           mountPath: /run/secrets/authelia-db
           readOnly: true
@@ -135,6 +142,10 @@ spec:
       - name: core-secrets
         secret:
           secretName: authelia-core
+          defaultMode: 0400
+      - name: oidc-secrets
+        secret:
+          secretName: authelia-oidc
           defaultMode: 0400
       - name: db-secrets
         secret:
