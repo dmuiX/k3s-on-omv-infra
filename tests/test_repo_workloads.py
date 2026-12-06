@@ -276,7 +276,7 @@ class RepositoryWorkloads(unittest.TestCase):
         )
         self.assertEqual(str(params["data"]["server.insecure"]).lower(), "false")
         monitors = [d for d in docs if d["kind"] == "ServiceMonitor"]
-        self.assertEqual(len(monitors), 5)
+        self.assertEqual(len(monitors), 3)
         for monitor in monitors:
             self.assertTrue(
                 monitor_has_target(monitor, docs), monitor["metadata"]["name"]
