@@ -458,9 +458,9 @@ class RepositoryWorkloads(unittest.TestCase):
             "attacherReplicaCount",
             "provisionerReplicaCount",
             "resizerReplicaCount",
-            "snapshotterReplicaCount",
         ):
             self.assertEqual(values["csi"][field], 2)
+        self.assertEqual(values["csi"]["snapshotterReplicaCount"], "0")
         self.assertTrue(
             any(
                 d["kind"] == "DaemonSet"

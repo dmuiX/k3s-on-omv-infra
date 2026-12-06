@@ -11,7 +11,7 @@ startingDeadlineSeconds: 600
 successfulJobsHistoryLimit: 3
 failedJobsHistoryLimit: 3
 activeDeadlineSeconds: 3600
-ttlSecondsAfterFinished: 86400
+ttlSecondsAfterFinished: 900
 # Bounded Pod-level retries with restartPolicy=Never preserve attempt 1 logs in separate Pods.
 backoffLimit: 2
 

@@ -193,15 +193,15 @@ class NativeChartMigrations(unittest.TestCase):
         self.assertEqual(digest(route['spec']), '5d1a10a2154dc373e291b841d6f77c63154c7531ac3d4bd1b6650bea4637ec80')
         self.assertFalse((LIVE / 'infra/argocd-config/route.yaml').exists())
         self.assertTrue((LIVE / 'infra/argocd-config/backend-tls.yaml').is_file())
-        self.check_service_monitors(docs, 5)
+        self.check_service_monitors(docs, 3)
         names = {d['metadata']['name'] for d in kind(docs, 'ServiceMonitor')}
-        self.assertEqual(names, {'argocd-application-controller', 'argocd-server', 'argocd-repo-server',
-                                 'argocd-applicationset-controller', 'argocd-notifications-controller'})
+        self.assertEqual(names, {'argocd-application-controller', 'argocd-server', 'argocd-repo-server'})
         self.assertFalse(kind(render(app, capabilities=False), 'ServiceMonitor'), 'Argo monitors are API-gated')
         values = app['spec']['sources'][0]['helm']['valuesObject']
         self.assertEqual(values['configs']['params']['server.insecure'], 'false')
-        for component in ('dex', 'redis'):
-            self.assertNotIn('metrics', values[component])
+        for component in ('dex', 'applicationSet', 'notifications'):
+            self.assertIs(values[component]['enabled'], False)
+        self.assertNotIn('metrics', values['redis'])
         redis = next(d for d in kind(docs, 'Deployment') if d['metadata']['name'] == 'argocd-redis')
         self.assertIs(redis['spec']['template']['spec']['automountServiceAccountToken'], False)
         self.assertNotIn('redis-exporter', [c['name'] for c in redis['spec']['template']['spec']['containers']])

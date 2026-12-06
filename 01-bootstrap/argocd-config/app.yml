@@ -200,66 +200,11 @@ spec:
             limits:
               memory: 256Mi
         applicationSet:
-          resources:
-            requests:
-              cpu: 10m
-              memory: 96Mi
-            limits:
-              memory: 256Mi
-          metrics:
-            enabled: true
-            serviceMonitor:
-              enabled: true
-          containerSecurityContext:
-            runAsNonRoot: true
-            allowPrivilegeEscalation: false
-            readOnlyRootFilesystem: true
-            seccompProfile:
-              type: RuntimeDefault
-            capabilities:
-              drop:
-              - ALL
+          enabled: false
         notifications:
-          resources:
-            requests:
-              cpu: 10m
-              memory: 144Mi
-            limits:
-              memory: 256Mi
-          metrics:
-            enabled: true
-            serviceMonitor:
-              enabled: true
-          containerSecurityContext:
-            runAsNonRoot: true
-            allowPrivilegeEscalation: false
-            readOnlyRootFilesystem: true
-            seccompProfile:
-              type: RuntimeDefault
-            capabilities:
-              drop:
-              - ALL
+          enabled: false
         dex:
-          resources:
-            requests:
-              cpu: 10m
-              memory: 144Mi
-            limits:
-              memory: 256Mi
-          initImage:
-            resources:
-              requests:
-                cpu: 100m
-                memory: 16Mi
-          containerSecurityContext:
-            runAsNonRoot: true
-            allowPrivilegeEscalation: false
-            readOnlyRootFilesystem: true
-            seccompProfile:
-              type: RuntimeDefault
-            capabilities:
-              drop:
-              - ALL
+          enabled: false
         redis:
           automountServiceAccountToken: false
           resources:
