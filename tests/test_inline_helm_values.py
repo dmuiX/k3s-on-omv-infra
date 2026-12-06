@@ -175,6 +175,7 @@ class InlineHelmValuesTest(unittest.TestCase):
                 {**privileged, 'istio.io/dataplane-mode': 'ambient'},
             ),
             'grafana': ('grafana', ambient),
+            'valkey': ('valkey', ambient),
             'argocd': ('argocd-config', restricted),
         }
         expected_steward_annotations = {
