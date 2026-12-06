@@ -82,8 +82,7 @@ class RepositoryWorkloads(unittest.TestCase):
                 def request(
                     _base: str, path: str, _token: str, data: CustodyWrite | None = None
                 ) -> dict[str, object]:
-                    oidc_client = "longhorn" if app == "longhorn-config" else app
-                    if path == f"identity/oidc/client/{oidc_client}":
+                    if path == f"identity/oidc/client/{app}":
                         return {
                             "data": {
                                 "client_id": "fixture-client",
