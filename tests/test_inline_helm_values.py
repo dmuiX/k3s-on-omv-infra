@@ -176,6 +176,7 @@ class InlineHelmValuesTest(unittest.TestCase):
             ),
             'grafana': ('grafana', ambient),
             'valkey': ('valkey', ambient),
+            'authelia': ('authelia', ambient),
             'argocd': ('argocd-config', restricted),
         }
         expected_steward_annotations = {

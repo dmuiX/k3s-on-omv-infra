@@ -10,6 +10,7 @@ spec:
     allowedRoles:
       - radar
       - secobserve
+      - authelia
     postgresql:
       - connectionUrl: "postgresql://{{username}}:{{password}}@k3s-postgres-rw.cloudnative-pg.svc:5432/postgres?sslmode=disable"
         username: openbao_manager

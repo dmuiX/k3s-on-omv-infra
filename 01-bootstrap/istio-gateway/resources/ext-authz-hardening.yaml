@@ -1,0 +1,73 @@
+# Gateway hardening for Authelia ext_authz:
+# 1. Strip the shared authelia_session cookie after ext_authz runs so no upstream
+#    application can ever read or steal the user's Authelia session cookie.
+# 2. Enforce same-origin (Origin == Host/:authority) on state-changing HTTP
+#    methods for non-Authelia hosts to prevent cross-subdomain CSRF.
+apiVersion: networking.istio.io/v1alpha3
+kind: EnvoyFilter
+metadata:
+  name: authelia-gateway-hardening
+  namespace: istio-gateway
+spec:
+  workloadSelector:
+    labels:
+      gateway.networking.k8s.io/gateway-name: istio-gateway
+  configPatches:
+    - applyTo: HTTP_FILTER
+      match:
+        context: GATEWAY
+        listener:
+          filterChain:
+            filter:
+              name: envoy.filters.network.http_connection_manager
+              subFilter:
+                name: envoy.filters.http.router
+      patch:
+        operation: INSERT_BEFORE
+        value:
+          name: envoy.filters.http.lua.authelia_hardening
+          typed_config:
+            "@type": type.googleapis.com/envoy.extensions.filters.http.lua.v3.Lua
+            default_source_code:
+              inline_string: |
+                local MUTATING = { POST = true, PUT = true, PATCH = true, DELETE = true }
+
+                function envoy_on_request(request_handle)
+                  local headers = request_handle:headers()
+                  local authority = string.lower(headers:get(":authority") or "")
+                  local is_authelia = string.sub(authority, 1, 9) == "authelia."
+
+                  -- 1. Strip authelia_session cookie before forwarding to upstream apps.
+                  if not is_authelia then
+                    local cookie = headers:get("cookie")
+                    if cookie and string.find(cookie, "authelia_session=", 1, true) then
+                      local kept = {}
+                      for part in string.gmatch(cookie, "([^;]+)") do
+                        local trimmed = string.match(part, "^%s*(.-)%s*$")
+                        if trimmed ~= "" and not string.match(trimmed, "^authelia_session=") then
+                          table.insert(kept, trimmed)
+                        end
+                      end
+                      if #kept > 0 then
+                        headers:replace("cookie", table.concat(kept, "; "))
+                      else
+                        headers:remove("cookie")
+                      end
+                    end
+                  end
+
+                  -- 2. Same-origin check on state-changing requests to non-Authelia hosts.
+                  local method = headers:get(":method") or ""
+                  if not is_authelia and MUTATING[method] then
+                    local origin = headers:get("origin")
+                    if origin and origin ~= "" then
+                      local origin_host = string.match(string.lower(origin), "^https?://([^/]+)$")
+                      if not origin_host or origin_host ~= authority then
+                        request_handle:respond(
+                          {[":status"] = "403", ["content-type"] = "text/plain"},
+                          "Cross-origin state-changing request rejected"
+                        )
+                      end
+                    end
+                  end
+                end

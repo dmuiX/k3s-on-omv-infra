@@ -72,6 +72,7 @@ class OpenBaoAPIAuthorizationTest(unittest.TestCase):
             "06-platform/openbao-backups/resources/snapshot.yaml",
             "07-k3s-postgres/resources/provision-credentials.yaml",
             "14-valkey/resources/provision-credentials.yaml",
+            "15-authelia/resources/provision-credentials.yaml",
         ):
             for doc in yaml.safe_load_all((ROOT / manifest).read_text()):
                 if not isinstance(doc, dict):

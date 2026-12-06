@@ -49,6 +49,7 @@ spec:
               - cluster.local/ns/victoria-metrics/sa/victoria-metrics-backup-password-provisioner
               - cluster.local/ns/victoria-logs/sa/victoria-logs-backup-password-provisioner
               - cluster.local/ns/valkey/sa/valkey-credentials-provisioner
+              - cluster.local/ns/authelia/sa/authelia-credentials-provisioner
       to:
         - operation:
             ports: ['8200']

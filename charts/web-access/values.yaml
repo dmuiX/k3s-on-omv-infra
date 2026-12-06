@@ -78,3 +78,17 @@ proxy:
     kvPath: "" # defaults to "<client>/oidc-proxy"
     syncWave: "1"
     image: python:3.15.2-slim-trixie@sha256:08a4c22c92b79ec821a7ad49768480039ee5b7accac3955228e75366e30abc8e
+
+# Gateway-level Istio ext_authz (e.g. Authelia). Mutually exclusive with proxy.enabled.
+extAuthz:
+  enabled: false
+  provider: authelia
+  gatewayNamespace: istio-gateway
+  gatewayName: istio-gateway
+  gatewayPrincipal: cluster.local/ns/istio-gateway/sa/istio-gateway-istio
+  syncWave: ""
+  # Optional app-side NetworkPolicy + Ambient AuthorizationPolicy allowing only istio-gateway.
+  ingressGuard:
+    enabled: false
+    upstreamPodSelector: {}
+    upstreamPort: null

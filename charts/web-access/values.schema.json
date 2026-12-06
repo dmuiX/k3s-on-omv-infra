@@ -319,6 +319,50 @@
           }
         }
       }
+    },
+    "extAuthz": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "enabled": { "type": "boolean" },
+        "provider": { "type": "string", "minLength": 1 },
+        "gatewayNamespace": { "$ref": "#/definitions/dnsLabel" },
+        "gatewayName": { "$ref": "#/definitions/dnsLabel" },
+        "gatewayPrincipal": { "type": "string", "minLength": 1 },
+        "syncWave": {
+          "oneOf": [
+            { "const": "" },
+            { "$ref": "#/definitions/syncWave" }
+          ]
+        },
+        "ingressGuard": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "enabled": { "type": "boolean" },
+            "upstreamPodSelector": {
+              "type": "object",
+              "additionalProperties": { "type": "string" }
+            },
+            "upstreamPort": {
+              "type": ["integer", "null"],
+              "minimum": 1,
+              "maximum": 65535
+            }
+          },
+          "if": {
+            "properties": { "enabled": { "const": true } },
+            "required": ["enabled"]
+          },
+          "then": {
+            "required": ["upstreamPodSelector", "upstreamPort"],
+            "properties": {
+              "upstreamPodSelector": { "minProperties": 1 },
+              "upstreamPort": { "type": "integer", "minimum": 1, "maximum": 65535 }
+            }
+          }
+        }
+      }
     }
   },
   "definitions": {
