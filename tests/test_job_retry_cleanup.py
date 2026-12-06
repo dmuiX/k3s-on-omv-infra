@@ -215,15 +215,25 @@ class JobRetryCleanupTest(unittest.TestCase):
         bookmark = json.dumps(
             {"type": "BOOKMARK", "object": {"metadata": {"resourceVersion": "105"}}}
         ).encode()
+        deleted = json.dumps(
+            {"type": "DELETED", "object": {"metadata": {"resourceVersion": "106"}}}
+        ).encode()
         gone = json.dumps({"type": "ERROR", "object": {"code": 410}}).encode()
+        other_err = json.dumps(
+            {"type": "ERROR", "object": {"code": 500, "message": "internal"}}
+        ).encode()
 
         with patch("sys.stdout", buf):
             rv, reset = WATCHER["process_watch_line"](added, "100")
             self.assertEqual((rv, reset), ("101", False))
             rv, reset = WATCHER["process_watch_line"](bookmark, rv)
             self.assertEqual((rv, reset), ("105", False))
+            rv, reset = WATCHER["process_watch_line"](deleted, rv)
+            self.assertEqual((rv, reset), ("106", False))
             rv, reset = WATCHER["process_watch_line"](gone, rv)
             self.assertEqual((rv, reset), ("", True))
+            with self.assertRaises(RuntimeError):
+                WATCHER["process_watch_line"](other_err, "106")
 
         lines = buf.getvalue().splitlines()
         self.assertEqual(len(lines), 1)
@@ -231,3 +241,13 @@ class JobRetryCleanupTest(unittest.TestCase):
         self.assertEqual(emitted["source"], "k8s-event-watcher")
         self.assertEqual(emitted["reason"], "BackOff")
         self.assertEqual(emitted["involved_name"], "trim-1")
+
+        series_event = WATCHER["format_event"](
+            {
+                "metadata": {"namespace": "default"},
+                "eventTime": "2026-12-06T01:00:00Z",
+                "series": {"count": 4, "lastObservedTime": "2026-12-06T01:04:00Z"},
+            }
+        )
+        self.assertEqual(series_event["count"], 4)
+        self.assertEqual(series_event["last_timestamp"], "2026-12-06T01:04:00Z")
