@@ -1,5 +1,6 @@
-# Restrict Grafana HTTP port 3000 over Istio Ambient mTLS strictly to the
-# dedicated OIDC proxy so auth.proxy headers cannot be spoofed by any other pod.
+# Restrict Grafana HTTP port 3000 over Istio Ambient mTLS strictly to
+# istio-gateway (protected by Authelia ext_authz + pre-authz header stripping)
+# so Remote-User auth.proxy headers cannot be spoofed by any other pod.
 apiVersion: security.istio.io/v1
 kind: AuthorizationPolicy
 metadata:
@@ -17,7 +18,7 @@ spec:
     - from:
         - source:
             notPrincipals:
-              - cluster.local/ns/grafana/sa/grafana-oidc-proxy
+              - cluster.local/ns/istio-gateway/sa/istio-gateway-istio
       to:
         - operation:
             ports: ['3000']

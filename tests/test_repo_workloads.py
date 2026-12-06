@@ -14,7 +14,6 @@ class RepositoryWorkloads(unittest.TestCase):
         cases = (
             ("openbao-backups", "openbao-raft-backup", "CronJob"),
             ("k3s-postgres", "k3s-postgres-manager-provisioner", "Job"),
-            ("longhorn-config", "longhorn-oidc-provisioner", "Job"),
         )
         repo = Repository()
         for app, name, kind in cases:
@@ -42,7 +41,6 @@ class RepositoryWorkloads(unittest.TestCase):
                     self.assertNotIn("ttlSecondsAfterFinished", native)
                     expected_backoff = {
                         "grafana-admin-provisioner": 10,
-                        "longhorn-oidc-provisioner": 6,
                     }.get(name, 2)
                     self.assertEqual(native["backoffLimit"], expected_backoff)
                 pod = native["template"]["spec"]
@@ -64,10 +62,7 @@ class RepositoryWorkloads(unittest.TestCase):
             data: dict[str, str]
 
         repo = Repository()
-        for app in (
-            "k3s-postgres",
-            "longhorn-config",
-        ):
+        for app in ("k3s-postgres",):
             with self.subTest(application=app):
                 docs = repo.render(app)
                 helper = types.ModuleType("openbao_secrets_helper")

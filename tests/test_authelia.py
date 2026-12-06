@@ -223,6 +223,77 @@ class AutheliaAndExtAuthzContractsTest(unittest.TestCase):
             {"jwt_secret", "session_secret", "storage_encryption_key"},
         )
 
+    def test_infra_uis_use_authelia_ext_authz_and_gateway_ingress(self) -> None:
+        gateway_principal = "cluster.local/ns/istio-gateway/sa/istio-gateway-istio"
+        ui_specs = (
+            (
+                "06-platform/longhorn-config/app.yml",
+                "longhorn-frontend",
+                80,
+                True,
+                None,
+            ),
+            (
+                "10-victoria-metrics/app.yml",
+                "vmsingle-victoria-metrics",
+                8428,
+                False,
+                "10-victoria-metrics/resources/authorization.yaml",
+            ),
+            (
+                "11-victoria-logs/app.yml",
+                "victoria-logs-server",
+                9428,
+                False,
+                "11-victoria-logs/resources/authorization.yaml",
+            ),
+            (
+                "13-grafana/app.yml",
+                "grafana",
+                80,
+                False,
+                "13-grafana/resources/authorization.yaml",
+            ),
+        )
+        for app_rel, backend_name, backend_port, expect_guard, authz_rel in ui_specs:
+            app = yaml.safe_load((ROOT / app_rel).read_text())
+            web = next(
+                s
+                for s in app["spec"]["sources"]
+                if s.get("path") == "charts/web-access"
+            )
+            vals = web["helm"]["valuesObject"]
+            self.assertIs(vals["extAuthz"]["enabled"], True, app_rel)
+            self.assertNotIn("oidc", vals, app_rel)
+            self.assertNotIn("proxy", vals, app_rel)
+            self.assertEqual(vals["route"]["backend"]["name"], backend_name, app_rel)
+            self.assertEqual(vals["route"]["backend"]["port"], backend_port, app_rel)
+            guard_enabled = bool(
+                vals["extAuthz"].get("ingressGuard", {}).get("enabled", False)
+            )
+            self.assertIs(guard_enabled, expect_guard, app_rel)
+            if authz_rel is not None:
+                authz_docs = load_docs(ROOT / authz_rel)
+                principals = [
+                    p
+                    for d in authz_docs
+                    for r in d["spec"]["rules"]
+                    for f in r.get("from", [])
+                    for p in f["source"].get("notPrincipals", [])
+                ]
+                self.assertIn(gateway_principal, principals, authz_rel)
+                self.assertFalse(
+                    any("oidc-proxy" in p for p in principals),
+                    authz_rel,
+                )
+
+        grafana_app = yaml.safe_load((ROOT / "13-grafana/app.yml").read_text())
+        grafana_vals = grafana_app["spec"]["sources"][0]["helm"]["valuesObject"]
+        self.assertEqual(
+            grafana_vals["grafana.ini"]["auth.proxy"]["header_name"],
+            "Remote-User",
+        )
+
 
 if __name__ == "__main__":
     unittest.main()

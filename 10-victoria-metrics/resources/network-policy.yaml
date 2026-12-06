@@ -31,9 +31,12 @@ spec:
     - Egress
   ingress:
     - from:
-        - podSelector:
+        - namespaceSelector:
             matchLabels:
-              app.kubernetes.io/name: victoria-metrics-oidc-proxy
+              kubernetes.io/metadata.name: istio-gateway
+          podSelector:
+            matchLabels:
+              gateway.networking.k8s.io/gateway-name: istio-gateway
         - podSelector:
             matchLabels:
               app.kubernetes.io/name: vmagent

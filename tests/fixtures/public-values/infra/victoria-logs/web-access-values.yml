@@ -2,7 +2,3 @@
 route:
   hostnames:
     - logs.example.invalid
-oidc:
-  issuerURL: https://openbao.example.invalid/v1/identity/oidc/provider/victoria-logs
-  redirectURLs:
-    - https://logs.example.invalid/oauth2/callback

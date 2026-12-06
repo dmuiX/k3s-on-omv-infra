@@ -20,12 +20,12 @@ def documents(path):
 class SharedConnectionTests(unittest.TestCase):
     def test_infra_consumers_keep_isolated_identities(self):
         expected = {
-            'cert-manager-dns01', 'longhorn-oidc-proxy',
+            'cert-manager-dns01',
             'openbao-snapshot',
             'smb-vso', 'platform-r2-vso', 'postgresql-vso', 'backup-validation-vso',
-            'victoria-metrics-oidc-proxy', 'victoria-metrics-backup-vso',
-            'victoria-logs-oidc-proxy', 'victoria-logs-backup-vso',
-            'grafana-oidc-proxy', 'valkey-vso', 'authelia-vso',
+            'victoria-metrics-backup-vso',
+            'victoria-logs-backup-vso',
+            'valkey-vso', 'authelia-vso',
         }
         auths = []
         for directory in ('06-platform', '07-k3s-postgres', '08-backup-validation',
@@ -75,12 +75,11 @@ class SharedConnectionTests(unittest.TestCase):
                 'postgresql-vso': 'cloudnative-pg',
             }
             identity = {'role': role, 'serviceAccount': native_accounts.get(role, role)}
-            if role in {'longhorn-oidc-proxy',
-                        'smb-vso', 'platform-r2-vso',
+            if role in {'smb-vso', 'platform-r2-vso',
                         'postgresql-vso',
-                        'victoria-metrics-oidc-proxy', 'victoria-metrics-backup-vso',
-                        'victoria-logs-oidc-proxy', 'victoria-logs-backup-vso',
-                        'grafana-oidc-proxy', 'valkey-vso', 'authelia-vso'}:
+                        'victoria-metrics-backup-vso',
+                        'victoria-logs-backup-vso',
+                        'valkey-vso', 'authelia-vso'}:
                 identity['tokenExpirationSeconds'] = 600
             if role == 'cert-manager-dns01':
                 identity['audiences'] = ['vault://cert-manager-dns01']

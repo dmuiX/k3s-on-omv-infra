@@ -242,25 +242,12 @@ spec:
       valuesObject:
         name: victoria-metrics
         namespace: victoria-metrics
-        oidc:
+        route:
+          backend:
+            name: vmsingle-victoria-metrics
+            port: 8428
+        extAuthz:
           enabled: true
-          key:
-            syncWave: '-1'
-          scopes:
-          - name: victoria-metrics
-            syncWave: '-1'
-        proxy:
-          enabled: true
-          credentials: true
-          upstream: http://vmsingle-victoria-metrics.victoria-metrics.svc:8428
-          networkPolicy:
-            enabled: true
-            upstreamPodSelector:
-              app.kubernetes.io/name: vmsingle
-              app.kubernetes.io/instance: victoria-metrics
-            upstreamPort: 8428
-          provisioner:
-            enabled: true
   - repoURL: https://github.com/dmuiX/k3s-on-omv-infra.git
     targetRevision: main
     path: charts/restic-backup
