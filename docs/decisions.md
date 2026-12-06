@@ -94,3 +94,19 @@ Die Entwürfe trennen zwei Migrationen: zuerst `openbao-raft-backup` und `postgr
 **Warum:** `project-bot` schreibt Zustand verteilt über mehrere Dateien (`projects/*.md` und `data/*.json`) ohne transaktionale Datenbank. Ein direktes PVC-Backup während eines laufenden RSS-Scans könnte beschädigtes JSON oder Mischzustände sichern. Der App-Snapshot vermeidet Kubernetes-API-Schreibrechte im Backup-CronJob (`automountServiceAccountToken: false`) und liefert gleichzeitig die Stage-2-Restore-Prüfung vor der Snapshot-Promotion.
 
 **Belege:** Anforderung [project-bot Issue #56](https://github.com/dmuiX/project-bot/issues/56) · Umsetzung [project-bot PR #60](https://github.com/dmuiX/project-bot/pull/60), [Commit `a5f2bec`](https://github.com/dmuiX/project-bot/commit/a5f2becb3ba8df2fda8d842fa057f338be1c4b75) · Backup-Muster [Issue #289](https://github.com/dmuiX/k3s-on-omv-infra/issues/289).
+
+### Crossplane-Löschrechte gezielt nur für zustandslose Auth-Rollen und ACL-Policies
+
+**Entscheidung:** Crossplane `deletionPolicy: Delete` ausschließlich auf zustandslosen `AuthBackendRole`- und `Policy`-Ressourcen nutzen (Manifeste, `charts/web-access` Proxy-Credentials und `charts/restic-backup`-Default) und in der OpenBao-Provider-Policy `delete` nur für die expliziten `sys/policies/acl/<name>`- und `auth/kubernetes/role/<name>`-Pfade freigeben. Alle zustandsbehafteten Ressourcen (`Mount`, `Backend`, `Oidc*`, `Group`, Datenbank-Rollen, KV-Secrets) bleiben strikt auf `deletionPolicy: Orphan` und ohne `delete`.
+
+**Warum:** Beim Rückbau ganzer Stacks (wie `kube-prometheus-stack`) blieben bisher verwaiste Kubernetes-Auth-Rollen und ACL-Policies in OpenBao liegen und mussten manuell entfernt werden. Da diese Objekte zustandslos und vollständig aus Git reproduzierbar sind (und Argo CD kein Auto-Prune aktiv hat), ist `Delete` dort sicher — während OIDC-Clients (zufällige `client_id`), Datenbank-Logins und KV-Secrets weiterhin vor versehentlichem Löschen geschützt bleiben.
+
+**Beleg:** [PR #340](https://github.com/dmuiX/k3s-on-omv-infra/pull/340), [Commit `b995d42`](https://github.com/dmuiX/k3s-on-omv-infra/commit/b995d42d414d64ba8c8737eeb0f967bdf93077ef).
+
+### Victoria-Restic-Passwortpfade auf `<app>/restic-password` vereinheitlichen
+
+**Entscheidung:** Die OpenBao-KV-Pfade der Restic-Backup-Passwörter für VictoriaMetrics und VictoriaLogs von `monitoring/victoria-*-restic-password` auf `victoria-metrics/restic-password` bzw. `victoria-logs/restic-password` umstellen (nach vorheriger Kopie der bestehenden Passwörter inkl. `"managed-by": "service-credentials-v1"`).
+
+**Warum:** Alle übrigen `charts/restic-backup`-Nutzer folgen dem Schema `<app>/restic-password`. Mit der Vereinheitlichung entfällt der alte `monitoring/`-Präfix aus Zeiten von `kube-prometheus-stack` vollständig.
+
+**Beleg:** [PR #339](https://github.com/dmuiX/k3s-on-omv-infra/pull/339), [Commit `50cc9d8`](https://github.com/dmuiX/k3s-on-omv-infra/commit/50cc9d89b05c14a926910dc3f8d12bd5d41ff415).
