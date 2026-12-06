@@ -53,8 +53,11 @@ spec:
       containers:
       - name: authelia
         image: docker.io/authelia/authelia:4.39.28@sha256:bd97cff4fcbf715b5ff1f9ae286afbe6033afce385302520b0368122d43a6f54
+        command:
+        - authelia
         args:
-        - --config=/config/configuration.yml
+        - --config
+        - /config/configuration.yml
         env:
         - name: AUTHELIA_IDENTITY_VALIDATION_RESET_PASSWORD_JWT_SECRET_FILE
           value: /run/secrets/authelia-core/jwt_secret
