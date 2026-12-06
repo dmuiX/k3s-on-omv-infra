@@ -10,7 +10,7 @@ from typing import Any
 from workload_contracts import render_kustomization
 
 ROOT = Path(__file__).resolve().parents[1]
-BUNDLE = ROOT / "06-platform/shutdown-pod-preview"
+BUNDLE = ROOT / "06-platform/shutdown-pod-cleanup"
 PREVIEW = runpy.run_path(str(BUNDLE / "preview.py"))
 NOW = datetime(2026, 10, 1, 14, tzinfo=timezone.utc)
 NAMESPACE = "argocd"
@@ -212,14 +212,14 @@ class ShutdownPodPreviewTest(unittest.TestCase):
             {d["metadata"]["namespace"] for d in bindings}, set(PREVIEW["TARGETS"])
         )
         for binding in bindings:
-            self.assertEqual(binding["roleRef"]["name"], "shutdown-pod-preview")
+            self.assertEqual(binding["roleRef"]["name"], "shutdown-pod-cleanup")
             self.assertEqual(
                 binding["subjects"],
                 [
                     {
                         "kind": "ServiceAccount",
-                        "name": "shutdown-pod-preview",
-                        "namespace": "shutdown-pod-preview",
+                        "name": "shutdown-pod-cleanup",
+                        "namespace": "shutdown-pod-cleanup",
                     }
                 ],
             )
@@ -227,7 +227,7 @@ class ShutdownPodPreviewTest(unittest.TestCase):
         self.assertIs(cron["suspend"], False)
         self.assertEqual(cron["concurrencyPolicy"], "Forbid")
         pod = cron["jobTemplate"]["spec"]["template"]["spec"]
-        self.assertEqual(pod["serviceAccountName"], "shutdown-pod-preview")
+        self.assertEqual(pod["serviceAccountName"], "shutdown-pod-cleanup")
         self.assertEqual(
             pod["containers"][0]["command"],
             ["python3", "-B", "/preview/preview.py", "--delete"],
@@ -248,7 +248,7 @@ class ShutdownPodPreviewTest(unittest.TestCase):
             policies["default-deny"],
             {"podSelector": {}, "policyTypes": ["Ingress", "Egress"]},
         )
-        self.assertIn("allow-shutdown-pod-preview-dns", policies)
+        self.assertIn("allow-shutdown-pod-cleanup-dns", policies)
 
 
 if __name__ == "__main__":

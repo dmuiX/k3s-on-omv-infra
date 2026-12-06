@@ -258,7 +258,7 @@ class InlineHelmValuesTest(unittest.TestCase):
         expected_explicit = {
             'kube-system': privileged,
             'node-exporter': privileged,
-            'shutdown-pod-preview': restricted,
+            'shutdown-pod-cleanup': restricted,
             'job-retry-cleanup': restricted,
         }
         self.assertEqual(set(explicit), set(expected_explicit))

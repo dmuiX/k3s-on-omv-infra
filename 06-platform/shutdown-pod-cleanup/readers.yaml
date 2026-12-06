@@ -3,7 +3,7 @@
 apiVersion: rbac.authorization.k8s.io/v1
 kind: ClusterRole
 metadata:
-  name: shutdown-pod-preview
+  name: shutdown-pod-cleanup
 rules:
   - apiGroups: ['']
     resources: [pods]
@@ -15,69 +15,69 @@ rules:
 apiVersion: rbac.authorization.k8s.io/v1
 kind: RoleBinding
 metadata:
-  name: shutdown-pod-preview
+  name: shutdown-pod-cleanup
   namespace: argocd
 roleRef:
   apiGroup: rbac.authorization.k8s.io
   kind: ClusterRole
-  name: shutdown-pod-preview
+  name: shutdown-pod-cleanup
 subjects:
   - kind: ServiceAccount
-    name: shutdown-pod-preview
-    namespace: shutdown-pod-preview
+    name: shutdown-pod-cleanup
+    namespace: shutdown-pod-cleanup
 ---
 apiVersion: rbac.authorization.k8s.io/v1
 kind: RoleBinding
 metadata:
-  name: shutdown-pod-preview
+  name: shutdown-pod-cleanup
   namespace: audiobookshelf
 roleRef:
   apiGroup: rbac.authorization.k8s.io
   kind: ClusterRole
-  name: shutdown-pod-preview
+  name: shutdown-pod-cleanup
 subjects:
   - kind: ServiceAccount
-    name: shutdown-pod-preview
-    namespace: shutdown-pod-preview
+    name: shutdown-pod-cleanup
+    namespace: shutdown-pod-cleanup
 ---
 apiVersion: rbac.authorization.k8s.io/v1
 kind: RoleBinding
 metadata:
-  name: shutdown-pod-preview
+  name: shutdown-pod-cleanup
   namespace: victoria-metrics
 roleRef:
   apiGroup: rbac.authorization.k8s.io
   kind: ClusterRole
-  name: shutdown-pod-preview
+  name: shutdown-pod-cleanup
 subjects:
   - kind: ServiceAccount
-    name: shutdown-pod-preview
-    namespace: shutdown-pod-preview
+    name: shutdown-pod-cleanup
+    namespace: shutdown-pod-cleanup
 ---
 apiVersion: rbac.authorization.k8s.io/v1
 kind: RoleBinding
 metadata:
-  name: shutdown-pod-preview
+  name: shutdown-pod-cleanup
   namespace: kube-system
 roleRef:
   apiGroup: rbac.authorization.k8s.io
   kind: ClusterRole
-  name: shutdown-pod-preview
+  name: shutdown-pod-cleanup
 subjects:
   - kind: ServiceAccount
-    name: shutdown-pod-preview
-    namespace: shutdown-pod-preview
+    name: shutdown-pod-cleanup
+    namespace: shutdown-pod-cleanup
 ---
 apiVersion: rbac.authorization.k8s.io/v1
 kind: RoleBinding
 metadata:
-  name: shutdown-pod-preview
+  name: shutdown-pod-cleanup
   namespace: longhorn
 roleRef:
   apiGroup: rbac.authorization.k8s.io
   kind: ClusterRole
-  name: shutdown-pod-preview
+  name: shutdown-pod-cleanup
 subjects:
   - kind: ServiceAccount
-    name: shutdown-pod-preview
-    namespace: shutdown-pod-preview
+    name: shutdown-pod-cleanup
+    namespace: shutdown-pod-cleanup

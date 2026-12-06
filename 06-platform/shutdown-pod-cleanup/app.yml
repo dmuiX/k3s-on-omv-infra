@@ -1,7 +1,7 @@
 apiVersion: argoproj.io/v1alpha1
 kind: Application
 metadata:
-  name: shutdown-pod-preview
+  name: shutdown-pod-cleanup
   namespace: argocd
   annotations:
     argocd.argoproj.io/sync-wave: "6"
@@ -9,14 +9,14 @@ spec:
   project: default
   destination:
     name: in-cluster
-    namespace: shutdown-pod-preview
+    namespace: shutdown-pod-cleanup
   sources:
     - repoURL: 'https://github.com/dmuiX/k3s-on-omv-infra.git'
       targetRevision: main
-      path: 06-platform/shutdown-pod-preview
+      path: 06-platform/shutdown-pod-cleanup
     - repoURL: 'https://github.com/dmuiX/k3s-on-omv-live.git'
       targetRevision: main
-      path: infra/shutdown-pod-preview
+      path: infra/shutdown-pod-cleanup
       directory:
         include: network-peers.yaml
   syncPolicy:

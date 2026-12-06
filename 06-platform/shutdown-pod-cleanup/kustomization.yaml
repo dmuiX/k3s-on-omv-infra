@@ -4,7 +4,7 @@ resources:
   - preview.yaml
   - readers.yaml
 configMapGenerator:
-  - name: shutdown-pod-preview-code
-    namespace: shutdown-pod-preview
+  - name: shutdown-pod-cleanup-code
+    namespace: shutdown-pod-cleanup
     files:
       - preview.py
