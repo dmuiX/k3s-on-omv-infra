@@ -42,7 +42,6 @@ class RepositoryWorkloads(unittest.TestCase):
                     self.assertNotIn("ttlSecondsAfterFinished", native)
                     expected_backoff = {
                         "grafana-admin-provisioner": 10,
-                        "prometheus-tsdb-backup-password-provisioner": 10,
                         "longhorn-oidc-provisioner": 6,
                     }.get(name, 2)
                     self.assertEqual(native["backoffLimit"], expected_backoff)

@@ -7,11 +7,10 @@
   {{- $source         := .Values.source -}}
   {{- $ambientEnabled := $netpol.ambient -}}
   {{- $dnsServiceCIDR := default "" $netpol.dnsServiceCIDR -}}
-  {{- $prometheusPort := default 9090 $netpol.prometheusPort -}}
   {{- $victoriaPort   := default 8428 $netpol.victoriaPort -}}
   {{- $hbonePort      := 15008 -}}
-  {{- $needsHttpSnap  := has $source.mode (list "prometheus-tsdb" "victoria-snapshot" "victoria-logs-snapshot") -}}
-  {{- $snapshotPort   := ternary $victoriaPort $prometheusPort (has $source.mode (list "victoria-snapshot" "victoria-logs-snapshot")) -}}
+  {{- $needsHttpSnap  := has $source.mode (list "victoria-snapshot" "victoria-logs-snapshot") -}}
+  {{- $snapshotPort   := $victoriaPort -}}
 
   {{- /* --- 2. Render default-deny Ingress and least-privilege Egress --- */ -}}
 apiVersion: networking.k8s.io/v1

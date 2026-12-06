@@ -9,10 +9,6 @@ SCRATCH_DIR="${SCRATCH_DIR:-/scratch}"
 SOURCE_MODE="${SOURCE_MODE:-direct}"
 VERIFY_MODE="${VERIFY_MODE:-files}"
 PENDING_TAG="${PENDING_TAG:-restic-backup-pending}"
-PROMETHEUS_SNAPSHOTS_SUBDIR="${PROMETHEUS_SNAPSHOTS_SUBDIR:-snapshots}"
-PROMETHEUS_SKIP_HEAD="${PROMETHEUS_SKIP_HEAD:-false}"
-PROMETHEUS_STALE_MINUTES="${PROMETHEUS_STALE_MINUTES:-15}"
-PROMETHEUS_SNAPSHOT_TIMEOUT="${PROMETHEUS_SNAPSHOT_TIMEOUT:-60}"
 VICTORIA_API_URL="${VICTORIA_API_URL:-}"
 VICTORIA_CREATE_PATH="${VICTORIA_CREATE_PATH:-/snapshot/create}"
 VICTORIA_DELETE_PATH="${VICTORIA_DELETE_PATH:-/snapshot/delete}"
@@ -25,11 +21,8 @@ REQUIRED_FILES_PATH="${REQUIRED_FILES_PATH:-/scripts/required-files.txt}"
 POD_NAME="${POD_NAME:-local}"
 
 stage="init"
-active_snapshot=""
 active_victoria_snapshot=""
 active_vlogs_list=""
-snapshots_dir=""
-owned_dir=""
 
 log_info() {
     printf 'ts=%s pod=%s %s\n' "$(date +%Y-%m-%dT%H:%M:%S%z)" "$POD_NAME" "$*"
@@ -44,10 +37,6 @@ is_hex64() {
         *[!0-9a-f]*) return 1 ;;
     esac
     [ "${#1}" -eq 64 ]
-}
-
-is_prom_snapshot_name() {
-    awk -v val="$1" 'BEGIN { exit (val ~ /^[0-9]{8}T[0-9]{6}Z-[A-Za-z0-9]+$/ ? 0 : 1) }'
 }
 
 is_victoria_snapshot_name() {
@@ -84,37 +73,6 @@ cleanup() {
     rc=$?
     trap - EXIT HUP INT TERM
     cleanup_failed=0
-    if [ -n "$active_snapshot" ] && [ -n "$snapshots_dir" ]; then
-        if is_prom_snapshot_name "$active_snapshot"; then
-            snap_dir="$snapshots_dir/$active_snapshot"
-            marker_path=""
-            if [ -n "$owned_dir" ]; then
-                marker_path="$owned_dir/$active_snapshot"
-            fi
-            if [ -e "$snap_dir" ] || [ -L "$snap_dir" ]; then
-                if [ -d "$snap_dir" ] && [ ! -L "$snap_dir" ] && rm -rf "$snap_dir" && [ ! -e "$snap_dir" ]; then
-                    if [ -n "$marker_path" ] && [ -e "$marker_path" ] && [ ! -L "$marker_path" ]; then
-                        if ! rm -f "$marker_path"; then
-                            cleanup_failed=1
-                            log_err "stage=snapshot-cleanup action=remove-marker snapshot=$active_snapshot result=FAIL"
-                        fi
-                    fi
-                    if [ "$cleanup_failed" -eq 0 ]; then
-                        log_info "stage=snapshot-cleanup action=remove snapshot=$active_snapshot result=PASS"
-                    fi
-                else
-                    # Preserve ownership marker so a subsequent exclusive run can still clean up this snapshot.
-                    cleanup_failed=1
-                    log_err "stage=snapshot-cleanup action=remove snapshot=$active_snapshot marker=preserved result=FAIL"
-                fi
-            elif [ -n "$marker_path" ] && [ -e "$marker_path" ] && [ ! -L "$marker_path" ]; then
-                if ! rm -f "$marker_path"; then
-                    cleanup_failed=1
-                    log_err "stage=snapshot-cleanup action=remove-marker snapshot=$active_snapshot result=FAIL"
-                fi
-            fi
-        fi
-    fi
     if [ -n "$active_victoria_snapshot" ] && [ -n "$VICTORIA_API_URL" ]; then
         if is_victoria_snapshot_name "$active_victoria_snapshot"; then
             del_url="${VICTORIA_API_URL%/}${VICTORIA_DELETE_PATH}?snapshot=${active_victoria_snapshot}"
@@ -205,7 +163,7 @@ verify_required_files() {
 
 stage="prepare-scratch"
 [ -d "$SCRATCH_DIR" ]
-rm -rf "$SCRATCH_DIR/restored" "$SCRATCH_DIR/tsdb" "$SCRATCH_DIR/victoria-data" "$SCRATCH_DIR/snapshot-id" "$SCRATCH_DIR/snapshot-seconds" "$SCRATCH_DIR/restored-root"
+rm -rf "$SCRATCH_DIR/restored" "$SCRATCH_DIR/victoria-data" "$SCRATCH_DIR/snapshot-id" "$SCRATCH_DIR/snapshot-seconds" "$SCRATCH_DIR/restored-root"
 mkdir -p "$SCRATCH_DIR/tmp" "$SCRATCH_DIR/restic-cache" "$SCRATCH_DIR/restored"
 export TMPDIR="$SCRATCH_DIR/tmp"
 export RESTIC_CACHE_DIR="$SCRATCH_DIR/restic-cache"
@@ -238,65 +196,6 @@ case "$SOURCE_MODE" in
         backup_target="$SOURCE_PATH"
         snapshot_seconds=$(date -u +%s)
         log_info "stage=capture-direct source=$backup_target result=PASS"
-        ;;
-    prometheus-tsdb)
-        stage="stale-cleanup"
-        SOURCE_PATH="${SOURCE_PATH%/}"
-        [ -d "$SOURCE_PATH" ] && [ ! -L "$SOURCE_PATH" ]
-        snapshots_dir="$SOURCE_PATH/$PROMETHEUS_SNAPSHOTS_SUBDIR"
-        owned_dir="$snapshots_dir/.restic-backup-owned"
-        if [ -d "$owned_dir" ] && [ ! -L "$owned_dir" ]; then
-            for marker in "$owned_dir"/*; do
-                if [ ! -e "$marker" ] && [ ! -L "$marker" ]; then
-                    continue
-                fi
-                if [ -L "$marker" ] || [ ! -f "$marker" ]; then
-                    continue
-                fi
-                stale_name=$(basename "$marker")
-                if ! is_prom_snapshot_name "$stale_name"; then
-                    continue
-                fi
-                is_stale=$(find "$marker" -maxdepth 0 -mmin "+$PROMETHEUS_STALE_MINUTES" 2>/dev/null || true)
-                if [ -n "$is_stale" ]; then
-                    stale_dir="$snapshots_dir/$stale_name"
-                    if [ -e "$stale_dir" ] || [ -L "$stale_dir" ]; then
-                        if [ -d "$stale_dir" ] && [ ! -L "$stale_dir" ] && rm -rf "$stale_dir" && [ ! -e "$stale_dir" ]; then
-                            rm -f "$marker"
-                            log_info "stage=stale-cleanup action=remove snapshot=$stale_name result=PASS"
-                        else
-                            log_err "stage=stale-cleanup action=remove snapshot=$stale_name marker=preserved result=FAIL"
-                            exit 1
-                        fi
-                    else
-                        rm -f "$marker"
-                    fi
-                else
-                    log_info "stage=stale-cleanup action=skip reason=recent snapshot=$stale_name"
-                fi
-            done
-        fi
-
-        stage="capture-prometheus"
-        [ -n "${PROMETHEUS_ADMIN_URL:-}" ]
-        snap_url="${PROMETHEUS_ADMIN_URL%/}/api/v1/admin/tsdb/snapshot?skip_head=${PROMETHEUS_SKIP_HEAD}"
-        snap_response=$(http_post "$snap_url" "$PROMETHEUS_SNAPSHOT_TIMEOUT")
-        snap_name=$(printf '%s\n' "$snap_response" | jq -r 'if .status == "success" then (.data.name // empty) else empty end')
-        if ! is_prom_snapshot_name "$snap_name"; then
-            log_err "stage=capture-prometheus error=invalid-snapshot-name result=FAIL"
-            exit 1
-        fi
-        snap_dir="$snapshots_dir/$snap_name"
-        if [ ! -d "$snap_dir" ] || [ -L "$snap_dir" ]; then
-            log_err "stage=capture-prometheus error=missing-snapshot-dir snapshot=$snap_name result=FAIL"
-            exit 1
-        fi
-        mkdir -p "$owned_dir"
-        : >"$owned_dir/$snap_name"
-        active_snapshot="$snap_name"
-        backup_target="$snap_dir"
-        snapshot_seconds=$(date -u +%s)
-        log_info "stage=capture-prometheus snapshot=$snap_name result=PASS"
         ;;
     victoria-snapshot)
         stage="stale-cleanup-victoria"
@@ -480,21 +379,6 @@ if [ ! -d "$restored_root" ] || [ -L "$restored_root" ]; then
 fi
 
 case "$VERIFY_MODE" in
-    prometheus-tsdb)
-        stage="stage-tsdb"
-        symlinks=$(find "$restored_root" -type l 2>/dev/null || true)
-        if [ -n "$symlinks" ]; then
-            log_err "stage=stage-tsdb error=symlink-in-restored-tsdb result=FAIL"
-            exit 1
-        fi
-        blocks=$(find "$restored_root" -mindepth 2 -maxdepth 2 -name meta.json -type f 2>/dev/null || true)
-        if [ -z "$blocks" ]; then
-            log_err "stage=stage-tsdb error=no-tsdb-blocks-found result=FAIL"
-            exit 1
-        fi
-        mv "$restored_root" "$SCRATCH_DIR/tsdb"
-        printf '%s\n' "$snapshot_seconds" >"$SCRATCH_DIR/snapshot-seconds"
-        ;;
     victoria-metrics|victoria-logs)
         stage="stage-victoria"
         symlinks=$(find "$restored_root" -type l 2>/dev/null || true)

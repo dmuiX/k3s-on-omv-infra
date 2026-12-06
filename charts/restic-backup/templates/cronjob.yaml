@@ -101,18 +101,7 @@ spec:
                   value: {{ $retention.pendingTag | quote }}
                 - name: VERIFY_MODE
                   value: {{ $verify.mode | quote }}
-                {{- if eq $source.mode "prometheus-tsdb" }}
-                - name: PROMETHEUS_ADMIN_URL
-                  value: {{ $source.prometheus.adminUrl | quote }}
-                - name: PROMETHEUS_SNAPSHOTS_SUBDIR
-                  value: {{ $source.prometheus.snapshotsSubdir | quote }}
-                - name: PROMETHEUS_SKIP_HEAD
-                  value: {{ $source.prometheus.skipHead | quote }}
-                - name: PROMETHEUS_STALE_MINUTES
-                  value: {{ $source.prometheus.staleSnapshotMinutes | quote }}
-                - name: PROMETHEUS_SNAPSHOT_TIMEOUT
-                  value: {{ $source.prometheus.snapshotTimeoutSeconds | quote }}
-                {{- else if has $source.mode (list "victoria-snapshot" "victoria-logs-snapshot") }}
+                {{- if has $source.mode (list "victoria-snapshot" "victoria-logs-snapshot") }}
                 - name: VICTORIA_API_URL
                   value: {{ $source.victoria.apiUrl | quote }}
                 - name: VICTORIA_CREATE_PATH
@@ -155,46 +144,7 @@ spec:
                   mountPath: /scripts
                   readOnly: true
             {{- /* --- Stage 2: workload verifier (isolated from repository and credentials) --- */}}
-            {{- if eq $verify.mode "prometheus-tsdb" }}
-            - name: verify
-              image: {{ .Values.images.prometheus | quote }}
-              command:
-                - /bin/sh
-                - /scripts/read-samples.sh
-              terminationMessagePolicy: FallbackToLogsOnError
-              env:
-                - name: POD_NAME
-                  valueFrom:
-                    fieldRef:
-                      fieldPath: metadata.name
-                - name: TMPDIR
-                  value: /scratch/tmp
-                - name: SCRATCH_DIR
-                  value: /scratch
-                - name: VERIFY_QUERY
-                  value: {{ $verify.prometheus.query | quote }}
-                - name: VERIFY_EXPECTED_VALUE
-                  value: {{ $verify.prometheus.expectedValue | quote }}
-                - name: READY_TIMEOUT_SECONDS
-                  value: {{ $verify.prometheus.readyTimeoutSeconds | quote }}
-                - name: QUERY_TIMEOUT_SECONDS
-                  value: {{ $verify.prometheus.queryTimeoutSeconds | quote }}
-              resources:
-                {{- toYaml $verify.prometheus.resources | nindent 16 }}
-              securityContext:
-                allowPrivilegeEscalation: false
-                readOnlyRootFilesystem: true
-                capabilities:
-                  drop:
-                    - ALL
-              volumeMounts:
-                - name: scratch
-                  mountPath: /scratch
-                  readOnly: false
-                - name: scripts
-                  mountPath: /scripts
-                  readOnly: true
-            {{- else if or (eq $verify.mode "victoria-metrics") (eq $verify.mode "victoria-logs") }}
+            {{- if or (eq $verify.mode "victoria-metrics") (eq $verify.mode "victoria-logs") }}
             {{- $isVictoriaLogs  := eq $verify.mode "victoria-logs" }}
             {{- $victoriaCfg     := ternary $verify.victoriaLogs $verify.victoriaMetrics $isVictoriaLogs }}
             {{- $victoriaImage   := ternary .Values.images.victoriaLogs .Values.images.victoriaMetrics $isVictoriaLogs }}
