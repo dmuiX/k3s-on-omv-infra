@@ -212,12 +212,16 @@ def scan_images(
                 text=True,
             )
             if res.returncode == 128 and "No package sources found" in res.stderr:
-                print(
-                    f"Result for {validated_image}: 0 packages in SBOM "
-                    "(static/distroless image); 0 OSV advisories, 0 MAL-* findings"
+                sbom_doc = json.loads(
+                    (sbom_dir / sbom_file).read_text(encoding="utf-8")
                 )
-                rows.append(f"| `{validated_image}` | 0 | 0 |")
-                continue
+                if isinstance(sbom_doc, dict) and not sbom_doc.get("components"):
+                    print(
+                        f"Result for {validated_image}: 0 packages in SBOM "
+                        "(static/distroless image); 0 OSV advisories, 0 MAL-* findings"
+                    )
+                    rows.append(f"| `{validated_image}` | 0 | 0 |")
+                    continue
             if res.returncode not in (0, 1):
                 print(res.stderr, file=sys.stderr)
                 return res.returncode
