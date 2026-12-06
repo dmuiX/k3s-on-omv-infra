@@ -187,6 +187,11 @@ class JobRetryCleanupTest(unittest.TestCase):
         self.assertEqual(first_line["pod"], "vm-backup-1")
         self.assertEqual(first_line["node"], "omv")
         self.assertEqual(first_line["initContainers"][0]["state"]["exitCode"], 1)
+        self.assertEqual(
+            first_line["message"],
+            "Failed Pod victoria-metrics/vm-backup-1 "
+            "(job=vm-backup, node=omv, verify=Error exit=1)",
+        )
 
     def test_event_watcher_formats_events_tracks_bookmarks_and_resets_on_410(
         self,
