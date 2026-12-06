@@ -23,6 +23,7 @@ class JobRetryCleanupTest(unittest.TestCase):
             self.assertRaises(SystemExit),
         ):
             MODULE["main"]()
+
     def test_only_the_failed_attempt_of_a_successful_job_can_be_deleted(self) -> None:
         jobs: dict[str, dict[str, Any]] = {}
         pods: list[dict[str, Any]] = []
