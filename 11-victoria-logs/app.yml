@@ -115,7 +115,7 @@ spec:
             key: password
           credentials:
             enabled: true
-            kvPath: monitoring/victoria-logs-restic-password
+            kvPath: victoria-logs/restic-password
             provisioner:
               enabled: true
         source:
