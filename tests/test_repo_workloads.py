@@ -193,6 +193,7 @@ class RepositoryWorkloads(unittest.TestCase):
             "grafana",
             "valkey",
             "authelia",
+            "platform-oidc",
         }
         self.assertEqual(
             set(repo.apps),
@@ -509,9 +510,9 @@ class RepositoryWorkloads(unittest.TestCase):
             provider["spec"]["runtimeConfigRef"]["name"], config["metadata"]["name"]
         )
         policy = next(d for d in docs if d["kind"] == "ManagedResourceActivationPolicy")
-        self.assertEqual(len(policy["spec"]["activate"]), 16)
+        self.assertEqual(len(policy["spec"]["activate"]), 18)
         self.assertNotIn("*", policy["spec"]["activate"])
-        self.assertEqual(len(set(policy["spec"]["activate"])), 16)
+        self.assertEqual(len(set(policy["spec"]["activate"])), 18)
         control = repo.render("crossplane")
         self.assertTrue(
             any(

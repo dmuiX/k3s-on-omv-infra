@@ -105,7 +105,7 @@ class BootstrapOrderTest(unittest.TestCase):
         self.assertEqual(chart_allowlist, [])
         self.assertEqual(len(policy_allowlist), len(set(policy_allowlist)))
         self.assertNotIn('*', policy_allowlist)
-        self.assertEqual(len(policy_allowlist), 16)
+        self.assertEqual(len(policy_allowlist), 18)
         self.assertFalse((ROOT / '02-controllers/crossplane/resources/activation-policy.yaml').exists())
 
         provider_documents = list(yaml.safe_load_all(
@@ -142,6 +142,7 @@ class BootstrapOrderTest(unittest.TestCase):
         self.assertTrue(excluded('apiextensions.crossplane.io', 'ManagedResourceDefinition'))
         self.assertFalse(excluded('database.vault.upbound.io', 'SecretBackendConnection'))
         self.assertFalse(excluded('identity.vault.upbound.io', 'OidcClient'))
+        self.assertFalse(excluded('jwt.vault.upbound.io', 'AuthBackend'))
 
         for path in ROOT.glob('[0-9][0-9]-*/**/*'):
             if path.suffix not in ('.yaml', '.yml'):

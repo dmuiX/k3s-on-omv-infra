@@ -26,10 +26,12 @@ class SharedConnectionTests(unittest.TestCase):
             'victoria-metrics-backup-vso',
             'victoria-logs-backup-vso',
             'valkey-vso', 'authelia-vso',
+            'argocd-vso', 'openbao-oidc-vso',
         }
         auths = []
         for directory in ('06-platform', '07-k3s-postgres', '08-backup-validation',
-                          '08-valkey', '09-authelia', '10-victoria-metrics',
+                          '08-valkey', '09-authelia', '10-platform-oidc',
+                          '10-victoria-metrics',
                           '11-victoria-logs', '13-grafana'):
             for path in (ROOT / directory).glob('**/resources/*.yaml'):
                 for doc in documents(path):
@@ -79,7 +81,8 @@ class SharedConnectionTests(unittest.TestCase):
                         'postgresql-vso',
                         'victoria-metrics-backup-vso',
                         'victoria-logs-backup-vso',
-                        'valkey-vso', 'authelia-vso'}:
+                        'valkey-vso', 'authelia-vso',
+                        'argocd-vso', 'openbao-oidc-vso'}:
                 identity['tokenExpirationSeconds'] = 600
             if role == 'cert-manager-dns01':
                 identity['audiences'] = ['vault://cert-manager-dns01']
