@@ -201,6 +201,7 @@ spec:
               memory: 256Mi
         applicationSet:
           enabled: false
+          replicas: 0
         notifications:
           enabled: false
         dex:
