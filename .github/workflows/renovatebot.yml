@@ -47,6 +47,7 @@ jobs:
           token: ${{ steps.app-token.outputs.token }}
         env:
           RENOVATE_REPOSITORIES: ${{ github.repository }}
+          RENOVATE_GIT_AUTHOR: dmuix-renovate-infra[bot] <365632659+dmuix-renovate-infra[bot]@users.noreply.github.com>
           LOG_LEVEL: info
 
       - name: Job summary
