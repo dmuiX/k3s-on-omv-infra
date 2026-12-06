@@ -16,9 +16,6 @@ spec:
     path: 06-platform/longhorn-config/resources
   - repoURL: https://github.com/dmuiX/k3s-on-omv-infra.git
     targetRevision: main
-    path: charts/openbao-secrets-helper
-  - repoURL: https://github.com/dmuiX/k3s-on-omv-infra.git
-    targetRevision: main
     path: charts/web-access
     helm:
       releaseName: longhorn-web-access
@@ -27,25 +24,17 @@ spec:
       valuesObject:
         name: longhorn
         namespace: longhorn
-        oidc:
+        route:
+          backend:
+            name: longhorn-frontend
+            port: 80
+        extAuthz:
           enabled: true
-          key:
-            syncWave: '-1'
-          scopes:
-          - name: longhorn
-            syncWave: '-1'
-        proxy:
-          enabled: true
-          credentials: true
-          upstream: http://longhorn-frontend.longhorn.svc:80
-          passBasicAuth: true
-          networkPolicy:
+          ingressGuard:
             enabled: true
             upstreamPodSelector:
               app: longhorn-ui
             upstreamPort: 8000
-          provisioner:
-            enabled: true
   - repoURL: https://github.com/dmuiX/k3s-on-omv-live.git
     targetRevision: main
     ref: live

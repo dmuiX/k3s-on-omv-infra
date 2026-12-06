@@ -1,6 +1,6 @@
 # Restrict VictoriaLogs HTTP port 9428 over Istio Ambient mTLS to authorized
-# cluster consumers: OIDC UI proxy, log collector DaemonSet, backup job, and
-# vmagent metrics scraping.
+# cluster consumers: Istio Gateway (Authelia ext_authz), log collector
+# DaemonSet, backup job, vmagent metrics scraping, and Grafana.
 apiVersion: security.istio.io/v1
 kind: AuthorizationPolicy
 metadata:
@@ -19,7 +19,7 @@ spec:
     - from:
         - source:
             notPrincipals:
-              - cluster.local/ns/victoria-logs/sa/victoria-logs-oidc-proxy
+              - cluster.local/ns/istio-gateway/sa/istio-gateway-istio
               - cluster.local/ns/victoria-logs-collector/sa/victoria-logs-collector
               - cluster.local/ns/victoria-logs/sa/victoria-logs-backup
               - cluster.local/ns/victoria-metrics/sa/vmagent-victoria-metrics

@@ -72,26 +72,12 @@ spec:
       valuesObject:
         name: victoria-logs
         namespace: victoria-logs
-        oidc:
+        route:
+          backend:
+            name: victoria-logs-server
+            port: 9428
+        extAuthz:
           enabled: true
-          key:
-            syncWave: '-1'
-          scopes:
-          - name: victoria-logs
-            syncWave: '-1'
-        proxy:
-          enabled: true
-          credentials: true
-          upstream: http://victoria-logs-server.victoria-logs.svc:9428
-          networkPolicy:
-            enabled: true
-            upstreamPodSelector:
-              app: server
-              app.kubernetes.io/name: victoria-logs-single
-              app.kubernetes.io/instance: victoria-logs
-            upstreamPort: 9428
-          provisioner:
-            enabled: true
   - repoURL: https://github.com/dmuiX/k3s-on-omv-infra.git
     targetRevision: main
     path: charts/restic-backup
