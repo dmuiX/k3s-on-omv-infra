@@ -102,6 +102,53 @@ def pinned_tool(testcase: unittest.TestCase, name: str) -> str:
     return executable
 
 
+def victoria_values(verify_mode: str) -> dict[str, Any]:
+    is_logs = verify_mode == "victoria-logs"
+    port = 9428 if is_logs else 8428
+    source_mode = "victoria-logs-snapshot" if is_logs else "victoria-snapshot"
+    victoria_cfg: dict[str, Any] = {
+        "apiUrl": f"http://{verify_mode}.{verify_mode}.svc:{port}",
+    }
+    if is_logs:
+        victoria_cfg["createPath"] = "/internal/partition/snapshot/create"
+        victoria_cfg["deletePath"] = "/internal/partition/snapshot/delete"
+    return {
+        "name": f"{verify_mode}-backup",
+        "namespace": verify_mode,
+        "schedule": "20 3 * * *",
+        "repository": {
+            "type": "local",
+            "host": verify_mode,
+            "local": {"claimName": f"{verify_mode}-backup-repository"},
+            "passwordSecret": {
+                "name": f"{verify_mode}-backup-password",
+                "key": "password",
+            },
+        },
+        "source": {
+            "mode": source_mode,
+            "claimName": f"{verify_mode}-data",
+            "readOnly": True,
+            "targetPodLabels": {"app.kubernetes.io/name": verify_mode},
+            "victoria": victoria_cfg,
+        },
+        "restoreTest": {
+            "scratch": {
+                "type": "ephemeralPvc",
+                "storageClassName": "longhorn-single-node-delete",
+                "size": "22Gi",
+            },
+            "verify": {"mode": verify_mode},
+        },
+        "retention": {"tags": [verify_mode]},
+        "networkPolicy": {
+            "enabled": True,
+            "ambient": True,
+            "victoriaPort": port,
+        },
+    }
+
+
 class ResticBackupChartContractTest(unittest.TestCase):
     def test_helm_lint_strict_and_rendered_script_syntax(self) -> None:
         shellcheck = shutil.which("shellcheck")
@@ -112,52 +159,6 @@ class ResticBackupChartContractTest(unittest.TestCase):
             "provisioner": {"enabled": True},
         }
         direct_creds["repository"]["autoInit"] = {"enabled": True}
-
-        def victoria_values(verify_mode: str) -> dict[str, Any]:
-            is_logs = verify_mode == "victoria-logs"
-            port = 9428 if is_logs else 8428
-            source_mode = "victoria-logs-snapshot" if is_logs else "victoria-snapshot"
-            victoria_cfg: dict[str, Any] = {
-                "apiUrl": f"http://{verify_mode}.{verify_mode}.svc:{port}",
-            }
-            if is_logs:
-                victoria_cfg["createPath"] = "/internal/partition/snapshot/create"
-                victoria_cfg["deletePath"] = "/internal/partition/snapshot/delete"
-            return {
-                "name": f"{verify_mode}-backup",
-                "namespace": verify_mode,
-                "schedule": "20 3 * * *",
-                "repository": {
-                    "type": "local",
-                    "host": verify_mode,
-                    "local": {"claimName": f"{verify_mode}-backup-repository"},
-                    "passwordSecret": {
-                        "name": f"{verify_mode}-backup-password",
-                        "key": "password",
-                    },
-                },
-                "source": {
-                    "mode": source_mode,
-                    "claimName": f"{verify_mode}-data",
-                    "readOnly": True,
-                    "targetPodLabels": {"app.kubernetes.io/name": verify_mode},
-                    "victoria": victoria_cfg,
-                },
-                "restoreTest": {
-                    "scratch": {
-                        "type": "ephemeralPvc",
-                        "storageClassName": "longhorn-single-node-delete",
-                        "size": "22Gi",
-                    },
-                    "verify": {"mode": verify_mode},
-                },
-                "retention": {"tags": [verify_mode]},
-                "networkPolicy": {
-                    "enabled": True,
-                    "ambient": True,
-                    "victoriaPort": port,
-                },
-            }
 
         for label, values in (
             ("direct-files", direct_values()),
@@ -206,6 +207,11 @@ class ResticBackupChartContractTest(unittest.TestCase):
             fn(cfg)
             return cfg
 
+        def mutate_vm(fn: Callable[[dict[str, Any]], Any]) -> dict[str, Any]:
+            cfg = victoria_values("victoria-metrics")
+            fn(cfg)
+            return cfg
+
         cases: list[tuple[str, dict[str, Any], str]] = [
             (
                 "unpinned restic image",
@@ -213,6 +219,39 @@ class ResticBackupChartContractTest(unittest.TestCase):
                     lambda c: c.update({"images": {"restic": "restic:0.20"}})
                 ),
                 "sha256",
+            ),
+            (
+                "unpinned victoriaMetrics image",
+                mutate_vm(
+                    lambda c: c.update(
+                        {
+                            "images": {
+                                "restic": RESTIC_PIN,
+                                "victoriaMetrics": "victoria-metrics:latest",
+                            }
+                        }
+                    )
+                ),
+                "sha256",
+            ),
+            (
+                "unpinned alpine image",
+                mutate_vm(
+                    lambda c: c.update(
+                        {
+                            "images": {
+                                "restic": RESTIC_PIN,
+                                "alpine": "alpine:3.23",
+                            }
+                        }
+                    )
+                ),
+                "sha256",
+            ),
+            (
+                "victoria-snapshot without targetPodLabels",
+                mutate_vm(lambda c: c["source"].update({"targetPodLabels": {}})),
+                "targetPodLabels",
             ),
             (
                 "retired prometheus-tsdb source mode",
@@ -351,6 +390,73 @@ class ResticBackupChartContractTest(unittest.TestCase):
                 res = render_chart(values)
                 self.assertNotEqual(res.returncode, 0, f"{case_name} should fail")
                 self.assertIn(expected_error, res.stderr)
+
+    def test_victoria_render_security_placement_and_isolation(self) -> None:
+        tools_lock = json.loads(CI_DEPS.read_text(encoding="utf-8"))["tools"]
+        for mode in ("victoria-metrics", "victoria-logs"):
+            with self.subTest(mode=mode):
+                docs = render_docs(victoria_values(mode))
+                by_key = {(d["kind"], d["metadata"]["name"]): d for d in docs}
+                cron = by_key["CronJob", f"{mode}-backup"]
+                self.assertEqual(cron["spec"]["concurrencyPolicy"], "Forbid")
+                self.assertEqual(cron["spec"]["timeZone"], "Europe/Berlin")
+
+                pod = cron["spec"]["jobTemplate"]["spec"]["template"]["spec"]
+                self.assertEqual(pod["restartPolicy"], "Never")
+                self.assertIs(pod["automountServiceAccountToken"], False)
+                self.assertIs(pod["enableServiceLinks"], False)
+                terms = pod["affinity"]["podAffinity"][
+                    "requiredDuringSchedulingIgnoredDuringExecution"
+                ]
+                self.assertEqual(
+                    terms,
+                    [
+                        {
+                            "labelSelector": {
+                                "matchLabels": {"app.kubernetes.io/name": mode}
+                            },
+                            "topologyKey": "kubernetes.io/hostname",
+                        }
+                    ],
+                )
+
+                init_containers = pod["initContainers"]
+                main_containers = pod["containers"]
+                self.assertEqual(
+                    [c["name"] for c in init_containers],
+                    ["backup-and-restore", "verify-server", "verify"],
+                )
+                self.assertEqual(
+                    [c["name"] for c in main_containers], ["promote-and-prune"]
+                )
+                self.assertEqual(
+                    init_containers[0]["image"].split("@")[0],
+                    f"docker.io/restic/restic:{tools_lock['restic']['version']}",
+                )
+                for container in init_containers + main_containers:
+                    self.assertRegex(container["image"], r"@sha256:[0-9a-f]{64}$")
+                    self.assertNotIn("envFrom", container)
+                    sc = container["securityContext"]
+                    self.assertIs(sc["readOnlyRootFilesystem"], True)
+                    self.assertIs(sc["allowPrivilegeEscalation"], False)
+                    self.assertEqual(sc["capabilities"]["drop"], ["ALL"])
+
+                # Stage-2 verifiers have zero secret/repository/source access.
+                for verifier in init_containers[1:]:
+                    for env_entry in verifier.get("env", []):
+                        value_from = env_entry.get("valueFrom", {})
+                        self.assertNotIn("secretKeyRef", value_from)
+                        self.assertNotIn("configMapKeyRef", value_from)
+                    self.assertTrue(
+                        {m["name"] for m in verifier["volumeMounts"]}.issubset(
+                            {"scratch", "scripts"}
+                        )
+                    )
+
+                promote_env = {
+                    e["name"]: e.get("value") for e in main_containers[0]["env"]
+                }
+                self.assertEqual(promote_env["GOGC"], "20")
 
     def test_credentials_and_provisioner_rendering_and_execution(self) -> None:
         # 1. Opt-in disabled by default: no OpenBao/VSO/provisioner objects rendered.
