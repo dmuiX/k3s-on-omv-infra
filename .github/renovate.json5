@@ -7,6 +7,8 @@
     'docker:pinDigests',
   ],
   timezone: 'Europe/Berlin',
+  minimumReleaseAge: '3 days',
+  rebaseWhen: 'behind-base-branch',
   prHourlyLimit: 5,
   prConcurrentLimit: 10,
   automerge: false,
@@ -35,6 +37,13 @@
     ],
   },
   packageRules: [
+    {
+      description: 'Require Dependency Dashboard approval for major updates',
+      matchUpdateTypes: [
+        'major',
+      ],
+      dependencyDashboardApproval: true,
+    },
     {
       description: 'Pin immutable sha256 digests on all container images',
       matchDatasources: [
