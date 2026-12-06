@@ -230,7 +230,7 @@ class AutheliaAndExtAuthzContractsTest(unittest.TestCase):
                 "06-platform/longhorn-config/app.yml",
                 "longhorn-frontend",
                 80,
-                True,
+                False,
                 None,
             ),
             (
