@@ -3,7 +3,7 @@ kind: Policy
 metadata:
   name: openbao-snapshot
 spec:
-  deletionPolicy: Orphan
+  deletionPolicy: Delete
   forProvider:
     name: openbao-snapshot
     policy: |
@@ -17,7 +17,7 @@ kind: AuthBackendRole
 metadata:
   name: openbao-snapshot
 spec:
-  deletionPolicy: Orphan
+  deletionPolicy: Delete
   forProvider:
     backend: kubernetes
     roleName: openbao-snapshot

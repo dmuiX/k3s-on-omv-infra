@@ -3,7 +3,7 @@ kind: Policy
 metadata:
   name: postgresql-vso-read
 spec:
-  deletionPolicy: Orphan
+  deletionPolicy: Delete
   forProvider:
     name: postgresql-vso-read
     policy: |
@@ -18,7 +18,7 @@ kind: AuthBackendRole
 metadata:
   name: postgresql-vso
 spec:
-  deletionPolicy: Orphan
+  deletionPolicy: Delete
   forProvider:
     backend: kubernetes
     roleName: postgresql-vso

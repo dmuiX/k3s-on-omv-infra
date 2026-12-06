@@ -3,7 +3,7 @@ kind: AuthBackendRole
 metadata:
   name: backup-validation-vso
 spec:
-  deletionPolicy: Orphan
+  deletionPolicy: Delete
   forProvider:
     backend: kubernetes
     roleName: backup-validation-vso
