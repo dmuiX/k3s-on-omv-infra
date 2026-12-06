@@ -142,3 +142,19 @@ Die Entwürfe trennen zwei Migrationen: zuerst `openbao-raft-backup` und `postgr
 **Warum:** Ohne `step` nutzt VictoriaMetrics für Instant-Queries ein 5-Minuten-Lookback-Fenster (`now - 5m`). Dauerte Stage 1 (`backup-and-restore`) länger als 5 Minuten (z. B. ~8m44s auf Attempt 1), lag der letzte Sample im Snapshot außerhalb des Fensters und `query=up` lieferte trotz intaktem Backup ein leeres Ergebnis; erst Attempt 2 bestand durch deduplizierte Restic-Chunks.
 
 **Belege:** [Issue #343](https://github.com/dmuiX/k3s-on-omv-infra/issues/343), [PR #348](https://github.com/dmuiX/k3s-on-omv-infra/pull/348), [Commit `12dc593`](https://github.com/dmuiX/k3s-on-omv-infra/commit/12dc593086122b813796d324a16b8d76fad20cab).
+
+### Pull-basiertes, Cosign-verifiziertes Auto-Update für `project-bot` und Härtung aller öffentlichen Repos
+
+**Entscheidung:** `dmuiX/project-bot` stößt nach `docker-publish.yml` und `helm-publish.yml` über ein optionales, inhaltsleeres `workflow_dispatch`-Signal (per Secret hinterlegte Dispatch-URL und minimalem `Actions: write`-PAT, ohne `Contents: write`) den nachgelagerten GitOps-Sync an. Die Empfängerseite verifiziert vor dem automatischen Update selbst die Cosign-OIDC-Signatur (`docker-publish.yml@refs/heads/main`), die Parität zwischen OCI-Helm-Chart (`values.yaml`) und GHCR-Digest sowie die Manifest-Contract-Tests. Ergänzend wurden alle 42 aktiven öffentlichen Repositories einheitlich gehärtet (`approval_policy: all_external_contributors`, `default_workflow_permissions: read`, `can_approve_pull_request_reviews: false`, Secret Scanning + Push Protection sowie Default-Branch-Ruleset `protect-main`).
+
+**Warum:** Ein direkter `git push` aus dem öffentlichen Build-Repository hätte ein `Contents: write`-Token auf das private GitOps-Repository erfordert und bei einer Supply-Chain-Kompromittierung beliebige Cluster-Deployments ermöglicht. Durch den inhaltsleeren Trigger mit Zero-Trust-Prüfung auf Empfängerseite bleibt die Trennung zwischen öffentlichem Build-Repo und privatem GitOps-Repo gewahrt, während Digest-Updates ohne manuellen Eingriff bis zu Argo CD durchlaufen.
+
+**Belege:** Dispatch-Nudge [project-bot PR #63](https://github.com/dmuiX/project-bot/pull/63) (gemergt, Commit `5fbc8ef`) · Concurrency-Fix für `workflow_call` [project-bot PR #64](https://github.com/dmuiX/project-bot/pull/64) (gemergt, Ende-zu-Ende verifiziert mit Chart `0.1.19`).
+
+### Leere SBOMs (`osv-scanner` Exit-Code `128`) bei statischen Container-Images tolerieren
+
+**Entscheidung:** `.github/scripts/image_sbom_scan.py` wertet den `osv-scanner`-Exit-Code `128` nur dann als `0 Findings`, wenn `stderr` explizit `No package sources found` meldet (z. B. bei statischen `busybox`- oder `scratch`-Images ohne OS-/Bibliothekspakete im CycloneDX-SBOM). Unerwartete Exit-`128`-Fehler bleiben weiterhin fail-closed.
+
+**Warum:** Statische Hilfs-Images erzeugen ein valides SBOM mit 0 Paketen, was den PR-Security-Gate zuvor fälschlich blockierte.
+
+**Beleg:** Offener Fix [PR #350](https://github.com/dmuiX/k3s-on-omv-infra/pull/350).
