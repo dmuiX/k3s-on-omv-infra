@@ -910,3 +910,197 @@ data:
         }
       ]
     }
+  tetragon-security.json: |
+    {
+      "uid": "tetragon-security",
+      "title": "Tetragon Security Audit",
+      "tags": ["security", "tetragon", "victorialogs"],
+      "timezone": "browser",
+      "schemaVersion": 40,
+      "version": 1,
+      "refresh": "30s",
+      "time": { "from": "now-24h", "to": "now" },
+      "templating": {
+        "list": [
+          {
+            "name": "policy",
+            "label": "TracingPolicy",
+            "type": "query",
+            "datasource": { "type": "victoriametrics-logs-datasource", "uid": "victorialogs" },
+            "query": {
+              "type": "fieldValue",
+              "field": "_msg",
+              "query": "kubernetes.pod_namespace:\"tetragon\" kubernetes.container_name:\"export-stdout\""
+            },
+            "includeAll": true,
+            "allValue": ".*",
+            "multi": false,
+            "refresh": 2,
+            "sort": 1,
+            "current": { "selected": true, "text": "All", "value": "$__all" }
+          },
+          {
+            "name": "target_namespace",
+            "label": "Target Namespace",
+            "type": "query",
+            "datasource": { "type": "victoriametrics-logs-datasource", "uid": "victorialogs" },
+            "query": {
+              "type": "fieldValue",
+              "field": "process_kprobe.process.pod.namespace",
+              "query": "kubernetes.pod_namespace:\"tetragon\" kubernetes.container_name:\"export-stdout\""
+            },
+            "includeAll": true,
+            "allValue": ".*",
+            "multi": false,
+            "refresh": 2,
+            "sort": 1,
+            "current": { "selected": true, "text": "All", "value": "$__all" }
+          },
+          {
+            "name": "filter",
+            "label": "Extra Filter (LogsQL)",
+            "type": "textbox",
+            "query": "-process_kprobe.process.binary:\"/usr/local/bin/instance-manager-liveness-probe\"",
+            "current": {
+              "selected": false,
+              "text": "-process_kprobe.process.binary:\"/usr/local/bin/instance-manager-liveness-probe\"",
+              "value": "-process_kprobe.process.binary:\"/usr/local/bin/instance-manager-liveness-probe\""
+            }
+          }
+        ]
+      },
+      "panels": [
+        {
+          "id": 1,
+          "title": "Total Audit Events",
+          "type": "stat",
+          "gridPos": { "h": 4, "w": 8, "x": 0, "y": 0 },
+          "datasource": { "type": "victoriametrics-logs-datasource", "uid": "victorialogs" },
+          "options": { "colorMode": "value", "graphMode": "none", "reduceOptions": { "calcs": ["lastNotNull"] } },
+          "targets": [
+            {
+              "refId": "A",
+              "queryType": "stats",
+              "expr": "kubernetes.pod_namespace:\"tetragon\" kubernetes.container_name:\"export-stdout\" _msg:~\"^(${policy:regex})$\" process_kprobe.process.pod.namespace:~\"^(${target_namespace:regex})$\" ${filter} | stats count() as events"
+            }
+          ]
+        },
+        {
+          "id": 2,
+          "title": "Sensitive File Reads",
+          "type": "stat",
+          "gridPos": { "h": 4, "w": 8, "x": 8, "y": 0 },
+          "datasource": { "type": "victoriametrics-logs-datasource", "uid": "victorialogs" },
+          "fieldConfig": {
+            "defaults": {
+              "thresholds": {
+                "mode": "absolute",
+                "steps": [
+                  { "color": "green", "value": null },
+                  { "color": "orange", "value": 1 },
+                  { "color": "red", "value": 10 }
+                ]
+              }
+            }
+          },
+          "options": { "colorMode": "value", "graphMode": "none", "reduceOptions": { "calcs": ["lastNotNull"] } },
+          "targets": [
+            {
+              "refId": "A",
+              "queryType": "stats",
+              "expr": "kubernetes.pod_namespace:\"tetragon\" kubernetes.container_name:\"export-stdout\" _msg:\"audit-sensitive-file-reads\" process_kprobe.process.pod.namespace:~\"^(${target_namespace:regex})$\" ${filter} | stats count() as events"
+            }
+          ]
+        },
+        {
+          "id": 3,
+          "title": "Shell & Network Tool Execs",
+          "type": "stat",
+          "gridPos": { "h": 4, "w": 8, "x": 16, "y": 0 },
+          "datasource": { "type": "victoriametrics-logs-datasource", "uid": "victorialogs" },
+          "fieldConfig": {
+            "defaults": {
+              "thresholds": {
+                "mode": "absolute",
+                "steps": [
+                  { "color": "green", "value": null },
+                  { "color": "yellow", "value": 1 },
+                  { "color": "orange", "value": 20 }
+                ]
+              }
+            }
+          },
+          "options": { "colorMode": "value", "graphMode": "none", "reduceOptions": { "calcs": ["lastNotNull"] } },
+          "targets": [
+            {
+              "refId": "A",
+              "queryType": "stats",
+              "expr": "kubernetes.pod_namespace:\"tetragon\" kubernetes.container_name:\"export-stdout\" _msg:\"audit-container-shell-and-network-tools\" process_kprobe.process.pod.namespace:~\"^(${target_namespace:regex})$\" ${filter} | stats count() as events"
+            }
+          ]
+        },
+        {
+          "id": 4,
+          "title": "Events Over Time by Policy",
+          "type": "timeseries",
+          "gridPos": { "h": 7, "w": 12, "x": 0, "y": 4 },
+          "datasource": { "type": "victoriametrics-logs-datasource", "uid": "victorialogs" },
+          "fieldConfig": {
+            "defaults": {
+              "custom": {
+                "drawStyle": "bars",
+                "fillOpacity": 70,
+                "stacking": { "mode": "normal" }
+              }
+            }
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "queryType": "statsRange",
+              "expr": "kubernetes.pod_namespace:\"tetragon\" kubernetes.container_name:\"export-stdout\" _msg:~\"^(${policy:regex})$\" process_kprobe.process.pod.namespace:~\"^(${target_namespace:regex})$\" ${filter} | stats by (_msg) count() as events",
+              "legendFormat": "{{_msg}}"
+            }
+          ]
+        },
+        {
+          "id": 5,
+          "title": "Top Target Namespaces & Binaries",
+          "type": "table",
+          "gridPos": { "h": 7, "w": 12, "x": 12, "y": 4 },
+          "datasource": { "type": "victoriametrics-logs-datasource", "uid": "victorialogs" },
+          "targets": [
+            {
+              "refId": "A",
+              "queryType": "stats",
+              "expr": "kubernetes.pod_namespace:\"tetragon\" kubernetes.container_name:\"export-stdout\" _msg:~\"^(${policy:regex})$\" process_kprobe.process.pod.namespace:~\"^(${target_namespace:regex})$\" ${filter} | stats by (process_kprobe.process.pod.namespace, process_kprobe.process.binary, _msg) count() as hits | sort by (hits desc) | limit 25"
+            }
+          ]
+        },
+        {
+          "id": 6,
+          "title": "Tetragon Audit Event Stream",
+          "type": "logs",
+          "gridPos": { "h": 14, "w": 24, "x": 0, "y": 11 },
+          "datasource": { "type": "victoriametrics-logs-datasource", "uid": "victorialogs" },
+          "options": {
+            "showTime": true,
+            "showLabels": true,
+            "showCommonLabels": false,
+            "wrapLogMessage": true,
+            "prettifyLogMessage": false,
+            "enableLogDetails": true,
+            "sortOrder": "Descending",
+            "dedupStrategy": "none"
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "queryType": "instant",
+              "maxLines": 500,
+              "expr": "kubernetes.pod_namespace:\"tetragon\" kubernetes.container_name:\"export-stdout\" _msg:~\"^(${policy:regex})$\" process_kprobe.process.pod.namespace:~\"^(${target_namespace:regex})$\" ${filter}"
+            }
+          ]
+        }
+      ]
+    }
