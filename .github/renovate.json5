@@ -1,0 +1,72 @@
+{
+  $schema: 'https://docs.renovatebot.com/renovate-schema.json',
+  extends: [
+    'config:recommended',
+    ':dependencyDashboard',
+    ':semanticCommits',
+    'docker:pinDigests',
+  ],
+  timezone: 'Europe/Berlin',
+  prHourlyLimit: 5,
+  prConcurrentLimit: 10,
+  automerge: false,
+  ignorePaths: [
+    'tests/**',
+    'docs/**',
+    'piolium/**',
+  ],
+  // GitHub Actions updates are already managed weekly by .github/dependabot.yml
+  'github-actions': {
+    enabled: false,
+  },
+  argocd: {
+    managerFilePatterns: [
+      '/^\\d{2}-[^/]+/.+\\.ya?ml$/',
+    ],
+  },
+  'helm-values': {
+    managerFilePatterns: [
+      '/(^|/)values\\.ya?ml$/',
+    ],
+  },
+  kubernetes: {
+    managerFilePatterns: [
+      '/^\\d{2}-[^/]+/.+\\.ya?ml$/',
+    ],
+  },
+  packageRules: [
+    {
+      description: 'Pin immutable sha256 digests on all container images',
+      matchDatasources: [
+        'docker',
+      ],
+      pinDigests: true,
+    },
+    {
+      description: 'Group monitoring and observability stack updates',
+      matchFileNames: [
+        '10-victoria-metrics/**',
+        '11-victoria-logs/**',
+        '12-victoria-logs-collector/**',
+        '13-grafana/**',
+      ],
+      groupName: 'monitoring stack',
+      groupSlug: 'monitoring-stack',
+    },
+    {
+      description: 'Group stable infra patch updates',
+      matchUpdateTypes: [
+        'patch',
+      ],
+      matchPackageNames: [
+        'cert-manager',
+        'external-dns',
+        'cilium',
+        'kyverno',
+        'trivy-operator',
+      ],
+      groupName: 'stable infra patches',
+      groupSlug: 'stable-infra-patches',
+    },
+  ],
+}
