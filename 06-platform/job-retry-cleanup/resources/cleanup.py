@@ -75,9 +75,34 @@ def _container_summary(statuses: list[Document]) -> list[Document]:
     return items
 
 
+def _format_container_outcomes(
+    init_statuses: list[Document], container_statuses: list[Document]
+) -> str:
+    parts: list[str] = []
+    for entry in init_statuses + container_statuses:
+        state = entry.get("state") or entry.get("lastState") or {}
+        if not isinstance(state, dict) or not state:
+            continue
+        reason = state.get("reason") or "Terminated"
+        exit_code = state.get("exitCode")
+        detail = f"{reason} exit={exit_code}" if exit_code is not None else str(reason)
+        parts.append(f"{entry.get('name')}={detail}")
+    return ", ".join(parts)
+
+
 def pod_status_record(pod: Document, job_name: str, action: str) -> Document:
     """Build a compact one-line JSON summary of a Failed Pod before deletion."""
     meta, spec, status = pod["metadata"], pod.get("spec", {}), pod["status"]
+    init_summary = _container_summary(status.get("initContainerStatuses", []))
+    container_summary = _container_summary(status.get("containerStatuses", []))
+    outcomes = _format_container_outcomes(init_summary, container_summary)
+    node = spec.get("nodeName") or "-"
+    details = f"job={job_name}, node={node}"
+    if outcomes:
+        details = f"{details}, {outcomes}"
+    summary = f"Failed Pod {meta['namespace']}/{meta['name']} ({details})"
+    pod_message = status.get("message")
+    message = f"{summary}: {pod_message}" if pod_message else summary
     return {
         "source": "job-retry-cleanup",
         "action": action,
@@ -88,7 +113,7 @@ def pod_status_record(pod: Document, job_name: str, action: str) -> Document:
         "node": spec.get("nodeName"),
         "phase": status.get("phase"),
         "reason": status.get("reason"),
-        "message": status.get("message"),
+        "message": message,
         "conditions": [
             {
                 "type": c.get("type"),
@@ -98,8 +123,8 @@ def pod_status_record(pod: Document, job_name: str, action: str) -> Document:
             }
             for c in status.get("conditions", [])
         ],
-        "initContainers": _container_summary(status.get("initContainerStatuses", [])),
-        "containers": _container_summary(status.get("containerStatuses", [])),
+        "initContainers": init_summary,
+        "containers": container_summary,
     }
 
 
