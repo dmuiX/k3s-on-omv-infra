@@ -239,12 +239,14 @@ class RepositoryWorkloads(unittest.TestCase):
         deployments = [d for d in docs if d["kind"] == "Deployment"]
         self.assertEqual(len(deployments), 3)
         for deployment in deployments:
-            with self.subTest(controller=deployment["metadata"]["name"]):
-                self.assertEqual(deployment["spec"]["replicas"], 2)
+            name = deployment["metadata"]["name"]
+            with self.subTest(controller=name):
+                expected_replicas = 1 if name == "cert-manager-cainjector" else 2
+                self.assertEqual(deployment["spec"]["replicas"], expected_replicas)
                 pod = deployment["spec"]["template"]["spec"]
                 self.assertNotEqual(pod["serviceAccountName"], "default")
                 # Native cainjector has no health endpoint; do not invent probes.
-                if deployment["metadata"]["name"] != "cert-manager-cainjector":
+                if name != "cert-manager-cainjector":
                     self.assertTrue(
                         any(c.get("livenessProbe") for c in pod["containers"])
                     )

@@ -72,21 +72,9 @@ spec:
               memory: 144Mi
             limits:
               memory: 256Mi
-          replicaCount: 2
-          affinity:
-            podAntiAffinity:
-              preferredDuringSchedulingIgnoredDuringExecution:
-              - weight: 100
-                podAffinityTerm:
-                  topologyKey: kubernetes.io/hostname
-                  labelSelector:
-                    matchLabels:
-                      app.kubernetes.io/name: cainjector
-                      app.kubernetes.io/instance: cert-manager
-                      app.kubernetes.io/component: cainjector
+          replicaCount: 1
           podDisruptionBudget:
-            enabled: true
-            minAvailable: 1
+            enabled: false
         resources:
           requests:
             cpu: 10m
