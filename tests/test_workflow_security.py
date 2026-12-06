@@ -152,7 +152,9 @@ class ImageSbomScanUnitTest(unittest.TestCase):
         trivy = "ghcr.io/aquasecurity/trivy@sha256:" + "b" * 64
         osv = "ghcr.io/google/osv-scanner@sha256:" + "c" * 64
 
-        ok_trivy = subprocess.CompletedProcess(args=[], returncode=0)
+        ok_trivy: subprocess.CompletedProcess[str] = subprocess.CompletedProcess(
+            args=[], returncode=0, stdout="", stderr=""
+        )
         empty_osv = subprocess.CompletedProcess(
             args=[],
             returncode=128,
