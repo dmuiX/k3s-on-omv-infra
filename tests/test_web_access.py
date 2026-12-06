@@ -54,7 +54,12 @@ class WebAccessChartTests(unittest.TestCase):
         docs = render_docs(values)
         self.assertCountEqual(
             [doc["kind"] for doc in docs],
-            ["AuthorizationPolicy", "NetworkPolicy", "AuthorizationPolicy", "HTTPRoute"],
+            [
+                "AuthorizationPolicy",
+                "NetworkPolicy",
+                "AuthorizationPolicy",
+                "HTTPRoute",
+            ],
         )
 
     def test_route_only_profile_matches_openbao_shape(self) -> None:
