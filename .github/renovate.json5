@@ -13,6 +13,9 @@
   prHourlyLimit: 5,
   prConcurrentLimit: 10,
   automerge: false,
+  vulnerabilityAlerts: {
+    enabled: false,
+  },
   ignorePaths: [
     'tests/**',
     'docs/**',
@@ -39,6 +42,16 @@
     ],
   },
   packageRules: [
+    {
+      description: 'Skip tagless digest-only Istio images (updated alongside Istio Helm charts)',
+      matchFileNames: [
+        '01-bootstrap/istio/app.yml',
+      ],
+      matchDatasources: [
+        'docker',
+      ],
+      enabled: false,
+    },
     {
       description: 'Require Dependency Dashboard approval for major updates',
       matchUpdateTypes: [
