@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1280" height="1260" viewBox="0 0 1280 1260" role="img" aria-labelledby="title description">
   <title id="title">K3s platform ownership, reusable integration charts, and reconciliation</title>
-  <desc id="description">Four repositories have separate responsibilities. Private Bootstrap uses Ansible to prepare Debian and OpenMediaVault with K3s, install Argo CD, register repositories, and perform protected create-once initialization and host backup custody outside Argo ownership. Argo CD reconciles public Infra and private Apps resources using private Live values. Six declarative platform lanes cover Traffic and certificates (Istio Ambient, Gateway API, cert-manager DNS-01), Secrets and identity (Crossplane, provider-vault, OpenBao with pod-scoped ingress, VSO, CAS=0 provisioners), Storage and databases (Longhorn encrypted storage, CloudNativePG PostgreSQL 19, Barman Cloud), Backup and restore (SMB CSI, OpenBao snapshots, PostgreSQL restore validation, charts/restic-backup), Observability (VictoriaMetrics vmsingle/vmagent, VictoriaLogs single/collector, Grafana dashboards, Metrics Server — replacing retired Prometheus and Alertmanager), and Security and admission (Kyverno, Tetragon, Trivy Operator, native admission policies). Four reusable integration charts in k3s-on-omv-infra/charts (web-access, restic-backup, postgres-consumer, openbao-secrets-helper) encapsulate Gateway routes, OIDC/PKCE/CORS, oauth2-proxy, CAS=0 secret provisioners, VSO identities, pod-scoped openbao/allow-* NetworkPolicies, database credentials, and 3-stage fail-closed Restic backups with autoInit. Application consumers compose these shared charts via valuesObject with zero manual secret or policy boilerplate. K3s owns embedded etcd, Flannel VXLAN and NetworkPolicy, CoreDNS, and ServiceLB beneath Istio Ambient.</desc>
+  <desc id="description">Four repositories have separate responsibilities. Private Bootstrap uses Ansible to prepare Debian and OpenMediaVault with K3s, install Argo CD, register repositories, and perform protected create-once initialization (root-token ceremony + human-admin ACL policy + Authelia user seed) and host backup custody outside Argo ownership. Argo CD reconciles public Infra and private Apps resources using private Live values. Six declarative platform lanes cover Traffic and certificates (Istio Ambient, Gateway API with ext_authz hardening, cert-manager DNS-01), Secrets and identity (Crossplane, provider-vault, OpenBao KV/DB/auth-oidc, VSO, CAS=0 provisioners, Authelia HA with PostgreSQL and Valkey for SSO/OIDC), Storage and databases (Longhorn encrypted storage, CloudNativePG PostgreSQL 19, Barman Cloud), Backup and restore (SMB CSI, OpenBao snapshots, PostgreSQL restore validation, charts/restic-backup), Observability (VictoriaMetrics vmsingle/vmagent, VictoriaLogs single/collector, 4 consolidated Grafana dashboards, Metrics Server), and Security and admission (Kyverno, Tetragon, Trivy Operator, native admission policies). Four reusable integration charts in k3s-on-omv-infra/charts (web-access, restic-backup, postgres-consumer, openbao-secrets-helper) encapsulate Gateway HTTPRoutes + Istio ext_authz, CAS=0 secret provisioners, VSO identities, pod-scoped openbao/allow-* NetworkPolicies, database credentials, and 3-stage fail-closed Restic backups with autoInit. Application consumers compose these shared charts via valuesObject with zero manual secret or policy boilerplate. K3s owns embedded etcd, Flannel VXLAN and NetworkPolicy, CoreDNS, and ServiceLB beneath Istio Ambient.</desc>
   <defs>
     <style>
       text { font-family: "Avenir Next", -apple-system, "Segoe UI", sans-serif; fill: #f5f7f5; }
@@ -206,8 +206,8 @@
     <rect x="816" y="438" width="404" height="88" rx="6" class="card"/>
     <rect x="816" y="438" width="4" height="88" rx="2" fill="#66da43"/>
     <text class="card-head green" x="834" y="463">Secrets &amp; identity</text>
-    <text class="body" x="834" y="486">Crossplane + provider-vault → OpenBao</text>
-    <text class="muted" x="834" y="508">KV / DB / OIDC · VSO · CAS=0 · pod-scoped</text>
+    <text class="body" x="834" y="486">OpenBao (KV / DB / OIDC auth) · VSO · Crossplane</text>
+    <text class="muted" x="834" y="508">Authelia HA (OIDC + ext_authz) · Valkey · CAS=0</text>
 
     <!-- Row 2, Col 1: Storage & databases -->
     <rect x="396" y="538" width="404" height="84" rx="6" class="card"/>
@@ -227,7 +227,7 @@
     <rect x="396" y="634" width="404" height="84" rx="6" class="card"/>
     <rect x="396" y="634" width="4" height="84" rx="2" fill="#66da43"/>
     <text class="card-head green" x="414" y="659">Observability</text>
-    <text class="body" x="414" y="682">VictoriaMetrics · VictoriaLogs · Grafana</text>
+    <text class="body" x="414" y="682">VictoriaMetrics · VictoriaLogs · Grafana (4)</text>
     <text class="muted" x="414" y="704">vmsingle · vmagent · collector · Metrics Server</text>
 
     <!-- Row 3, Col 2: Security & admission -->
@@ -254,8 +254,8 @@
     <!-- Card 1: web-access -->
     <rect x="396" y="830" width="404" height="90" rx="8" class="chart-card"/>
     <text class="mono card-head green" x="414" y="857">charts/web-access</text>
-    <text class="body" x="414" y="882">HTTPRoute · OIDC / PKCE / CORS</text>
-    <text class="mono muted" x="414" y="904">oauth2-proxy · CAS=0 · openbao/allow-*</text>
+    <text class="body" x="414" y="882">HTTPRoute · Istio Gateway ext_authz</text>
+    <text class="mono muted" x="414" y="904">Authelia SSO · ingressGuard · fail-closed</text>
 
     <!-- Card 2: restic-backup -->
     <rect x="816" y="830" width="404" height="90" rx="8" class="chart-card"/>

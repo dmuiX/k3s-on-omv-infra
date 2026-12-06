@@ -119,7 +119,7 @@ Secret values stay in OpenBao or external custody, not Git. Native Kubernetes au
 
 Publicly trusted Gateway certificates come from cert-manager/Let's Encrypt through DNS-01. Public certificate issuance does not imply internet-exposed services. Private endpoints and routing values remain in Live; consumers own their HTTPRoutes.
 
-**OpenBao has no PKI role.** Its responsibilities here are KV, database credentials and OIDC identity. Internal workload transport uses Istio rather than a parallel OpenBao-issued client-certificate layer. A future private client PKI would be separately approved, external infrastructure, not CA keys and issuers added to this cluster.
+**OpenBao has no PKI or OIDC-provider role.** Its responsibilities here are KV v2, dynamic/static PostgreSQL credentials, and declarative `auth/oidc` login backed by **Authelia HA** (2 replicas, PostgreSQL + Valkey). Authelia is the sole cluster IdP, providing both Istio Gateway `ext_authz` (replacing retired per-app `oauth2-proxy` deployments) and native OIDC for applications, Argo CD, and OpenBao. Internal workload transport uses Istio Ambient rather than a parallel OpenBao-issued client-certificate layer.
 
 Sensitive namespaces have targeted default-deny policies and the required Ambient transport controls. This is not a claim that every namespace uses the same policy or that a configured object-store endpoint alone enforces endpoint-only egress.
 
@@ -175,7 +175,7 @@ HA means readiness, distribution, disruption protection and demonstrated failure
 
 Small-node placement is deliberate. Monitoring and normal application workloads stay on suitable nodes; required node-local/system components and selected stateful replicas use explicit placement. Requests, limits, actual usage, daemon reservations and failure/recovery headroom are separate measurements. Validate warm, whole-system behavior rather than treating cold process memory or request arithmetic as peak-capacity evidence.
 
-Observability uses lightweight **VictoriaMetrics** (`vmsingle` + `vmagent` with Prometheus CRD converter, `kube-state-metrics`, and `node-exporter`) and **VictoriaLogs** (`victoria-logs-single` + PSA-isolated `victoria-logs-collector` DaemonSet) on strict-local monitoring storage (`longhorn-single-node-omv-wyse-retain`), paired with **Grafana** for log/metrics dashboards and `charts/web-access` (`oauth2-proxy` + OpenBao OIDC) for `vmui` and VictoriaLogs UI. Legacy Prometheus and Alertmanager (`kube-prometheus-stack`) are retired.
+Observability uses lightweight **VictoriaMetrics** (`vmsingle` + `vmagent` with Prometheus CRD converter, `kube-state-metrics`, and `node-exporter`) and **VictoriaLogs** (`victoria-logs-single` + PSA-isolated `victoria-logs-collector` DaemonSet) on strict-local monitoring storage (`longhorn-single-node-omv-wyse-retain`), paired with stateless **Grafana** (4 focused dashboards: `Cluster Logs`, `Homelab Health`, `Jobs & Failures`, `Security & Auth`) and `charts/web-access` (Authelia Gateway `ext_authz`). Legacy Prometheus, Alertmanager, OpenBao OIDC, and `oauth2-proxy` are retired.
 
 Use [small-node placement](small-node-placement.md), [request profiles](resource-request-profile.md) and [admission defaults](scoped-resource-admission.md) for current placement and resource contracts.
 
