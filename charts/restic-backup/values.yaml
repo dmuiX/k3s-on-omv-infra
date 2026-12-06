@@ -120,6 +120,7 @@ restoreTest:
           memory: 1Gi
     victoriaMetrics:
       query: "up"
+      lookback: "2h"
       listenPort: 8428
       readyTimeoutSeconds: 60
       queryTimeoutSeconds: 45

@@ -173,6 +173,10 @@
     {{- $_ := required "restoreTest.verify.prometheus.expectedValue is required when restoreTest.verify.mode=prometheus-tsdb" $verify.prometheus.expectedValue -}}
   {{- else if eq $verify.mode "victoria-metrics" -}}
     {{- $_ := required "restoreTest.verify.victoriaMetrics.query is required when restoreTest.verify.mode=victoria-metrics" $verify.victoriaMetrics.query -}}
+    {{- $lookback := required "restoreTest.verify.victoriaMetrics.lookback is required when restoreTest.verify.mode=victoria-metrics" $verify.victoriaMetrics.lookback -}}
+    {{- if not (regexMatch "^[0-9]+[smhdw]$" $lookback) -}}
+      {{- fail (printf "restoreTest.verify.victoriaMetrics.lookback must be a duration like 2h (got %q)" $lookback) -}}
+    {{- end -}}
   {{- else if eq $verify.mode "victoria-logs" -}}
     {{- $_ := required "restoreTest.verify.victoriaLogs.query is required when restoreTest.verify.mode=victoria-logs" $verify.victoriaLogs.query -}}
   {{- else if eq $verify.mode "custom" -}}

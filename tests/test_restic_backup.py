@@ -747,6 +747,152 @@ class ResticBackupChartContractTest(unittest.TestCase):
                 main_fn()
             self.assertEqual(len(write_calls), 1)
 
+    def test_victoria_metrics_verify_lookback(self) -> None:
+        cfg: dict[str, Any] = {
+            "name": "victoria-metrics-backup",
+            "namespace": "victoria-metrics",
+            "schedule": "20 3 * * *",
+            "repository": {
+                "type": "local",
+                "host": "victoria-metrics",
+                "local": {"claimName": "victoria-metrics-backup-repository"},
+                "passwordSecret": {
+                    "name": "victoria-metrics-backup-password",
+                    "key": "password",
+                },
+            },
+            "source": {
+                "mode": "victoria-snapshot",
+                "claimName": "victoria-metrics-data",
+                "readOnly": True,
+                "targetPodLabels": {"app.kubernetes.io/name": "victoria-metrics"},
+                "victoria": {
+                    "apiUrl": "http://victoria-metrics.victoria-metrics.svc:8428",
+                },
+            },
+            "restoreTest": {
+                "scratch": {
+                    "type": "ephemeralPvc",
+                    "storageClassName": "longhorn-single-node-delete",
+                    "size": "22Gi",
+                },
+                "verify": {"mode": "victoria-metrics"},
+            },
+            "retention": {"tags": ["victoria-metrics"]},
+            "networkPolicy": {
+                "enabled": True,
+                "ambient": True,
+                "victoriaPort": 8428,
+            },
+        }
+        docs = render_docs(cfg)
+        cronjob = next(d for d in docs if d["kind"] == "CronJob")
+        init_containers = cronjob["spec"]["jobTemplate"]["spec"]["template"]["spec"][
+            "initContainers"
+        ]
+        verify_container = next(c for c in init_containers if c["name"] == "verify")
+        verify_env = {
+            e["name"]: e["value"] for e in verify_container["env"] if "value" in e
+        }
+        self.assertEqual(verify_env["VERIFY_LOOKBACK"], "2h")
+
+        # Invalid lookback duration fails closed at render time.
+        bad_cfg = yaml.safe_load(yaml.safe_dump(cfg))
+        bad_cfg["restoreTest"]["verify"]["victoriaMetrics"] = {"lookback": "2h&foo=1"}
+        proc = subprocess.run(
+            ["helm", "template", "test-release", str(CHART), "-f", "-"],
+            input=yaml.safe_dump(bad_cfg),
+            text=True,
+            capture_output=True,
+            timeout=30,
+            check=False,
+        )
+        self.assertNotEqual(proc.returncode, 0)
+        self.assertIn("lookback", proc.stderr)
+
+        # verify-victoria.sh sends step=<VERIFY_LOOKBACK> to /api/v1/query.
+        received_posts: list[tuple[str, str]] = []
+
+        class MockVictoriaHandler(BaseHTTPRequestHandler):
+            def do_GET(self) -> None:
+                if self.path == "/health":
+                    self.send_response(200)
+                    self.end_headers()
+                    self.wfile.write(b"OK")
+                    return
+                self.send_response(404)
+                self.end_headers()
+
+            def do_POST(self) -> None:
+                length = int(self.headers.get("Content-Length", "0"))
+                body = self.rfile.read(length).decode("utf-8")
+                received_posts.append((self.path, body))
+                self.send_response(200)
+                self.end_headers()
+                if "step=2h" in body:
+                    self.wfile.write(
+                        b'{"status":"success","data":{"result":[{"metric":{}}]}}'
+                    )
+                else:
+                    self.wfile.write(b'{"status":"success","data":{"result":[]}}')
+
+            def log_message(self, format: str, *args: Any) -> None:
+                del format, args
+
+        server = ThreadingHTTPServer(("127.0.0.1", 0), MockVictoriaHandler)
+        thread = threading.Thread(target=server.serve_forever, daemon=True)
+        thread.start()
+        self.addCleanup(server.shutdown)
+        self.addCleanup(server.server_close)
+        port = server.server_address[1]
+
+        scripts = scripts_from_docs(docs)
+        with tempfile.TemporaryDirectory(prefix="verify-vm-") as tmp:
+            script = Path(tmp) / "verify-victoria.sh"
+            script.write_text(scripts["verify-victoria.sh"], encoding="utf-8")
+            result = subprocess.run(
+                ["sh", str(script)],
+                env={
+                    **os.environ,
+                    "POD_NAME": "vm-backup-test-1",
+                    "VERIFY_MODE": "victoria-metrics",
+                    "VERIFY_URL": f"http://127.0.0.1:{port}",
+                    "VERIFY_QUERY": "up",
+                    "VERIFY_LOOKBACK": "2h",
+                    "READY_TIMEOUT_SECONDS": "5",
+                    "QUERY_TIMEOUT_SECONDS": "5",
+                },
+                text=True,
+                capture_output=True,
+                timeout=30,
+                check=False,
+            )
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+            self.assertIn(
+                "stage=verify-victoria mode=victoria-metrics result=PASS",
+                result.stdout,
+            )
+            self.assertEqual(received_posts, [("/api/v1/query", "query=up&step=2h")])
+
+            # Invalid lookback in env fails closed before querying.
+            bad_env = subprocess.run(
+                ["sh", str(script)],
+                env={
+                    **os.environ,
+                    "POD_NAME": "vm-backup-test-2",
+                    "VERIFY_MODE": "victoria-metrics",
+                    "VERIFY_URL": f"http://127.0.0.1:{port}",
+                    "VERIFY_QUERY": "up",
+                    "VERIFY_LOOKBACK": "2h&bad=1",
+                },
+                text=True,
+                capture_output=True,
+                timeout=30,
+                check=False,
+            )
+            self.assertNotEqual(bad_env.returncode, 0)
+            self.assertIn("failed_step=validate-inputs", bad_env.stderr)
+
 
 class ResticBackupBehaviorTest(unittest.TestCase):
     def setUp(self) -> None:
