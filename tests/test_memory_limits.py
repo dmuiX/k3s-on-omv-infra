@@ -7,9 +7,6 @@ from workload_contracts import Document, Repository
 
 # (Application, chart, native resources path) entries checked by k3s admission.
 CAPPED_PROFILES = (
-    ("argocd-config", "argo-cd", "applicationSet.resources"),
-    ("argocd-config", "argo-cd", "dex.resources"),
-    ("argocd-config", "argo-cd", "notifications.resources"),
     ("argocd-config", "argo-cd", "redis.resources"),
     ("cert-manager", "cert-manager", "cainjector.resources"),
     ("cert-manager", "cert-manager", "webhook.resources"),

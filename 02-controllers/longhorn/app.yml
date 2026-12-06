@@ -91,7 +91,8 @@ spec:
           attacherReplicaCount: 2
           provisionerReplicaCount: 2
           resizerReplicaCount: 2
-          snapshotterReplicaCount: 2
+          # String '0' bypasses Helm's falsy integer-0 check so CSI_SNAPSHOTTER_REPLICA_COUNT="0" is rendered.
+          snapshotterReplicaCount: '0'
   # Keep after Helm: this directory overrides only Deployment/longhorn-ui.
   - repoURL: https://github.com/dmuiX/k3s-on-omv-infra.git
     targetRevision: main
