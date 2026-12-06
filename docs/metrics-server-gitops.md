@@ -2,7 +2,7 @@
 
 ## Desired state
 
-`01-bootstrap/metrics-server/app.yml` owns the official Metrics Server chart
+`00-foundation/metrics-server/app.yml` owns the official Metrics Server chart
 3.14.0 / application 0.9.0 in `kube-system`. Its native `nodeSelector` keeps both
 replicas on `compute-class=standard` (OMV/Wyse), with the Linux selector. Required
 Pod anti-affinity on `kubernetes.io/hostname` places one replica on each host.

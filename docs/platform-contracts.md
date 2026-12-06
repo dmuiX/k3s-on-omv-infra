@@ -26,7 +26,7 @@ For an existing-cluster namespace migration, first reconcile the new Namespace, 
 
 ## Directory responsibilities
 
-Numbered directories retain their existing deployment phases; `sync-wave` in each Application remains authoritative. `00-letsencrypt-dns01-issuer` owns the early issuers. `01-bootstrap/istio` contains the Istio installation, while `01-bootstrap/istio-gateway` owns its Gateway configuration. The late `06-platform/letsencrypt-dns01-credentials`, `longhorn-config`, and `backup-credentials` directories describe their actual responsibilities. The Istio base namespace is stored with the Istio installation rather than Gateway resources.
+Numbered directories align with deployment phases; `sync-wave` in each Application remains authoritative. `00-foundation/` groups the negative-wave core prerequisites (`metrics-server`, `cert-manager`, `letsencrypt-dns01-issuer`, `istio`, `istio-gateway`), `01-bootstrap/` holds wave-1 bootstrap resources, and `02-controllers/` holds wave-2 platform operators and storage controllers. The late `06-platform/letsencrypt-dns01-credentials`, `longhorn-config`, and `backup-credentials` directories describe their actual responsibilities. The Istio base namespace is stored with the Istio installation rather than Gateway resources.
 
 These directory changes do not rename namespaces, Helm releases, Secret/KV paths, or database resources. Existing Argo identities `istio-core`, `istio-ambient`, and `platform-credentials` remain unchanged; the separately agreed issuer/credential Applications are named `letsencrypt-dns01-issuer` and `letsencrypt-dns01-credentials`.
 

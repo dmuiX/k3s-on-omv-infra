@@ -37,13 +37,13 @@ Configuration follows a native-first order: upstream Helm chart values first, th
 | Area | Components | Role |
 | --- | --- | --- |
 | Reconciliation | [Argo CD](01-bootstrap/argocd-config/app.yml), [Infra root](infra.yml) | Chart-based self-management with `sync-wave` ordering |
-| Networking | [Istio](01-bootstrap/istio/app.yml), [Gateway](01-bootstrap/istio-gateway/app.yml) | Ambient mesh (2-replica HA `istiod` with `podAntiAffinity`) and Gateway API |
-| Certificates | [cert-manager](02-controllers/cert-manager/app.yml), [issuers](00-letsencrypt-dns01-issuer/app.yml), [DNS credentials](06-platform/letsencrypt-dns01-credentials/app.yml) | ACME DNS-01 wildcard certificates via Cloudflare |
+| Networking | [Istio](00-foundation/istio/app.yml), [Gateway](00-foundation/istio-gateway/app.yml) | Ambient mesh (2-replica HA `istiod` with `podAntiAffinity`) and Gateway API |
+| Certificates | [cert-manager](00-foundation/cert-manager/app.yml), [issuers](00-foundation/letsencrypt-dns01-issuer/app.yml), [DNS credentials](06-platform/letsencrypt-dns01-credentials/app.yml) | ACME DNS-01 wildcard certificates via Cloudflare |
 | Secrets & identity | [OpenBao](04-openbao/app.yml), [Crossplane](02-controllers/crossplane/app.yml), [provider-vault](03-provider-vault/app.yml), [VSO](02-controllers/vault-secrets-operator/app.yml) | Declarative OpenBao config, pod-scoped OpenBao ingress, and VSO-only secret delivery |
 | Block storage | [Longhorn](02-controllers/longhorn/app.yml), [late config](06-platform/longhorn-config/app.yml) | Encrypted storage classes and hardened UI/OIDC proxy via `charts/web-access` |
 | Databases | [CloudNativePG](02-controllers/cloudnative-pg/app.yml), [Barman Cloud](02-controllers/barman-cloud/app.yml), [PostgreSQL](07-k3s-postgres/app.yml) | 3-instance HA PostgreSQL 19 with R2 WAL/base backups |
 | Backup & restore | [`charts/restic-backup`](charts/restic-backup/), [SMB CSI](02-controllers/csi-driver-smb/app.yml), [OpenBao snapshots](06-platform/openbao-backups/app.yml), [validation](08-backup-validation/app.yml) | Fail-closed exact-ID restore verification, per-app Restic SMB backups, and PostgreSQL restore validation |
-| Metrics & observability | [Metrics Server](01-bootstrap/metrics-server/app.yml), [Prometheus CRDs](01-bootstrap/prometheus-operator-crds/app.yml), [VictoriaMetrics](10-victoria-metrics/app.yml), [VictoriaLogs](11-victoria-logs/app.yml), [Log Collector](12-victoria-logs-collector/app.yml) | Resource metrics, VictoriaMetrics (`vmsingle`/`vmagent` + `vmui` via OIDC), VictoriaLogs + PSA-isolated log collector, and Grafana dashboards; the legacy Prometheus stack is retired |
+| Metrics & observability | [Metrics Server](00-foundation/metrics-server/app.yml), [Prometheus CRDs](01-bootstrap/prometheus-operator-crds/app.yml), [VictoriaMetrics](10-victoria-metrics/app.yml), [VictoriaLogs](11-victoria-logs/app.yml), [Log Collector](12-victoria-logs-collector/app.yml) | Resource metrics, VictoriaMetrics (`vmsingle`/`vmagent` + `vmui` via OIDC), VictoriaLogs + PSA-isolated log collector, and Grafana dashboards; the legacy Prometheus stack is retired |
 | Security & policy | [Trivy Operator](02-controllers/trivy-operator/app.yml), [Tetragon](02-controllers/tetragon/app.yml), [Kyverno](02-controllers/kyverno/app.yml) | In-cluster CVE/config scanning, eBPF runtime observability, and image/Cosign admission policies |
 | Admission defaults | [Timezone defaults](01-bootstrap/timezone-defaults/app.yml), [resource defaults](01-bootstrap/resource-defaults/app.yml) | Native Kubernetes Mutating/ValidatingAdmissionPolicies |
 | Shared integration charts | [`charts/web-access`](charts/web-access/), [`charts/postgres-consumer`](charts/postgres-consumer/), [`charts/restic-backup`](charts/restic-backup/), [`charts/openbao-secrets-helper`](charts/openbao-secrets-helper/) | Reusable Gateway routes, OIDC/PKCE/CORS, proxy + pod-scoped OpenBao ingress, PostgreSQL consumers, Restic backups, and `cas: 0` secret provisioning |
@@ -54,8 +54,8 @@ Chart versions live directly in the Application manifests (`app.yml`). Applicati
 
 ```text
 infra.yml                         Argo CD Infra root
-00-letsencrypt-dns01-issuer/      Early DNS-01 issuer Application
-01-bootstrap/                     Argo CD, Metrics Server, Istio, CRDs, and admission defaults
+00-foundation/                    Negative-wave core prerequisites (Metrics Server, cert-manager, DNS-01 issuer, Istio, Gateway)
+01-bootstrap/                     Argo CD self-management, Prometheus CRDs, and admission defaults
 02-controllers/                   Platform operators and storage controllers
 03-provider-vault/                Crossplane provider-vault and explicit API allowlist
 04-openbao/                       OpenBao HA cluster and access policies
