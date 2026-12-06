@@ -479,7 +479,7 @@ class NativeTimezoneAdmissionTest(unittest.TestCase):
                 ("cloudnative-pg", "postgresql-r2-backup-budget-preview"),
                 ("job-retry-cleanup", "job-retry-cleanup"),
                 ("openbao", "openbao-raft-backup"),
-                ("shutdown-pod-preview", "shutdown-pod-preview"),
+                ("shutdown-pod-cleanup", "shutdown-pod-cleanup"),
             },
         )
 

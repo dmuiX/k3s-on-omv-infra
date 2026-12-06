@@ -1,21 +1,21 @@
 apiVersion: v1
 kind: Namespace
 metadata:
-  name: shutdown-pod-preview
+  name: shutdown-pod-cleanup
   labels:
     pod-security.kubernetes.io/enforce: restricted
 ---
 apiVersion: v1
 kind: ServiceAccount
 metadata:
-  name: shutdown-pod-preview
-  namespace: shutdown-pod-preview
+  name: shutdown-pod-cleanup
+  namespace: shutdown-pod-cleanup
 ---
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
   name: default-deny
-  namespace: shutdown-pod-preview
+  namespace: shutdown-pod-cleanup
 spec:
   podSelector: {}
   policyTypes: [Ingress, Egress]
@@ -23,12 +23,12 @@ spec:
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
-  name: allow-shutdown-pod-preview-dns
-  namespace: shutdown-pod-preview
+  name: allow-shutdown-pod-cleanup-dns
+  namespace: shutdown-pod-cleanup
 spec:
   podSelector:
     matchLabels:
-      app.kubernetes.io/name: shutdown-pod-preview
+      app.kubernetes.io/name: shutdown-pod-cleanup
   policyTypes: [Egress]
   egress:
     # Exact Kubernetes API service/control-plane egress peers come from Live.
@@ -46,8 +46,8 @@ spec:
 apiVersion: batch/v1
 kind: CronJob
 metadata:
-  name: shutdown-pod-preview
-  namespace: shutdown-pod-preview
+  name: shutdown-pod-cleanup
+  namespace: shutdown-pod-cleanup
 spec:
   schedule: '*/30 * * * *'
   timeZone: Europe/Berlin
@@ -64,9 +64,9 @@ spec:
       template:
         metadata:
           labels:
-            app.kubernetes.io/name: shutdown-pod-preview
+            app.kubernetes.io/name: shutdown-pod-cleanup
         spec:
-          serviceAccountName: shutdown-pod-preview
+          serviceAccountName: shutdown-pod-cleanup
           restartPolicy: Never
           securityContext:
             runAsNonRoot: true
@@ -97,5 +97,5 @@ spec:
           volumes:
             - name: code
               configMap:
-                name: shutdown-pod-preview-code
+                name: shutdown-pod-cleanup-code
                 defaultMode: 0444

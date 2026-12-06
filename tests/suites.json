@@ -13,7 +13,7 @@
     "test_postgresql_restore_startup",
     "test_restic_backup",
     "test_retention",
-    "test_shutdown_pod_preview",
+    "test_shutdown_pod_cleanup",
     "test_snapshot",
     "test_tetragon",
     "test_trivy_operator",

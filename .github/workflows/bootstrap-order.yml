@@ -95,7 +95,7 @@ jobs:
                  tests/test_ci_dependencies.py tests/test_repo_suite.py
                  tests/test_repo_workloads.py tests/test_workload_contracts.py
                  tests/test_memory_limits.py
-                 tests/test_shutdown_pod_preview.py tests/test_job_retry_cleanup.py
+                 tests/test_shutdown_pod_cleanup.py tests/test_job_retry_cleanup.py
                  tests/test_tetragon.py
                  tests/test_trivy_operator.py tests/test_kyverno.py
                  tests/test_openbao_api_authorization.py tests/test_restic_backup.py
@@ -103,7 +103,7 @@ jobs:
                  tests/test_web_access.py
                  tests/test_workflow_security.py
                  .github/scripts/image_sbom_scan.py
-                 06-platform/shutdown-pod-preview/preview.py
+                 06-platform/shutdown-pod-cleanup/preview.py
                  06-platform/job-retry-cleanup/resources/cleanup.py
                  06-platform/job-retry-cleanup/resources/event_watcher.py
                  07-k3s-postgres/tools/render_rotation_grants.py

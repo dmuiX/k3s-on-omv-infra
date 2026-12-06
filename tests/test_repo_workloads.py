@@ -183,7 +183,7 @@ class RepositoryWorkloads(unittest.TestCase):
             "longhorn-config",
             "openbao-backups",
             "openbao-config",
-            "shutdown-pod-preview",
+            "shutdown-pod-cleanup",
             "job-retry-cleanup",
             "k3s-postgres",
             "backup-validation",
