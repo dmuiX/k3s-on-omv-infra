@@ -12,7 +12,7 @@
 {{- $verify           := $restore.verify -}}
 {{- $retention        := .Values.retention -}}
 {{- $pod              := .Values.pod -}}
-{{- $scriptsChecksum  := (printf "%s\n%s\n%s\n%s" (.Files.Get "scripts/backup-and-restore.sh") (.Files.Get "scripts/promote-and-prune.sh") (.Files.Get "scripts/read-samples.sh") (.Files.Get "scripts/verify-victoria.sh")) | sha256sum -}}
+{{- $scriptsChecksum  := (printf "%s\n%s\n%s" (.Files.Get "scripts/backup-and-restore.sh") (.Files.Get "scripts/promote-and-prune.sh") (.Files.Get "scripts/verify-victoria.sh")) | sha256sum -}}
 
 {{- /* --- 2. Render 3-stage fail-closed CronJob --- */ -}}
 apiVersion: batch/v1
