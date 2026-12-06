@@ -576,6 +576,15 @@ class RepositoryWorkloads(unittest.TestCase):
         self.assertEqual(vmsingle["spec"]["retentionPeriod"], "30d")
         vmagent = next(d for d in docs if d["kind"] == "VMAgent")
         self.assertTrue(vmagent["spec"]["selectAllByDefault"])
+        self.assertNotIn("podScrapeNamespaceSelector", vmagent["spec"])
+        self.assertNotIn("serviceScrapeNamespaceSelector", vmagent["spec"])
+        cadvisor = next(
+            d
+            for d in docs
+            if d["kind"] == "VMNodeScrape"
+            and d["metadata"]["name"].endswith("-cadvisor")
+        )
+        self.assertEqual(cadvisor["spec"]["interval"], "10s")
         node_exporter = next(
             d
             for d in docs
