@@ -16,6 +16,7 @@
     "test_snapshot",
     "test_tetragon",
     "test_trivy_operator",
+    "test_valkey",
     "test_web_access",
     "test_workflow_security",
     "test_repo_suite",

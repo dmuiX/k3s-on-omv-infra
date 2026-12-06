@@ -25,11 +25,12 @@ class SharedConnectionTests(unittest.TestCase):
             'smb-vso', 'platform-r2-vso', 'postgresql-vso', 'backup-validation-vso',
             'victoria-metrics-oidc-proxy', 'victoria-metrics-backup-vso',
             'victoria-logs-oidc-proxy', 'victoria-logs-backup-vso',
-            'grafana-oidc-proxy',
+            'grafana-oidc-proxy', 'valkey-vso',
         }
         auths = []
         for directory in ('06-platform', '07-k3s-postgres', '08-backup-validation',
-                          '10-victoria-metrics', '11-victoria-logs', '13-grafana'):
+                          '10-victoria-metrics', '11-victoria-logs', '13-grafana',
+                          '14-valkey'):
             for path in (ROOT / directory).glob('**/resources/*.yaml'):
                 for doc in documents(path):
                     self.assertNotIn(doc['kind'], ('VaultConnection', 'VaultAuthGlobal'), str(path))
@@ -79,7 +80,7 @@ class SharedConnectionTests(unittest.TestCase):
                         'postgresql-vso',
                         'victoria-metrics-oidc-proxy', 'victoria-metrics-backup-vso',
                         'victoria-logs-oidc-proxy', 'victoria-logs-backup-vso',
-                        'grafana-oidc-proxy'}:
+                        'grafana-oidc-proxy', 'valkey-vso'}:
                 identity['tokenExpirationSeconds'] = 600
             if role == 'cert-manager-dns01':
                 identity['audiences'] = ['vault://cert-manager-dns01']

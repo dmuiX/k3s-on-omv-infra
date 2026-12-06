@@ -1,0 +1,24 @@
+# Restrict Valkey port 6379 to audited SPIFFE principals over Istio Ambient mTLS.
+# Readiness/liveness probes use in-container exec (valkey-cli --user health ping)
+# so plaintext kubelet probes never traverse port 6379.
+apiVersion: security.istio.io/v1
+kind: AuthorizationPolicy
+metadata:
+  name: valkey-ports
+  namespace: valkey
+  annotations:
+    argocd.argoproj.io/sync-wave: '-1'
+spec:
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: valkey
+      app.kubernetes.io/instance: valkey
+  action: DENY
+  rules:
+    - from:
+        - source:
+            notPrincipals:
+              - cluster.local/ns/authelia/sa/authelia
+      to:
+        - operation:
+            ports: ['6379']
