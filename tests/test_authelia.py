@@ -51,9 +51,7 @@ class AutheliaAndExtAuthzContractsTest(unittest.TestCase):
         self.assertRegex(container["image"], DIGEST_RE)
         self.assertIs(container["securityContext"]["allowPrivilegeEscalation"], False)
         self.assertIs(container["securityContext"]["readOnlyRootFilesystem"], True)
-        self.assertEqual(
-            container["securityContext"]["capabilities"]["drop"], ["ALL"]
-        )
+        self.assertEqual(container["securityContext"]["capabilities"]["drop"], ["ALL"])
         env_names = {e["name"] for e in container["env"]}
         self.assertIn("AUTHELIA_STORAGE_POSTGRES_PASSWORD_FILE", env_names)
         self.assertIn("AUTHELIA_SESSION_REDIS_PASSWORD_FILE", env_names)
@@ -199,10 +197,7 @@ class AutheliaAndExtAuthzContractsTest(unittest.TestCase):
         written: dict[str, dict[str, str]] = {}
 
         def fake_ensure(
-            _token: str,
-            path: str,
-            factory: Any,
-            validator: Any,
+            _token: str, path: str, factory: Any, validator: Any
         ) -> None:
             data = factory()
             validator(data)
@@ -220,7 +215,7 @@ class AutheliaAndExtAuthzContractsTest(unittest.TestCase):
         body = "\n".join(
             line
             for line in script.splitlines()
-            if "openbao_secrets_helper" not in line and 'sys.path.insert' not in line
+            if "openbao_secrets_helper" not in line and "sys.path.insert" not in line
         )
         exec(compile(body, "provision.py", "exec"), mod_ns)
         mod_ns["main"]()
