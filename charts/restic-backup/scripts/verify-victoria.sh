@@ -7,6 +7,7 @@ umask 077
 VERIFY_MODE="${VERIFY_MODE:-}"
 VERIFY_URL="${VERIFY_URL:-}"
 VERIFY_QUERY="${VERIFY_QUERY:-}"
+VERIFY_LOOKBACK="${VERIFY_LOOKBACK:-2h}"
 READY_TIMEOUT_SECONDS="${READY_TIMEOUT_SECONDS:-60}"
 QUERY_TIMEOUT_SECONDS="${QUERY_TIMEOUT_SECONDS:-45}"
 POD_NAME="${POD_NAME:-local}"
@@ -43,7 +44,12 @@ case "$VERIFY_URL" in
     *) exit 1 ;;
 esac
 case "$VERIFY_MODE" in
-    victoria-metrics|victoria-logs) ;;
+    victoria-metrics)
+        case "$VERIFY_LOOKBACK" in
+            ''|*[!0-9smhdw]*) exit 1 ;;
+        esac
+        ;;
+    victoria-logs) ;;
     *) exit 1 ;;
 esac
 
@@ -80,7 +86,7 @@ run_query() {
 
 case "$VERIFY_MODE" in
     victoria-metrics)
-        run_query "query=${VERIFY_QUERY}" "${VERIFY_URL%/}/api/v1/query"
+        run_query "query=${VERIFY_QUERY}&step=${VERIFY_LOOKBACK}" "${VERIFY_URL%/}/api/v1/query"
         printf '%s\n' "$response" | grep -E '"status"[[:space:]]*:[[:space:]]*"success"' >/dev/null || report_query_failure "missing-success"
         printf '%s\n' "$response" | grep -E '"result"[[:space:]]*:[[:space:]]*\[[[:space:]]*\{' >/dev/null || report_query_failure "empty-result"
         ;;

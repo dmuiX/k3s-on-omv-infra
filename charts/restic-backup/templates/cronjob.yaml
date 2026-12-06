@@ -236,6 +236,10 @@ spec:
                   value: "http://127.0.0.1:{{ $victoriaPort }}"
                 - name: VERIFY_QUERY
                   value: {{ $victoriaCfg.query | quote }}
+                {{- if not $isVictoriaLogs }}
+                - name: VERIFY_LOOKBACK
+                  value: {{ $verify.victoriaMetrics.lookback | quote }}
+                {{- end }}
                 - name: READY_TIMEOUT_SECONDS
                   value: {{ $victoriaCfg.readyTimeoutSeconds | quote }}
                 - name: QUERY_TIMEOUT_SECONDS
