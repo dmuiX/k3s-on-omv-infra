@@ -6,9 +6,6 @@
   {{- $appName      := include "web-access.name" . -}}
   {{- $appNamespace := include "web-access.namespace" . -}}
 
-  {{- if .Values.proxy.enabled -}}
-    {{- fail "extAuthz.enabled and proxy.enabled are mutually exclusive" -}}
-  {{- end -}}
   {{- if not $route.enabled -}}
     {{- fail "route.enabled must be true when extAuthz.enabled is true" -}}
   {{- end -}}

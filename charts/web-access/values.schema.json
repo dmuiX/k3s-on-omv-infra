@@ -2,25 +2,42 @@
   "$schema": "http://json-schema.org/draft-07/schema#",
   "type": "object",
   "additionalProperties": false,
-  "required": ["name", "namespace"],
+  "required": [
+    "name",
+    "namespace"
+  ],
   "properties": {
-    "name": { "$ref": "#/definitions/dnsLabel" },
-    "namespace": { "$ref": "#/definitions/dnsLabel" },
+    "name": {
+      "$ref": "#/definitions/dnsLabel"
+    },
+    "namespace": {
+      "$ref": "#/definitions/dnsLabel"
+    },
     "route": {
       "type": "object",
       "additionalProperties": false,
       "properties": {
-        "enabled": { "type": "boolean" },
+        "enabled": {
+          "type": "boolean"
+        },
         "name": {
           "oneOf": [
-            { "const": "" },
-            { "$ref": "#/definitions/dnsLabel" }
+            {
+              "const": ""
+            },
+            {
+              "$ref": "#/definitions/dnsLabel"
+            }
           ]
         },
         "syncWave": {
           "oneOf": [
-            { "const": "" },
-            { "$ref": "#/definitions/syncWave" }
+            {
+              "const": ""
+            },
+            {
+              "$ref": "#/definitions/syncWave"
+            }
           ]
         },
         "parentRefs": {
@@ -28,13 +45,26 @@
           "items": {
             "type": "object",
             "additionalProperties": false,
-            "required": ["name", "namespace"],
+            "required": [
+              "name",
+              "namespace"
+            ],
             "properties": {
-              "group": { "const": "gateway.networking.k8s.io" },
-              "kind": { "const": "Gateway" },
-              "name": { "$ref": "#/definitions/dnsLabel" },
-              "namespace": { "$ref": "#/definitions/dnsLabel" },
-              "sectionName": { "$ref": "#/definitions/dnsLabel" }
+              "group": {
+                "const": "gateway.networking.k8s.io"
+              },
+              "kind": {
+                "const": "Gateway"
+              },
+              "name": {
+                "$ref": "#/definitions/dnsLabel"
+              },
+              "namespace": {
+                "$ref": "#/definitions/dnsLabel"
+              },
+              "sectionName": {
+                "$ref": "#/definitions/dnsLabel"
+              }
             }
           }
         },
@@ -53,31 +83,63 @@
           "properties": {
             "name": {
               "oneOf": [
-                { "const": "" },
-                { "$ref": "#/definitions/dnsLabel" }
+                {
+                  "const": ""
+                },
+                {
+                  "$ref": "#/definitions/dnsLabel"
+                }
               ]
             },
-            "port": { "type": "integer", "minimum": 1, "maximum": 65535 },
-            "weight": { "type": "integer", "minimum": 0, "maximum": 1000000 }
+            "port": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 65535
+            },
+            "weight": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 1000000
+            }
           }
         },
-        "filters": { "$ref": "#/definitions/routeFilters" },
-        "timeouts": { "$ref": "#/definitions/routeTimeouts" },
+        "filters": {
+          "$ref": "#/definitions/routeFilters"
+        },
+        "timeouts": {
+          "$ref": "#/definitions/routeTimeouts"
+        },
         "rules": {
           "type": "array",
           "items": {
             "type": "object",
             "additionalProperties": false,
-            "required": ["backend"],
+            "required": [
+              "backend"
+            ],
             "properties": {
               "backend": {
                 "type": "object",
                 "additionalProperties": false,
-                "required": ["name", "port", "weight"],
+                "required": [
+                  "name",
+                  "port",
+                  "weight"
+                ],
                 "properties": {
-                  "name": { "$ref": "#/definitions/dnsLabel" },
-                  "port": { "type": "integer", "minimum": 1, "maximum": 65535 },
-                  "weight": { "type": "integer", "minimum": 0, "maximum": 1000000 }
+                  "name": {
+                    "$ref": "#/definitions/dnsLabel"
+                  },
+                  "port": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 65535
+                  },
+                  "weight": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 1000000
+                  }
                 }
               },
               "matches": {
@@ -86,236 +148,40 @@
                 "items": {
                   "type": "object",
                   "additionalProperties": false,
-                  "required": ["path"],
+                  "required": [
+                    "path"
+                  ],
                   "properties": {
                     "path": {
                       "type": "object",
                       "additionalProperties": false,
-                      "required": ["type", "value"],
+                      "required": [
+                        "type",
+                        "value"
+                      ],
                       "properties": {
-                        "type": { "enum": ["Exact", "PathPrefix"] },
-                        "value": { "type": "string", "pattern": "^/" }
+                        "type": {
+                          "enum": [
+                            "Exact",
+                            "PathPrefix"
+                          ]
+                        },
+                        "value": {
+                          "type": "string",
+                          "pattern": "^/"
+                        }
                       }
                     }
                   }
                 }
               },
-              "filters": { "$ref": "#/definitions/routeFilters" },
-              "timeouts": { "$ref": "#/definitions/routeTimeouts" }
-            }
-          }
-        }
-      }
-    },
-    "oidc": {
-      "type": "object",
-      "additionalProperties": false,
-      "properties": {
-        "enabled": { "type": "boolean" },
-        "providerConfigName": { "type": "string", "minLength": 1 },
-        "deletionPolicy": { "enum": ["Orphan", "Delete"] },
-        "issuerURL": { "type": "string" },
-        "redirectURLs": {
-          "type": "array",
-          "uniqueItems": true,
-          "items": {
-            "type": "string",
-            "pattern": "^https://[^/]+/.+"
-          }
-        },
-        "groups": {
-          "type": "array",
-          "uniqueItems": true,
-          "items": {
-            "type": "object",
-            "additionalProperties": false,
-            "required": ["name", "externalName"],
-            "properties": {
-              "name": { "type": "string", "minLength": 1 },
-              "syncWave": { "$ref": "#/definitions/syncWave" },
-              "externalName": { "type": "string", "minLength": 1 },
-              "type": { "enum": ["internal"] },
-              "externalMemberEntityIds": { "type": "boolean" }
-            }
-          }
-        },
-        "assignments": {
-          "oneOf": [
-            { "type": "null" },
-            {
-              "type": "array",
-              "uniqueItems": true,
-              "items": {
-                "type": "object",
-                "additionalProperties": false,
-                "required": ["name"],
-                "properties": {
-                  "name": { "type": "string", "minLength": 1 },
-                  "syncWave": { "$ref": "#/definitions/syncWave" },
-                  "groupRefs": {
-                    "type": "array",
-                    "minItems": 1,
-                    "uniqueItems": true,
-                    "items": { "type": "string", "minLength": 1 }
-                  }
-                }
+              "filters": {
+                "$ref": "#/definitions/routeFilters"
+              },
+              "timeouts": {
+                "$ref": "#/definitions/routeTimeouts"
               }
             }
-          ]
-        },
-        "key": {
-          "type": "object",
-          "additionalProperties": false,
-          "properties": {
-            "name": { "type": "string", "minLength": 1 },
-            "syncWave": { "$ref": "#/definitions/syncWave" },
-            "algorithm": { "enum": ["RS256"] },
-            "allowedClientIds": {
-              "type": "array",
-              "minItems": 1,
-              "uniqueItems": true,
-              "items": { "type": "string", "minLength": 1 }
-            },
-            "rotationPeriod": { "type": "integer", "minimum": 1 },
-            "verificationTtl": { "type": "integer", "minimum": 1 }
-          }
-        },
-        "scopes": {
-          "oneOf": [
-            { "type": "null" },
-            {
-              "type": "array",
-              "minItems": 1,
-              "uniqueItems": true,
-              "items": {
-                "type": "object",
-                "additionalProperties": false,
-                "required": ["name"],
-                "properties": {
-                  "name": { "type": "string", "minLength": 1 },
-                  "syncWave": { "$ref": "#/definitions/syncWave" },
-                  "template": { "type": "string", "minLength": 1 }
-                }
-              }
-            }
-          ]
-        },
-        "client": {
-          "type": "object",
-          "additionalProperties": false,
-          "properties": {
-            "name": { "type": "string", "minLength": 1 },
-            "clientType": { "type": "string", "enum": ["confidential", "public"] },
-            "syncWave": { "$ref": "#/definitions/syncWave" },
-            "key": { "type": "string", "minLength": 1 },
-            "assignments": {
-              "type": "array",
-              "minItems": 1,
-              "uniqueItems": true,
-              "items": { "type": "string", "minLength": 1 }
-            },
-            "idTokenTtl": { "type": "integer", "minimum": 1 },
-            "accessTokenTtl": { "type": "integer", "minimum": 1 },
-            "connectionSecret": {
-              "type": "object",
-              "additionalProperties": false,
-              "required": ["name", "namespace"],
-              "properties": {
-                "name": { "type": "string", "minLength": 1 },
-                "namespace": { "type": "string", "minLength": 1 }
-              }
-            }
-          }
-        },
-        "provider": {
-          "type": "object",
-          "additionalProperties": false,
-          "properties": {
-            "name": { "type": "string", "minLength": 1 },
-            "syncWave": { "$ref": "#/definitions/syncWave" },
-            "clientRefs": {
-              "type": "array",
-              "minItems": 1,
-              "uniqueItems": true,
-              "items": { "type": "string", "minLength": 1 }
-            },
-            "scopeRefs": {
-              "type": "array",
-              "minItems": 1,
-              "uniqueItems": true,
-              "items": { "type": "string", "minLength": 1 }
-            }
-          }
-        }
-      }
-    },
-    "proxy": {
-      "type": "object",
-      "additionalProperties": false,
-      "properties": {
-        "enabled": { "type": "boolean" },
-        "credentials": { "type": "boolean" },
-        "name": {
-          "oneOf": [
-            { "const": "" },
-            { "$ref": "#/definitions/dnsLabel" }
-          ]
-        },
-        "upstream": { "type": "string" },
-        "scope": { "type": "string" },
-        "allowedGroup": { "type": "string", "minLength": 1 },
-        "passBasicAuth": { "type": "boolean" },
-        "ambient": { "type": "boolean" },
-        "podSecurityContext": { "type": "object" },
-        "openbaoBackchannelURL": {
-          "type": ["string", "null"]
-        },
-        "issuerURL": { "type": "string" },
-        "redirectURL": { "type": "string" },
-        "networkPolicy": {
-          "type": "object",
-          "additionalProperties": false,
-          "properties": {
-            "enabled": { "type": "boolean" },
-            "dnsServiceCIDR": { "type": "string" },
-            "upstreamPodSelector": {
-              "type": "object",
-              "additionalProperties": { "type": "string" }
-            },
-            "upstreamPort": {
-              "type": ["integer", "null"],
-              "minimum": 1,
-              "maximum": 65535
-            }
-          },
-          "if": {
-            "properties": { "enabled": { "const": true } },
-            "required": ["enabled"]
-          },
-          "then": {
-            "required": ["upstreamPodSelector", "upstreamPort"],
-            "properties": {
-              "upstreamPodSelector": { "minProperties": 1 },
-              "upstreamPort": { "type": "integer", "minimum": 1, "maximum": 65535 }
-            }
-          }
-        },
-        "provisioner": {
-          "type": "object",
-          "additionalProperties": false,
-          "properties": {
-            "enabled": { "type": "boolean" },
-            "name": {
-              "oneOf": [
-                { "const": "" },
-                { "$ref": "#/definitions/dnsLabel" }
-              ]
-            },
-            "role": { "type": "string" },
-            "client": { "type": "string" },
-            "kvPath": { "type": "string" },
-            "syncWave": { "$ref": "#/definitions/syncWave" },
-            "image": { "type": "string", "minLength": 1 }
           }
         }
       }
@@ -324,41 +190,79 @@
       "type": "object",
       "additionalProperties": false,
       "properties": {
-        "enabled": { "type": "boolean" },
-        "provider": { "type": "string", "minLength": 1 },
-        "gatewayNamespace": { "$ref": "#/definitions/dnsLabel" },
-        "gatewayName": { "$ref": "#/definitions/dnsLabel" },
-        "gatewayPrincipal": { "type": "string", "minLength": 1 },
+        "enabled": {
+          "type": "boolean"
+        },
+        "provider": {
+          "type": "string",
+          "minLength": 1
+        },
+        "gatewayNamespace": {
+          "$ref": "#/definitions/dnsLabel"
+        },
+        "gatewayName": {
+          "$ref": "#/definitions/dnsLabel"
+        },
+        "gatewayPrincipal": {
+          "type": "string",
+          "minLength": 1
+        },
         "syncWave": {
           "oneOf": [
-            { "const": "" },
-            { "$ref": "#/definitions/syncWave" }
+            {
+              "const": ""
+            },
+            {
+              "$ref": "#/definitions/syncWave"
+            }
           ]
         },
         "ingressGuard": {
           "type": "object",
           "additionalProperties": false,
           "properties": {
-            "enabled": { "type": "boolean" },
+            "enabled": {
+              "type": "boolean"
+            },
             "upstreamPodSelector": {
               "type": "object",
-              "additionalProperties": { "type": "string" }
+              "additionalProperties": {
+                "type": "string"
+              }
             },
             "upstreamPort": {
-              "type": ["integer", "null"],
+              "type": [
+                "integer",
+                "null"
+              ],
               "minimum": 1,
               "maximum": 65535
             }
           },
           "if": {
-            "properties": { "enabled": { "const": true } },
-            "required": ["enabled"]
+            "properties": {
+              "enabled": {
+                "const": true
+              }
+            },
+            "required": [
+              "enabled"
+            ]
           },
           "then": {
-            "required": ["upstreamPodSelector", "upstreamPort"],
+            "required": [
+              "upstreamPodSelector",
+              "upstreamPort"
+            ],
             "properties": {
-              "upstreamPodSelector": { "minProperties": 1 },
-              "upstreamPort": { "type": "integer", "minimum": 1, "maximum": 65535 }
+              "upstreamPodSelector": {
+                "minProperties": 1
+              },
+              "upstreamPort": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 65535
+              }
             }
           }
         }
@@ -385,11 +289,18 @@
       "additionalProperties": false,
       "minProperties": 1,
       "properties": {
-        "set": { "$ref": "#/definitions/headers" },
-        "add": { "$ref": "#/definitions/headers" },
+        "set": {
+          "$ref": "#/definitions/headers"
+        },
+        "add": {
+          "$ref": "#/definitions/headers"
+        },
         "remove": {
           "type": "array",
-          "items": { "type": "string", "minLength": 1 }
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
         }
       }
     },
@@ -398,10 +309,18 @@
       "items": {
         "type": "object",
         "additionalProperties": false,
-        "required": ["name", "value"],
+        "required": [
+          "name",
+          "value"
+        ],
         "properties": {
-          "name": { "type": "string", "minLength": 1 },
-          "value": { "type": "string" }
+          "name": {
+            "type": "string",
+            "minLength": 1
+          },
+          "value": {
+            "type": "string"
+          }
         }
       }
     },
@@ -410,53 +329,141 @@
       "items": {
         "type": "object",
         "additionalProperties": false,
-        "required": ["type"],
+        "required": [
+          "type"
+        ],
         "properties": {
-          "type": { "enum": ["RequestHeaderModifier", "ResponseHeaderModifier", "CORS"] },
-          "requestHeaderModifier": { "$ref": "#/definitions/headerModifier" },
-          "responseHeaderModifier": { "$ref": "#/definitions/headerModifier" },
+          "type": {
+            "enum": [
+              "RequestHeaderModifier",
+              "ResponseHeaderModifier",
+              "CORS"
+            ]
+          },
+          "requestHeaderModifier": {
+            "$ref": "#/definitions/headerModifier"
+          },
+          "responseHeaderModifier": {
+            "$ref": "#/definitions/headerModifier"
+          },
           "cors": {
             "type": "object",
             "additionalProperties": false,
-            "required": ["allowOrigins"],
+            "required": [
+              "allowOrigins"
+            ],
             "properties": {
               "allowOrigins": {
                 "type": "array",
                 "minItems": 1,
-                "items": { "type": "string", "minLength": 1 }
+                "items": {
+                  "type": "string",
+                  "minLength": 1
+                }
               },
               "allowMethods": {
                 "type": "array",
-                "items": { "type": "string", "minLength": 1 }
+                "items": {
+                  "type": "string",
+                  "minLength": 1
+                }
               },
               "allowHeaders": {
                 "type": "array",
-                "items": { "type": "string", "minLength": 1 }
+                "items": {
+                  "type": "string",
+                  "minLength": 1
+                }
               },
               "exposeHeaders": {
                 "type": "array",
-                "items": { "type": "string", "minLength": 1 }
+                "items": {
+                  "type": "string",
+                  "minLength": 1
+                }
               },
-              "allowCredentials": { "type": "boolean" },
-              "maxAge": { "type": "integer", "minimum": 0 }
+              "allowCredentials": {
+                "type": "boolean"
+              },
+              "maxAge": {
+                "type": "integer",
+                "minimum": 0
+              }
             }
           }
         },
         "oneOf": [
           {
-            "properties": { "type": { "const": "RequestHeaderModifier" } },
-            "required": ["requestHeaderModifier"],
-            "not": { "anyOf": [{ "required": ["responseHeaderModifier"] }, { "required": ["cors"] }] }
+            "properties": {
+              "type": {
+                "const": "RequestHeaderModifier"
+              }
+            },
+            "required": [
+              "requestHeaderModifier"
+            ],
+            "not": {
+              "anyOf": [
+                {
+                  "required": [
+                    "responseHeaderModifier"
+                  ]
+                },
+                {
+                  "required": [
+                    "cors"
+                  ]
+                }
+              ]
+            }
           },
           {
-            "properties": { "type": { "const": "ResponseHeaderModifier" } },
-            "required": ["responseHeaderModifier"],
-            "not": { "anyOf": [{ "required": ["requestHeaderModifier"] }, { "required": ["cors"] }] }
+            "properties": {
+              "type": {
+                "const": "ResponseHeaderModifier"
+              }
+            },
+            "required": [
+              "responseHeaderModifier"
+            ],
+            "not": {
+              "anyOf": [
+                {
+                  "required": [
+                    "requestHeaderModifier"
+                  ]
+                },
+                {
+                  "required": [
+                    "cors"
+                  ]
+                }
+              ]
+            }
           },
           {
-            "properties": { "type": { "const": "CORS" } },
-            "required": ["cors"],
-            "not": { "anyOf": [{ "required": ["requestHeaderModifier"] }, { "required": ["responseHeaderModifier"] }] }
+            "properties": {
+              "type": {
+                "const": "CORS"
+              }
+            },
+            "required": [
+              "cors"
+            ],
+            "not": {
+              "anyOf": [
+                {
+                  "required": [
+                    "requestHeaderModifier"
+                  ]
+                },
+                {
+                  "required": [
+                    "responseHeaderModifier"
+                  ]
+                }
+              ]
+            }
           }
         ]
       }
@@ -465,8 +472,12 @@
       "type": "object",
       "additionalProperties": false,
       "properties": {
-        "request": { "$ref": "#/definitions/duration" },
-        "backendRequest": { "$ref": "#/definitions/duration" }
+        "request": {
+          "$ref": "#/definitions/duration"
+        },
+        "backendRequest": {
+          "$ref": "#/definitions/duration"
+        }
       }
     }
   }

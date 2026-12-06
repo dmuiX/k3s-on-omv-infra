@@ -16,11 +16,7 @@
   {{- if empty $rules -}}
     {{- $backendName := $route.backend.name -}}
     {{- if empty $backendName -}}
-      {{- if .Values.proxy.enabled -}}
-        {{- $backendName = include "web-access.proxyName" . -}}
-      {{- else -}}
-        {{- fail "route.backend.name is required when route.enabled is true and proxy.enabled is false" -}}
-      {{- end -}}
+      {{- fail "route.backend.name is required when route.enabled is true" -}}
     {{- end -}}
 
     {{- $defaultRule := dict

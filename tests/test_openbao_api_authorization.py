@@ -56,15 +56,14 @@ class OpenBaoAPIAuthorizationTest(unittest.TestCase):
             "cluster.local/ns/vault-secrets-operator/"
             "sa/vault-secrets-operator-controller-manager",
             "cluster.local/ns/crossplane-system/sa/provider-vault",
-            "cluster.local/ns/longhorn/sa/longhorn-oidc-proxy",
-            "cluster.local/ns/opencost/sa/opencost-oidc-proxy",
-            "cluster.local/ns/project-bot/sa/project-bot-oidc-proxy",
             "cluster.local/ns/radar/sa/radar-auth-provisioner",
-            "cluster.local/ns/opencost/sa/opencost-oidc-provisioner",
-            "cluster.local/ns/project-bot/sa/project-bot-oidc-provisioner",
             "cluster.local/ns/audiobookshelf/sa/audiobookshelf-configurator",
+            "cluster.local/ns/authelia/sa/authelia-credentials-provisioner",
         ):
             self.assertIn(required, allowed)
+        self.assertFalse(
+            any("oidc-proxy" in p or "oidc-provisioner" in p for p in allowed)
+        )
 
         # Every infra-authored provisioner Job and snapshot CronJob calling 8200
         # must be present in notPrincipals so rollouts cannot lock themselves out.

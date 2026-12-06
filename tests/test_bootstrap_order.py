@@ -105,7 +105,7 @@ class BootstrapOrderTest(unittest.TestCase):
         self.assertEqual(chart_allowlist, [])
         self.assertEqual(len(policy_allowlist), len(set(policy_allowlist)))
         self.assertNotIn('*', policy_allowlist)
-        self.assertEqual(len(policy_allowlist), 18)
+        self.assertEqual(len(policy_allowlist), 10)
         self.assertFalse((ROOT / '02-controllers/crossplane/resources/activation-policy.yaml').exists())
 
         provider_documents = list(yaml.safe_load_all(
@@ -161,10 +161,7 @@ class BootstrapOrderTest(unittest.TestCase):
         self.assertEqual([s.get('path') for s in core], ['06-platform/openbao-config/resources'])
         docs = [d for p in (ROOT / core[0]['path']).glob('*.yaml')
                 for d in yaml.safe_load_all(p.read_text()) if d]
-        self.assertEqual({d['kind'] for d in docs}, {'Mount', 'Backend', 'OidcScope'})
-        profile = next(d for d in docs if d['kind'] == 'OidcScope')
-        self.assertEqual(profile['metadata']['name'], 'oidc-profile')
-        self.assertEqual(profile['spec']['forProvider']['name'], 'profile')
+        self.assertEqual({d['kind'] for d in docs}, {'Mount'})
         app = apps['longhorn-config']
         sources = [s.get('path') for s in app['spec']['sources']]
         self.assertIn('06-platform/longhorn-config/resources', sources)
