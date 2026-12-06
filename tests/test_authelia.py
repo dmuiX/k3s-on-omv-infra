@@ -196,9 +196,7 @@ class AutheliaAndExtAuthzContractsTest(unittest.TestCase):
         exec(compile(helper_src, "openbao_secrets_helper.py", "exec"), ns)
         written: dict[str, dict[str, str]] = {}
 
-        def fake_ensure(
-            _token: str, path: str, factory: Any, validator: Any
-        ) -> None:
+        def fake_ensure(_token: str, path: str, factory: Any, validator: Any) -> None:
             data = factory()
             validator(data)
             written[path] = data
