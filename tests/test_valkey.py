@@ -70,6 +70,7 @@ class ValkeyContractsTest(unittest.TestCase):
         self.assertIn("user default off", acl_template)
         self.assertIn("user health on nopass +ping", acl_template)
         self.assertIn("authelia_password", acl_template)
+        self.assertIn("-@dangerous", acl_template)
 
     def test_network_and_ambient_authorization_restrict_port_6379(self) -> None:
         netpols = load_docs(VALKEY_DIR / "resources/network-policy.yaml")
