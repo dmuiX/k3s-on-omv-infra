@@ -1,0 +1,116 @@
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: openbao-oidc-vso
+  namespace: openbao
+  annotations:
+    argocd.argoproj.io/sync-wave: '-2'
+automountServiceAccountToken: false
+---
+apiVersion: vault.vault.upbound.io/v1alpha1
+kind: Policy
+metadata:
+  name: openbao-oidc-vso-read
+  annotations:
+    argocd.argoproj.io/sync-wave: '-2'
+spec:
+  deletionPolicy: Delete
+  forProvider:
+    name: openbao-oidc-vso-read
+    policy: |
+      path "kv/data/authelia/oidc-clients/openbao" { capabilities = ["read"] }
+  providerConfigRef:
+    name: openbao
+---
+apiVersion: kubernetes.vault.upbound.io/v1alpha1
+kind: AuthBackendRole
+metadata:
+  name: openbao-oidc-vso
+  annotations:
+    argocd.argoproj.io/sync-wave: '-2'
+spec:
+  deletionPolicy: Delete
+  forProvider:
+    backend: kubernetes
+    roleName: openbao-oidc-vso
+    boundServiceAccountNames:
+    - openbao-oidc-vso
+    boundServiceAccountNamespaces:
+    - openbao
+    tokenPolicies:
+    - openbao-oidc-vso-read
+    tokenTtl: 600
+    tokenMaxTtl: 600
+  providerConfigRef:
+    name: openbao
+---
+apiVersion: secrets.hashicorp.com/v1beta1
+kind: VaultAuth
+metadata:
+  name: openbao-oidc-vso
+  namespace: openbao
+  annotations:
+    argocd.argoproj.io/sync-wave: '-1'
+spec:
+  vaultConnectionRef: vault-secrets-operator/default
+  method: kubernetes
+  mount: kubernetes
+  kubernetes:
+    role: openbao-oidc-vso
+    serviceAccount: openbao-oidc-vso
+    tokenExpirationSeconds: 600
+---
+apiVersion: secrets.hashicorp.com/v1beta1
+kind: VaultStaticSecret
+metadata:
+  name: openbao-oidc-client
+  namespace: openbao
+  annotations:
+    argocd.argoproj.io/sync-wave: '-1'
+spec:
+  type: kv-v2
+  mount: kv
+  path: authelia/oidc-clients/openbao
+  refreshAfter: 1h
+  vaultAuthRef: openbao-oidc-vso
+  destination:
+    name: openbao-oidc-client
+    create: true
+    transformation:
+      excludeRaw: true
+      transformationRefs:
+      - name: required-openbao-value
+        namespace: vault-secrets-operator
+      templates:
+        client_id:
+          text: |-
+            {{- template "requiredValue" (dict "key" "client_id" "value" (get .Secrets "client_id")) -}}
+        client_secret:
+          text: |-
+            {{- template "requiredValue" (dict "key" "client_secret" "value" (get .Secrets "client_secret")) -}}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-openbao-oidc-gateway-egress
+  namespace: openbao
+  annotations:
+    argocd.argoproj.io/sync-wave: '-1'
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: openbao
+      app.kubernetes.io/instance: openbao
+      component: server
+  policyTypes:
+  - Egress
+  egress:
+  - to:
+    - namespaceSelector:
+        matchLabels:
+          kubernetes.io/metadata.name: istio-gateway
+    ports:
+    - protocol: TCP
+      port: 9443
+    - protocol: TCP
+      port: 15008

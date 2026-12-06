@@ -1,0 +1,92 @@
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: argocd-vso
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: '-2'
+automountServiceAccountToken: false
+---
+apiVersion: vault.vault.upbound.io/v1alpha1
+kind: Policy
+metadata:
+  name: argocd-vso-read
+  annotations:
+    argocd.argoproj.io/sync-wave: '-2'
+spec:
+  deletionPolicy: Delete
+  forProvider:
+    name: argocd-vso-read
+    policy: |
+      path "kv/data/authelia/oidc-clients/argocd" { capabilities = ["read"] }
+  providerConfigRef:
+    name: openbao
+---
+apiVersion: kubernetes.vault.upbound.io/v1alpha1
+kind: AuthBackendRole
+metadata:
+  name: argocd-vso
+  annotations:
+    argocd.argoproj.io/sync-wave: '-2'
+spec:
+  deletionPolicy: Delete
+  forProvider:
+    backend: kubernetes
+    roleName: argocd-vso
+    boundServiceAccountNames:
+    - argocd-vso
+    boundServiceAccountNamespaces:
+    - argocd
+    tokenPolicies:
+    - argocd-vso-read
+    tokenTtl: 600
+    tokenMaxTtl: 600
+  providerConfigRef:
+    name: openbao
+---
+apiVersion: secrets.hashicorp.com/v1beta1
+kind: VaultAuth
+metadata:
+  name: argocd-vso
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: '-1'
+spec:
+  vaultConnectionRef: vault-secrets-operator/default
+  method: kubernetes
+  mount: kubernetes
+  kubernetes:
+    role: argocd-vso
+    serviceAccount: argocd-vso
+    tokenExpirationSeconds: 600
+---
+apiVersion: secrets.hashicorp.com/v1beta1
+kind: VaultStaticSecret
+metadata:
+  name: argocd-oidc
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: '-1'
+spec:
+  type: kv-v2
+  mount: kv
+  path: authelia/oidc-clients/argocd
+  refreshAfter: 1h
+  vaultAuthRef: argocd-vso
+  destination:
+    name: argocd-oidc
+    create: true
+    labels:
+      app.kubernetes.io/part-of: argocd
+    transformation:
+      excludeRaw: true
+      transformationRefs:
+      - name: required-openbao-value
+        namespace: vault-secrets-operator
+      templates:
+        client_id:
+          text: |-
+            {{- template "requiredValue" (dict "key" "client_id" "value" (get .Secrets "client_id")) -}}
+        client_secret:
+          text: |-
+            {{- template "requiredValue" (dict "key" "client_secret" "value" (get .Secrets "client_secret")) -}}

@@ -54,7 +54,6 @@ spec:
                 - gcp.vault.upbound.io
                 - generic.vault.upbound.io
                 - github.vault.upbound.io
-                - jwt.vault.upbound.io
                 - kmip.vault.upbound.io
                 - ldap.vault.upbound.io
                 - managed.vault.upbound.io
@@ -137,6 +136,7 @@ spec:
               p, role:radar, applications, get, */*, allow
               p, role:radar, projects, get, *, allow
               g, radar, role:radar
+              g, platform:admin, role:admin
           params:
             server.insecure: 'false'
         controller:

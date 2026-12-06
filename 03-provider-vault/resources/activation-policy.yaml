@@ -25,3 +25,5 @@ spec:
   - groups.identity.vault.upbound.io
   - oidcroles.identity.vault.upbound.io
   - oidcassignments.identity.vault.upbound.io
+  - authbackends.jwt.vault.upbound.io
+  - authbackendroles.jwt.vault.upbound.io
