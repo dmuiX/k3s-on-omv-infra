@@ -30,11 +30,6 @@ spec:
             port: 80
         extAuthz:
           enabled: true
-          ingressGuard:
-            enabled: true
-            upstreamPodSelector:
-              app: longhorn-ui
-            upstreamPort: 8000
   - repoURL: https://github.com/dmuiX/k3s-on-omv-live.git
     targetRevision: main
     ref: live
