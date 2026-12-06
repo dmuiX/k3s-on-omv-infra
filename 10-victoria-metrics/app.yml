@@ -274,7 +274,7 @@ spec:
             key: password
           credentials:
             enabled: true
-            kvPath: monitoring/victoria-metrics-restic-password
+            kvPath: victoria-metrics/restic-password
             provisioner:
               enabled: true
         source:
