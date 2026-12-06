@@ -11,7 +11,7 @@ class MeshRenderTest < Minitest::Test
   INFRA = Pathname(__dir__).parent
 
   def render(chart, release, namespace)
-    application = YAML.load_file(INFRA / "01-bootstrap/istio/app.yml")
+    application = YAML.load_file(INFRA / "00-foundation/istio/app.yml")
     source = application.fetch("spec").fetch("sources").find { |item| item["chart"] == chart }
     version = source.fetch("targetRevision")
     path = if ENV["CHART_CACHE_DIR"]

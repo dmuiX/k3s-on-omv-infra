@@ -9,7 +9,7 @@ import yaml
 from workload_contracts import Repository
 
 ROOT = Path(__file__).resolve().parents[1]
-APP = ROOT / "01-bootstrap/metrics-server/app.yml"
+APP = ROOT / "00-foundation/metrics-server/app.yml"
 
 
 class MetricsServerTest(unittest.TestCase):

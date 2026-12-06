@@ -59,7 +59,7 @@ class AutheliaAndExtAuthzContractsTest(unittest.TestCase):
         self.assertIn("exec", container["livenessProbe"])
 
     def test_istio_extension_provider_and_gateway_hardening_filter(self) -> None:
-        istio_app = yaml.safe_load((ROOT / "01-bootstrap/istio/app.yml").read_text())
+        istio_app = yaml.safe_load((ROOT / "00-foundation/istio/app.yml").read_text())
         istiod = next(
             s for s in istio_app["spec"]["sources"] if s.get("chart") == "istiod"
         )
@@ -83,7 +83,7 @@ class AutheliaAndExtAuthzContractsTest(unittest.TestCase):
         self.assertIn("location", http_cfg["headersToDownstreamOnDeny"])
 
         (envoy_filter,) = load_docs(
-            ROOT / "01-bootstrap/istio-gateway/resources/ext-authz-hardening.yaml"
+            ROOT / "00-foundation/istio-gateway/resources/ext-authz-hardening.yaml"
         )
         self.assertEqual(envoy_filter["kind"], "EnvoyFilter")
         self.assertEqual(envoy_filter["metadata"]["namespace"], "istio-gateway")

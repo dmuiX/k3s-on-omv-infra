@@ -13,7 +13,7 @@ spec:
   sources:
     - repoURL: https://github.com/dmuiX/k3s-on-omv-infra.git
       targetRevision: main
-      path: 01-bootstrap/istio-gateway/resources
+      path: 00-foundation/istio-gateway/resources
     - repoURL: https://github.com/dmuiX/k3s-on-omv-live.git
       targetRevision: main
       path: infra/istio-ambient

@@ -45,7 +45,7 @@
     {
       description: 'Skip tagless digest-only Istio images (updated alongside Istio Helm charts)',
       matchFileNames: [
-        '01-bootstrap/istio/app.yml',
+        '00-foundation/istio/app.yml',
       ],
       matchDatasources: [
         'docker',
