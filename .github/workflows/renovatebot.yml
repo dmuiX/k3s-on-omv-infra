@@ -40,7 +40,7 @@ jobs:
           permission-pull-requests: write
           permission-issues: write
           permission-checks: read
-          permission-statuses: read
+          permission-statuses: write
 
       - name: Self-hosted Renovate
         id: renovate
