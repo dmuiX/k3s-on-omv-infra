@@ -31,9 +31,9 @@ resources:
 - 06-platform/job-retry-cleanup/app.yml
 - 07-k3s-postgres/app.yml
 - 08-backup-validation/app.yml
+- 08-valkey/app.yml
+- 09-authelia/app.yml
 - 10-victoria-metrics/app.yml
 - 11-victoria-logs/app.yml
 - 12-victoria-logs-collector/app.yml
 - 13-grafana/app.yml
-- 14-valkey/app.yml
-- 15-authelia/app.yml

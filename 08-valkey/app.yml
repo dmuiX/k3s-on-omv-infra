@@ -4,7 +4,7 @@ metadata:
   name: valkey
   namespace: argocd
   annotations:
-    argocd.argoproj.io/sync-wave: '14'
+    argocd.argoproj.io/sync-wave: '8'
 spec:
   project: default
   destination:
@@ -13,7 +13,7 @@ spec:
   sources:
   - repoURL: https://github.com/dmuiX/k3s-on-omv-infra.git
     targetRevision: main
-    path: 14-valkey/resources
+    path: 08-valkey/resources
   - repoURL: https://github.com/dmuiX/k3s-on-omv-infra.git
     targetRevision: main
     path: charts/openbao-secrets-helper

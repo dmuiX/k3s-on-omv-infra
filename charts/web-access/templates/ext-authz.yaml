@@ -9,6 +9,9 @@
   {{- if .Values.proxy.enabled -}}
     {{- fail "extAuthz.enabled and proxy.enabled are mutually exclusive" -}}
   {{- end -}}
+  {{- if not $route.enabled -}}
+    {{- fail "route.enabled must be true when extAuthz.enabled is true" -}}
+  {{- end -}}
   {{- if empty $route.hostnames -}}
     {{- fail "route.hostnames must be non-empty when extAuthz.enabled is true" -}}
   {{- end -}}
@@ -20,7 +23,7 @@
 apiVersion: security.istio.io/v1
 kind: AuthorizationPolicy
 metadata:
-  name: {{ printf "%s-ext-authz" $appName | quote }}
+  name: {{ printf "%s-%s-ext-authz" $appNamespace $appName | quote }}
   namespace: {{ $extAuthz.gatewayNamespace | quote }}
   {{- if $extAuthz.syncWave }}
   annotations:
@@ -38,7 +41,13 @@ spec:
     - to:
         - operation:
             hosts:
-              {{- toYaml $route.hostnames | nindent 14 }}
+              {{- range $host := $route.hostnames }}
+                {{- if hasPrefix "*." $host -}}
+                  {{- fail (printf "wildcard route.hostnames entry %q cannot be combined with extAuthz.enabled" $host) -}}
+                {{- end }}
+              - {{ $host | quote }}
+              - {{ printf "%s:*" $host | quote }}
+              {{- end }}
 {{/* --- 3. Optional app-side ingress guard (NetworkPolicy + Ambient DENY) --- */}}
 {{- if $ingressGuard.enabled }}
   {{- if empty $ingressGuard.upstreamPodSelector -}}
@@ -46,7 +55,8 @@ spec:
   {{- end -}}
   {{- if empty $ingressGuard.upstreamPort -}}
     {{- fail "extAuthz.ingressGuard.upstreamPort is required when extAuthz.ingressGuard.enabled is true" -}}
-  {{- end }}
+  {{- end -}}
+  {{- $_ := required "extAuthz.gatewayPrincipal is required when extAuthz.ingressGuard.enabled is true" $extAuthz.gatewayPrincipal }}
 ---
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy

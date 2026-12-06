@@ -28,6 +28,7 @@ class PostgresAPINetwork(unittest.TestCase):
         peers = policy['spec']['ingress'][1]['from'][0]['namespaceSelector'][
             'matchExpressions'
         ][0]['values']
+        peers.remove('authelia')
         peers[peers.index('cloudnative-pg-restore-test')] = 'backup-validation'
         peers.insert(1, 'kube-prometheus-stack')
         policy['spec']['egress'].append({'ports': [
