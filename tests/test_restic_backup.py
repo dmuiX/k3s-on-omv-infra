@@ -1,4 +1,4 @@
-"""Behavioral and contract tests for charts/restic-backup and Prometheus cutover."""
+"""Behavioral and contract tests for charts/restic-backup."""
 
 from __future__ import annotations
 
@@ -10,7 +10,6 @@ import os
 from pathlib import Path
 import shutil
 import signal
-import socket
 import subprocess
 import tempfile
 import threading
@@ -29,90 +28,6 @@ RESTIC_PIN = (
     "docker.io/restic/restic:0.20.0@sha256:"
     "93999df80d4ac6cb148e82d2ef1fe6a81996f17ff535e772723538211b31555a"
 )
-PROMETHEUS_PIN = (
-    "quay.io/prometheus/prometheus:v3.16.0@sha256:"
-    "9332054523223e2ddc18d8101799d54a4a8d823b030c53216f063a6c117773cd"
-)
-
-
-def prometheus_values() -> dict[str, Any]:
-    return {
-        "name": "prometheus-tsdb-backup",
-        "namespace": "kube-prometheus-stack",
-        "schedule": "15 3 * * *",
-        "timeZone": "Europe/Berlin",
-        "suspend": False,
-        "activeDeadlineSeconds": 3600,
-        "backoffLimit": 2,
-        "repository": {
-            "type": "local",
-            "host": "prometheus-replica-0",
-            "local": {"claimName": "prometheus-tsdb-backup-repository"},
-            "passwordSecret": {
-                "name": "prometheus-tsdb-backup-password",
-                "key": "password",
-            },
-            "credentials": {
-                "enabled": True,
-                "kvPath": "monitoring/prometheus-tsdb-restic-password",
-                "provisioner": {"enabled": True},
-            },
-        },
-        "source": {
-            "mode": "prometheus-tsdb",
-            "claimName": (
-                "prometheus-kube-prometheus-stack-prometheus-db-"
-                "prometheus-kube-prometheus-stack-prometheus-0"
-            ),
-            "subPath": "prometheus-db",
-            "mountPath": "/prometheus",
-            "readOnly": False,
-            "targetPodLabels": {
-                "statefulset.kubernetes.io/pod-name": (
-                    "prometheus-kube-prometheus-stack-prometheus-0"
-                )
-            },
-            "prometheus": {
-                "adminUrl": (
-                    "http://prometheus-kube-prometheus-stack-prometheus-0."
-                    "prometheus-operated.kube-prometheus-stack.svc:9090"
-                ),
-            },
-        },
-        "restoreTest": {
-            "scratch": {
-                "type": "ephemeralPvc",
-                "storageClassName": "longhorn-single-node-delete",
-                "size": "48Gi",
-            },
-            "verify": {
-                "mode": "prometheus-tsdb",
-                "prometheusTsdb": {
-                    "minBlocks": 1,
-                    "query": "up",
-                    "minQueryResults": 1,
-                },
-            },
-        },
-        "retention": {
-            "pendingTag": "restic-backup-pending",
-            "tags": ["prometheus-tsdb", "prometheus-replica-0"],
-            "pruneEnabled": True,
-            "keepDaily": 7,
-            "keepWeekly": 4,
-        },
-        "pod": {
-            "nodeSelector": {"monitoring": "true"},
-            "securityContext": {
-                "runAsNonRoot": True,
-                "runAsUser": 1000,
-                "runAsGroup": 2000,
-                "fsGroup": 2000,
-                "supplementalGroups": [1000],
-            },
-        },
-        "networkPolicy": {"enabled": True, "ambient": True, "prometheusPort": 9090},
-    }
 
 
 def direct_values() -> dict[str, Any]:
@@ -245,7 +160,6 @@ class ResticBackupChartContractTest(unittest.TestCase):
             }
 
         for label, values in (
-            ("prometheus-tsdb", prometheus_values()),
             ("direct-files", direct_values()),
             ("direct-credentials", direct_creds),
             ("victoria-metrics", victoria_values("victoria-metrics")),
@@ -287,11 +201,6 @@ class ResticBackupChartContractTest(unittest.TestCase):
                             self.assertEqual(sc.returncode, 0, sc.stdout + sc.stderr)
 
     def test_invalid_values_fail_closed(self) -> None:
-        def mutate_prom(fn: Callable[[dict[str, Any]], Any]) -> dict[str, Any]:
-            cfg = prometheus_values()
-            fn(cfg)
-            return cfg
-
         def mutate_direct(fn: Callable[[dict[str, Any]], Any]) -> dict[str, Any]:
             cfg = direct_values()
             fn(cfg)
@@ -306,13 +215,20 @@ class ResticBackupChartContractTest(unittest.TestCase):
                 "sha256",
             ),
             (
-                "unpinned prometheus image",
-                mutate_prom(
-                    lambda c: c.update(
-                        {"images": {"restic": RESTIC_PIN, "prometheus": "prom:latest"}}
+                "retired prometheus-tsdb source mode",
+                mutate_direct(
+                    lambda c: c["source"].update({"mode": "prometheus-tsdb"})
+                ),
+                "source.mode",
+            ),
+            (
+                "retired prometheus-tsdb verify mode",
+                mutate_direct(
+                    lambda c: c["restoreTest"]["verify"].update(
+                        {"mode": "prometheus-tsdb"}
                     )
                 ),
-                "sha256",
+                "restoreTest.verify.mode",
             ),
             (
                 "unsupported repository type",
@@ -322,16 +238,6 @@ class ResticBackupChartContractTest(unittest.TestCase):
             (
                 "direct with readOnly=false",
                 mutate_direct(lambda c: c["source"].update({"readOnly": False})),
-                "readOnly",
-            ),
-            (
-                "prometheus without targetPodLabels",
-                mutate_prom(lambda c: c["source"].update({"targetPodLabels": {}})),
-                "targetPodLabels",
-            ),
-            (
-                "prometheus with readOnly source",
-                mutate_prom(lambda c: c["source"].update({"readOnly": True})),
                 "readOnly",
             ),
             (
@@ -445,103 +351,6 @@ class ResticBackupChartContractTest(unittest.TestCase):
                 res = render_chart(values)
                 self.assertNotEqual(res.returncode, 0, f"{case_name} should fail")
                 self.assertIn(expected_error, res.stderr)
-
-    def test_prometheus_render_security_placement_and_authorization(self) -> None:
-        docs = render_docs(prometheus_values())
-        by_key = {(d["kind"], d["metadata"]["name"]): d for d in docs}
-
-        cron = by_key["CronJob", "prometheus-tsdb-backup"]
-        self.assertIs(cron["spec"]["suspend"], False)
-        self.assertEqual(cron["spec"]["concurrencyPolicy"], "Forbid")
-        self.assertEqual(cron["spec"]["timeZone"], "Europe/Berlin")
-        self.assertEqual(cron["spec"]["failedJobsHistoryLimit"], 3)
-
-        job_spec = cron["spec"]["jobTemplate"]["spec"]
-        self.assertEqual(job_spec["backoffLimit"], 2)
-        pod = job_spec["template"]["spec"]
-        self.assertEqual(pod["restartPolicy"], "Never")
-        self.assertIs(pod["automountServiceAccountToken"], False)
-        self.assertIs(pod["enableServiceLinks"], False)
-        self.assertEqual(pod["serviceAccountName"], "prometheus-tsdb-backup")
-        self.assertEqual(pod["nodeSelector"], {"monitoring": "true"})
-
-        terms = pod["affinity"]["podAffinity"][
-            "requiredDuringSchedulingIgnoredDuringExecution"
-        ]
-        self.assertEqual(
-            terms,
-            [
-                {
-                    "labelSelector": {
-                        "matchLabels": {
-                            "statefulset.kubernetes.io/pod-name": (
-                                "prometheus-kube-prometheus-stack-prometheus-0"
-                            )
-                        }
-                    },
-                    "topologyKey": "kubernetes.io/hostname",
-                }
-            ],
-        )
-
-        init_containers = pod["initContainers"]
-        main_containers = pod["containers"]
-        self.assertEqual(
-            [c["name"] for c in init_containers], ["backup-and-restore", "verify"]
-        )
-        self.assertEqual([c["name"] for c in main_containers], ["promote-and-prune"])
-
-        for container in init_containers + main_containers:
-            self.assertRegex(container["image"], r"@sha256:[0-9a-f]{64}$")
-            self.assertNotIn("envFrom", container)
-            self.assertEqual(
-                container["terminationMessagePolicy"], "FallbackToLogsOnError"
-            )
-            sc = container["securityContext"]
-            self.assertIs(sc["readOnlyRootFilesystem"], True)
-            self.assertIs(sc["allowPrivilegeEscalation"], False)
-            self.assertEqual(sc["capabilities"]["drop"], ["ALL"])
-            pod_name_env = next(e for e in container["env"] if e["name"] == "POD_NAME")
-            self.assertEqual(
-                pod_name_env["valueFrom"],
-                {"fieldRef": {"fieldPath": "metadata.name"}},
-            )
-
-        # Verifier container has zero secret/repository/source access.
-        verifier = init_containers[1]
-        for env_entry in verifier.get("env", []):
-            value_from = env_entry.get("valueFrom", {})
-            self.assertNotIn("secretKeyRef", value_from)
-            self.assertNotIn("configMapKeyRef", value_from)
-        self.assertEqual(
-            {m["name"] for m in verifier["volumeMounts"]}, {"scratch", "scripts"}
-        )
-        self.assertEqual(verifier["image"], PROMETHEUS_PIN)
-        tools_lock = json.loads(CI_DEPS.read_text(encoding="utf-8"))["tools"]
-        self.assertEqual(
-            init_containers[0]["image"].split("@")[0],
-            f"docker.io/restic/restic:{tools_lock['restic']['version']}",
-        )
-        verifier_tag = verifier["image"].split("@")[0]
-        for tool_name in ("prometheus", "promtool"):
-            self.assertEqual(
-                verifier_tag,
-                f"quay.io/prometheus/prometheus:{tools_lock[tool_name]['version']}",
-            )
-
-        # Promote container enables scoped retention pruning after acceptance.
-        promote_env = {e["name"]: e.get("value") for e in main_containers[0]["env"]}
-        self.assertEqual(promote_env["PRUNE_ENABLED"], "true")
-        self.assertEqual(
-            promote_env["PROMOTE_TAGS"], "prometheus-tsdb,prometheus-replica-0"
-        )
-        self.assertEqual(promote_env["GOGC"], "20")
-
-        # Chart-managed per-app VSO credentials and create-once password provisioner.
-        self.assertIn(("VaultStaticSecret", "prometheus-tsdb-backup-password"), by_key)
-        self.assertIn(("VaultAuth", "prometheus-tsdb-backup-vso"), by_key)
-        self.assertIn(("Policy", "prometheus-tsdb-backup-vso-read"), by_key)
-        self.assertIn(("Job", "prometheus-tsdb-backup-password-provisioner"), by_key)
 
     def test_credentials_and_provisioner_rendering_and_execution(self) -> None:
         # 1. Opt-in disabled by default: no OpenBao/VSO/provisioner objects rendered.
@@ -1247,7 +1056,7 @@ class ResticBackupBehaviorTest(unittest.TestCase):
 
     def test_mixed_retention_legacy_tar_and_directory_snapshots(self) -> None:
         self.run_restic("init")
-        scripts = self.write_rendered_scripts(prometheus_values())
+        scripts = self.write_rendered_scripts(direct_values())
         now = dt.datetime.now(dt.timezone.utc).replace(microsecond=0)
 
         # Seed 4 legacy K8up Tar-stream snapshots across distinct days (days -10..-7).
@@ -1387,319 +1196,6 @@ class ResticBackupBehaviorTest(unittest.TestCase):
         unrelated_kept = [s for s in snaps if s.get("hostname") == "other-workload"]
         self.assertEqual(len(unrelated_kept), 1)
         self.run_restic("check")
-
-    def test_prometheus_tsdb_e2e_verify_and_stale_snapshot_cleanup(self) -> None:
-        promtool = pinned_tool(self, "promtool")
-        prometheus = pinned_tool(self, "prometheus")
-        self.run_restic("init")
-        scripts = self.write_rendered_scripts(prometheus_values())
-
-        prom_root = self.root / "prometheus"
-        snapshots_dir = prom_root / "snapshots"
-        owned_dir = snapshots_dir / ".restic-backup-owned"
-        owned_dir.mkdir(parents=True)
-
-        # Seed owned stale (>15m), owned recent (<15m), and unknown manual dirs.
-        stale_name = "20260101T000000Z-stale001"
-        recent_name = "20260101T010000Z-recent01"
-        manual_name = "20260101T000000Z-manual01"
-        for name in (stale_name, recent_name, manual_name):
-            (snapshots_dir / name).mkdir()
-            (snapshots_dir / name / "marker").write_text(name, encoding="utf-8")
-        stale_marker = owned_dir / stale_name
-        recent_marker = owned_dir / recent_name
-        stale_marker.write_text("", encoding="utf-8")
-        recent_marker.write_text("", encoding="utf-8")
-        old_mtime = time.time() - 30 * 60
-        os.utime(stale_marker, (old_mtime, old_mtime))
-        os.utime(snapshots_dir / stale_name, (old_mtime, old_mtime))
-        os.utime(snapshots_dir / manual_name, (old_mtime, old_mtime))
-
-        created_snapshots: list[str] = []
-        sample_state: dict[str, Any] = {"value": "1", "counter": 0}
-
-        class SnapshotHandler(BaseHTTPRequestHandler):
-            def do_POST(self) -> None:  # noqa: N802
-                if self.path != "/api/v1/admin/tsdb/snapshot?skip_head=false":
-                    self.send_response(404)
-                    self.end_headers()
-                    return
-                sample_state["counter"] = int(sample_state["counter"]) + 1
-                idx = sample_state["counter"]
-                snap_name = f"20261203T03150{idx}Z-abcdef0{idx}"
-                snap_dir = snapshots_dir / snap_name
-                sample_ts = int(time.time()) - 3600
-                om = prom_root / f"samples-{idx}.om"
-                om.write_text(
-                    f'kube_node_info{{node="node-a"}} {sample_state["value"]} '
-                    f"{sample_ts}\n# EOF\n",
-                    encoding="utf-8",
-                )
-                subprocess.run(
-                    [
-                        promtool,
-                        "tsdb",
-                        "create-blocks-from",
-                        "openmetrics",
-                        str(om),
-                        str(snap_dir),
-                    ],
-                    capture_output=True,
-                    check=True,
-                    timeout=60,
-                )
-                created_snapshots.append(snap_name)
-                body = json.dumps(
-                    {"status": "success", "data": {"name": snap_name}}
-                ).encode("utf-8")
-                self.send_response(200)
-                self.send_header("Content-Type", "application/json")
-                self.send_header("Content-Length", str(len(body)))
-                self.end_headers()
-                self.wfile.write(body)
-
-            def log_message(self, format: str, *args: Any) -> None:  # noqa: A002
-                return
-
-        server = ThreadingHTTPServer(("127.0.0.1", 0), SnapshotHandler)
-        self.addCleanup(server.server_close)
-        thread = threading.Thread(target=server.serve_forever, daemon=True)
-        thread.start()
-        self.addCleanup(server.shutdown)
-        admin_url = f"http://127.0.0.1:{server.server_port}"
-
-        env = {
-            **os.environ,
-            "RESTIC_BIN": self.restic,
-            "RESTIC_REPOSITORY": str(self.repo),
-            "RESTIC_PASSWORD": self.password,
-            "BACKUP_HOST": "kube-prometheus-stack",
-            "SOURCE_MODE": "prometheus-tsdb",
-            "SOURCE_PATH": str(prom_root),
-            "PROMETHEUS_ADMIN_URL": admin_url,
-            "PROMETHEUS_SNAPSHOTS_SUBDIR": "snapshots",
-            "PROMETHEUS_SKIP_HEAD": "false",
-            "PROMETHEUS_STALE_MINUTES": "15",
-            "PROMETHEUS_SNAPSHOT_TIMEOUT": "30",
-            "PENDING_TAG": "restic-backup-pending",
-            "PROMOTE_TAGS": "prometheus-tsdb,prometheus-replica-0",
-            "VERIFY_MODE": "prometheus-tsdb",
-            "SCRATCH_DIR": str(self.scratch),
-            "PRUNE_ENABLED": "false",
-            "POD_NAME": "prometheus-tsdb-backup-test",
-        }
-
-        # Step A: Full 3-stage happy path + stale cleanup checks.
-        stage1 = subprocess.run(
-            ["sh", str(scripts["backup-and-restore.sh"])],
-            env=env,
-            text=True,
-            capture_output=True,
-            timeout=60,
-            check=False,
-        )
-        self.assertEqual(stage1.returncode, 0, stage1.stdout + stage1.stderr)
-        self.assertFalse((snapshots_dir / stale_name).exists())
-        self.assertFalse(stale_marker.exists())
-        self.assertTrue((snapshots_dir / recent_name).is_dir())
-        self.assertTrue(recent_marker.is_file())
-        self.assertTrue((snapshots_dir / manual_name).is_dir())
-        self.assertFalse((snapshots_dir / created_snapshots[0]).exists())
-        self.assertFalse((owned_dir / created_snapshots[0]).exists())
-
-        with socket.socket() as sock:
-            sock.bind(("127.0.0.1", 0))
-            verify_port = sock.getsockname()[1]
-        stage2 = subprocess.run(
-            ["sh", str(scripts["read-samples.sh"])],
-            env={
-                **os.environ,
-                "SCRATCH_DIR": str(self.scratch),
-                "PROMETHEUS_BIN": prometheus,
-                "PROMTOOL_BIN": promtool,
-                "PROMETHEUS_LISTEN": f"127.0.0.1:{verify_port}",
-                "VERIFY_QUERY": 'kube_node_info{node!=""}[24h1ms]',
-                "VERIFY_EXPECTED_VALUE": "1",
-                "POD_NAME": "prometheus-tsdb-backup-test",
-            },
-            text=True,
-            capture_output=True,
-            timeout=60,
-            check=False,
-        )
-        self.assertEqual(stage2.returncode, 0, stage2.stdout + stage2.stderr)
-        self.assertIn("stage=read-samples result=PASS", stage2.stdout)
-
-        stage3 = subprocess.run(
-            ["sh", str(scripts["promote-and-prune.sh"])],
-            env=env,
-            text=True,
-            capture_output=True,
-            timeout=60,
-            check=False,
-        )
-        self.assertEqual(stage3.returncode, 0, stage3.stdout + stage3.stderr)
-        self.assertIn("stage=prune result=SKIPPED", stage3.stdout)
-        promoted = [
-            s
-            for s in self.snapshots_json()
-            if set(s.get("tags", [])) == {"prometheus-tsdb", "prometheus-replica-0"}
-        ]
-        self.assertEqual(len(promoted), 1)
-        first_promoted_id = promoted[0]["id"]
-
-        # Step B: Bad sample value fails Stage 2; exact bad snapshot stays pending.
-        sample_state["value"] = "0"
-        stage1_bad = subprocess.run(
-            ["sh", str(scripts["backup-and-restore.sh"])],
-            env=env,
-            text=True,
-            capture_output=True,
-            timeout=60,
-            check=False,
-        )
-        self.assertEqual(
-            stage1_bad.returncode, 0, stage1_bad.stdout + stage1_bad.stderr
-        )
-        bad_snapshot_id = (
-            (self.scratch / "snapshot-id").read_text(encoding="utf-8").strip()
-        )
-        self.assertFalse((snapshots_dir / created_snapshots[1]).exists())
-        stage2_bad = subprocess.run(
-            ["sh", str(scripts["read-samples.sh"])],
-            env={
-                **os.environ,
-                "SCRATCH_DIR": str(self.scratch),
-                "PROMETHEUS_BIN": prometheus,
-                "PROMTOOL_BIN": promtool,
-                "PROMETHEUS_LISTEN": f"127.0.0.1:{verify_port}",
-                "VERIFY_QUERY": 'kube_node_info{node!=""}[24h1ms]',
-                "VERIFY_EXPECTED_VALUE": "1",
-                "POD_NAME": "prometheus-tsdb-backup-test",
-            },
-            text=True,
-            capture_output=True,
-            timeout=60,
-            check=False,
-        )
-        self.assertNotEqual(stage2_bad.returncode, 0)
-        self.assertIn(
-            "stage=read-samples failed_step=query result=FAIL", stage2_bad.stderr
-        )
-
-        # Step C: Later good run with prune enabled keeps promoted budget intact
-        # and excludes the failed Step B snapshot from retention eligibility.
-        sample_state["value"] = "1"
-        stage1_good2 = subprocess.run(
-            ["sh", str(scripts["backup-and-restore.sh"])],
-            env=env,
-            text=True,
-            capture_output=True,
-            timeout=60,
-            check=False,
-        )
-        self.assertEqual(
-            stage1_good2.returncode, 0, stage1_good2.stdout + stage1_good2.stderr
-        )
-        stage2_good2 = subprocess.run(
-            ["sh", str(scripts["read-samples.sh"])],
-            env={
-                **os.environ,
-                "SCRATCH_DIR": str(self.scratch),
-                "PROMETHEUS_BIN": prometheus,
-                "PROMTOOL_BIN": promtool,
-                "PROMETHEUS_LISTEN": f"127.0.0.1:{verify_port}",
-                "VERIFY_QUERY": 'kube_node_info{node!=""}[24h1ms]',
-                "VERIFY_EXPECTED_VALUE": "1",
-                "POD_NAME": "prometheus-tsdb-backup-test",
-            },
-            text=True,
-            capture_output=True,
-            timeout=60,
-            check=False,
-        )
-        self.assertEqual(
-            stage2_good2.returncode, 0, stage2_good2.stdout + stage2_good2.stderr
-        )
-        stage3_prune = subprocess.run(
-            ["sh", str(scripts["promote-and-prune.sh"])],
-            env={
-                **env,
-                "PRUNE_ENABLED": "true",
-                "KEEP_LAST": "2",
-                "KEEP_DAILY": "0",
-                "KEEP_WEEKLY": "0",
-            },
-            text=True,
-            capture_output=True,
-            timeout=60,
-            check=False,
-        )
-        self.assertEqual(
-            stage3_prune.returncode, 0, stage3_prune.stdout + stage3_prune.stderr
-        )
-        snaps_after = self.snapshots_json()
-        promoted_after = [
-            s
-            for s in snaps_after
-            if set(s.get("tags", [])) == {"prometheus-tsdb", "prometheus-replica-0"}
-        ]
-        # Both valid promoted snapshots remain; failed bad_snapshot_id did not
-        # displace first_promoted_id and stayed unpromoted.
-        self.assertEqual(len(promoted_after), 2)
-        self.assertIn(first_promoted_id, {s["id"] for s in promoted_after})
-        bad_snap_record = [s for s in snaps_after if s["id"] == bad_snapshot_id]
-        self.assertEqual(len(bad_snap_record), 1)
-        self.assertEqual(bad_snap_record[0].get("tags"), ["restic-backup-pending"])
-
-        # Step D: Orderly backup failure cleans up its newly created temp snapshot.
-        fail_shim = self.root / "restic-fail-backup"
-        fail_shim.write_text(
-            "#!/bin/sh\n"
-            'if [ "$3" = backup ]; then exit 1; fi\n'
-            f'exec "{self.restic}" "$@"\n',
-            encoding="utf-8",
-        )
-        fail_shim.chmod(0o700)
-        stage1_fail = subprocess.run(
-            ["sh", str(scripts["backup-and-restore.sh"])],
-            env={**env, "RESTIC_BIN": str(fail_shim)},
-            text=True,
-            capture_output=True,
-            timeout=60,
-            check=False,
-        )
-        self.assertNotEqual(stage1_fail.returncode, 0)
-        self.assertFalse((snapshots_dir / created_snapshots[3]).exists())
-        self.assertFalse((owned_dir / created_snapshots[3]).exists())
-
-        # Step E: Failed snapshot deletion preserves ownership marker and exits nonzero.
-        cleanup_fail_shim = self.root / "restic-lock-snapdir"
-        cleanup_fail_shim.write_text(
-            "#!/bin/sh\n"
-            "set -eu\n"
-            f'"{self.restic}" "$@"\n'
-            'if [ "$3" = restore ]; then\n'
-            f'  chmod 0500 "{snapshots_dir}"\n'
-            "fi\n",
-            encoding="utf-8",
-        )
-        cleanup_fail_shim.chmod(0o700)
-        self.addCleanup(snapshots_dir.chmod, 0o700)
-        stage1_cleanup_fail = subprocess.run(
-            ["sh", str(scripts["backup-and-restore.sh"])],
-            env={**env, "RESTIC_BIN": str(cleanup_fail_shim)},
-            text=True,
-            capture_output=True,
-            timeout=60,
-            check=False,
-        )
-        snapshots_dir.chmod(0o700)
-        self.assertNotEqual(stage1_cleanup_fail.returncode, 0)
-        self.assertIn("marker=preserved result=FAIL", stage1_cleanup_fail.stderr)
-        self.assertIn("failed_stage=snapshot-cleanup", stage1_cleanup_fail.stderr)
-        self.assertTrue((snapshots_dir / created_snapshots[4]).is_dir())
-        self.assertTrue((owned_dir / created_snapshots[4]).is_file())
 
     def test_auto_init_hook_rendering_and_fail_closed_guards(self) -> None:
         # Enabled by default without explicit repository.autoInit override.

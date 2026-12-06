@@ -18,7 +18,6 @@ backoffLimit: 2
 # Digest-pinned container images (never floating tags).
 images:
   restic: docker.io/restic/restic:0.20.0@sha256:93999df80d4ac6cb148e82d2ef1fe6a81996f17ff535e772723538211b31555a
-  prometheus: quay.io/prometheus/prometheus:v3.16.0@sha256:9332054523223e2ddc18d8101799d54a4a8d823b030c53216f063a6c117773cd
   victoriaMetrics: docker.io/victoriametrics/victoria-metrics:v1.157.0@sha256:322a7a92fdcc269280e9c38af94c83bc76827a31b792acbc60e44394e7f29c20
   victoriaLogs: docker.io/victoriametrics/victoria-logs:v1.55.0@sha256:7bec543b83cbff641e4b568c6f28d8e9cd779e4eab3add9f8806c32af23ea1e1
   alpine: docker.io/library/alpine:3.23@sha256:469c9ea410b9215eaee7976ba6c0639039b444be8e5d638f7abbada189971eb2
@@ -64,7 +63,6 @@ repository:
 # Backup source specification.
 # Supported modes:
 #   - "direct": backs up a mounted PVC directory directly.
-#   - "prometheus-tsdb": triggers Prometheus Admin TSDB snapshot, backs up that directory, and cleans it up.
 #   - "victoria-snapshot": triggers VictoriaMetrics HTTP /snapshot/create, backs it up read-only, and deletes via /snapshot/delete.
 #   - "victoria-logs-snapshot": triggers VictoriaLogs /internal/partition/snapshot/create, backs up all partition snapshots read-only, and deletes via /internal/partition/snapshot/delete.
 source:
@@ -72,16 +70,9 @@ source:
   claimName: ""
   mountPath: ""
   subPath: ""
-  # Defaults to true for "direct", "victoria-snapshot", and "victoria-logs-snapshot"; must be false for "prometheus-tsdb".
   readOnly: true
   # Optional Pod selector for hard same-node podAffinity (required for snapshot modes RWO co-location).
   targetPodLabels: {}
-  prometheus:
-    adminUrl: ""
-    snapshotsSubdir: snapshots
-    skipHead: false
-    staleSnapshotMinutes: 15
-    snapshotTimeoutSeconds: 60
   victoria:
     apiUrl: ""
     createPath: /snapshot/create
@@ -101,23 +92,11 @@ restoreTest:
     size: ""
     emptyDirSizeLimit: ""
   verify:
-    # Supported modes: "files" | "prometheus-tsdb" | "victoria-metrics" | "victoria-logs" | "custom"
+    # Supported modes: "files" | "victoria-metrics" | "victoria-logs" | "custom"
     mode: files
     files:
       # Relative paths under the restored source root that must exist as non-empty regular non-symlink files.
       required: []
-    prometheus:
-      query: 'kube_node_info{node!=""}[24h1ms]'
-      expectedValue: "1"
-      readyTimeoutSeconds: 60
-      queryTimeoutSeconds: 45
-      resources:
-        requests:
-          cpu: 100m
-          memory: 128Mi
-        limits:
-          cpu: "1"
-          memory: 1Gi
     victoriaMetrics:
       query: "up"
       lookback: "2h"
@@ -205,6 +184,5 @@ networkPolicy:
   enabled: false
   ambient: true
   dnsServiceCIDR: ""
-  prometheusPort: 9090
   victoriaPort: 8428
   extraEgress: []
