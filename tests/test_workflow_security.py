@@ -146,35 +146,48 @@ class ImageSbomScanUnitTest(unittest.TestCase):
     def test_scan_images_allows_empty_sbom_exit_128_and_fails_closed_otherwise(
         self,
     ) -> None:
+        import json
         from unittest import mock
 
         image = "docker.io/library/busybox:1.37.0@sha256:" + "a" * 64
         trivy = "ghcr.io/aquasecurity/trivy@sha256:" + "b" * 64
         osv = "ghcr.io/google/osv-scanner@sha256:" + "c" * 64
 
-        ok_trivy: subprocess.CompletedProcess[str] = subprocess.CompletedProcess(
-            args=[], returncode=0, stdout="", stderr=""
-        )
-        empty_osv = subprocess.CompletedProcess(
-            args=[],
-            returncode=128,
-            stdout="",
-            stderr="No package sources found, --help for usage information.\n",
-        )
+        def make_runner(sbom_payload: dict[str, Any]) -> Any:
+            def _fake_run(
+                cmd: list[str], **_kwargs: Any
+            ) -> subprocess.CompletedProcess[str]:
+                if "trivy" in " ".join(cmd):
+                    mount = next(arg for arg in cmd if arg.endswith(":/sboms"))
+                    sbom_dir = Path(mount.removesuffix(":/sboms"))
+                    (sbom_dir / "sbom-0.cdx.json").write_text(
+                        json.dumps(sbom_payload), encoding="utf-8"
+                    )
+                    return subprocess.CompletedProcess(
+                        args=cmd, returncode=0, stdout="", stderr=""
+                    )
+                return subprocess.CompletedProcess(
+                    args=cmd,
+                    returncode=128,
+                    stdout="",
+                    stderr="No package sources found, --help for usage information.\n",
+                )
+
+            return _fake_run
+
         with tempfile.TemporaryDirectory() as tmp_dir:
             summary = Path(tmp_dir) / "summary.md"
             with mock.patch.object(
-                SCAN.subprocess, "run", side_effect=[ok_trivy, empty_osv]
+                SCAN.subprocess, "run", side_effect=make_runner({"components": []})
             ):
                 rc = SCAN.scan_images([image], trivy, osv, summary)
             self.assertEqual(rc, 0)
             self.assertIn(f"| `{image}` | 0 | 0 |", summary.read_text(encoding="utf-8"))
 
-        unexpected_128 = subprocess.CompletedProcess(
-            args=[], returncode=128, stdout="", stderr="unexpected scanner failure\n"
-        )
         with mock.patch.object(
-            SCAN.subprocess, "run", side_effect=[ok_trivy, unexpected_128]
+            SCAN.subprocess,
+            "run",
+            side_effect=make_runner({"components": [{"name": "openssl"}]}),
         ):
             rc = SCAN.scan_images([image], trivy, osv, None)
         self.assertEqual(rc, 128)
