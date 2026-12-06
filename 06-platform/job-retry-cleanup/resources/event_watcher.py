@@ -19,8 +19,9 @@ BACKOFF_SECONDS = 5
 
 def format_event(event: Document) -> Document:
     """Extract compact, queryable fields from a core/v1 Event object."""
-    meta = event.get("metadata", {})
-    involved = event.get("involvedObject", {})
+    meta = event.get("metadata") or {}
+    involved = event.get("involvedObject") or {}
+    series = event.get("series") or {}
     return {
         "source": "k8s-event-watcher",
         "type": event.get("type"),
@@ -30,9 +31,13 @@ def format_event(event: Document) -> Document:
         "involved_kind": involved.get("kind"),
         "involved_name": involved.get("name"),
         "involved_uid": involved.get("uid"),
-        "count": event.get("count"),
+        "count": event.get("count") or series.get("count"),
         "first_timestamp": event.get("firstTimestamp") or event.get("eventTime"),
-        "last_timestamp": event.get("lastTimestamp") or event.get("eventTime"),
+        "last_timestamp": (
+            event.get("lastTimestamp")
+            or series.get("lastObservedTime")
+            or event.get("eventTime")
+        ),
     }
 
 
@@ -101,7 +106,7 @@ def watch_once(
         }
     )
     conn = HTTPSConnection(
-        host, port, context=context, timeout=WATCH_TIMEOUT_SECONDS + 30
+        host, port, context=context, timeout=2 * WATCH_TIMEOUT_SECONDS + 30
     )
     try:
         conn.request("GET", f"/api/v1/events?{query}", headers=headers)
@@ -122,18 +127,14 @@ def watch_once(
 
 
 def main() -> None:
-    stopping = False
-
     def _stop(_signum: int, _frame: Any) -> None:
-        nonlocal stopping
-        stopping = True
         raise SystemExit(0)
 
     signal.signal(signal.SIGTERM, _stop)
     signal.signal(signal.SIGINT, _stop)
 
     resource_version = ""
-    while not stopping:
+    while True:
         try:
             host, port, context, headers = _api_config()
             if not resource_version:
@@ -160,7 +161,6 @@ def main() -> None:
                 file=sys.stderr,
                 flush=True,
             )
-            resource_version = ""
             time.sleep(BACKOFF_SECONDS)
 
 

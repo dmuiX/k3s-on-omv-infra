@@ -104,6 +104,7 @@ jobs:
                  .github/scripts/image_sbom_scan.py
                  06-platform/shutdown-pod-preview/preview.py
                  06-platform/job-retry-cleanup/resources/cleanup.py
+                 06-platform/job-retry-cleanup/resources/event_watcher.py
                  07-k3s-postgres/tools/render_rotation_grants.py
                  07-k3s-postgres/tools/rotation_grant_hook.py tests/rotation_grants_restore.py)
           python -m black --check "${files[@]}"

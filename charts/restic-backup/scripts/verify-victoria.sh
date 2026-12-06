@@ -12,8 +12,6 @@ QUERY_TIMEOUT_SECONDS="${QUERY_TIMEOUT_SECONDS:-45}"
 POD_NAME="${POD_NAME:-local}"
 
 step="init"
-err_file=""
-out_file=""
 
 log_info() {
     printf 'ts=%s pod=%s %s\n' "$(date +%Y-%m-%dT%H:%M:%S%z)" "$POD_NAME" "$*"
@@ -26,7 +24,6 @@ log_err() {
 cleanup() {
     result=$?
     trap - EXIT HUP INT TERM
-    rm -f "$err_file" "$out_file"
     if [ "$result" -eq 0 ]; then
         log_info "stage=verify-victoria mode=$VERIFY_MODE result=PASS"
     else
@@ -60,28 +57,36 @@ done
 
 step="query"
 query_start=$(date +%s)
-err_file=$(mktemp)
-out_file=$(mktemp)
+response=""
+wget_rc=0
 
 report_query_failure() {
+    reason="$1"
     query_duration=$(( $(date +%s) - query_start ))
-    err_excerpt=$(tr '\r\n' '  ' < "$err_file" | cut -c1-200)
-    out_excerpt=$(tr '\r\n' '  ' < "$out_file" | cut -c1-200)
-    log_err "stage=verify-victoria mode=$VERIFY_MODE step=query duration_s=$query_duration wget_err=\"$err_excerpt\" response=\"$out_excerpt\""
-    rm -f "$err_file" "$out_file"
+    excerpt=$(printf '%s' "$response" | tr '\r\n"' '   ' | cut -c1-300)
+    log_err "stage=verify-victoria mode=$VERIFY_MODE step=query reason=$reason wget_rc=$wget_rc duration_s=$query_duration output=\"$excerpt\""
     exit 1
+}
+
+run_query() {
+    post_data="$1"
+    url="$2"
+    set +e
+    response=$(wget -S -O - -T "$QUERY_TIMEOUT_SECONDS" --post-data="$post_data" "$url" 2>&1)
+    wget_rc=$?
+    set -e
+    [ "$wget_rc" -eq 0 ] || report_query_failure "wget-failed"
 }
 
 case "$VERIFY_MODE" in
     victoria-metrics)
-        wget -S -O "$out_file" -T "$QUERY_TIMEOUT_SECONDS" --post-data="query=${VERIFY_QUERY}" "${VERIFY_URL%/}/api/v1/query" 2>"$err_file" || report_query_failure
-        grep -E '"status"[[:space:]]*:[[:space:]]*"success"' "$out_file" >/dev/null || report_query_failure
-        grep -E '"result"[[:space:]]*:[[:space:]]*\[[[:space:]]*\{' "$out_file" >/dev/null || report_query_failure
+        run_query "query=${VERIFY_QUERY}" "${VERIFY_URL%/}/api/v1/query"
+        printf '%s\n' "$response" | grep -E '"status"[[:space:]]*:[[:space:]]*"success"' >/dev/null || report_query_failure "missing-success"
+        printf '%s\n' "$response" | grep -E '"result"[[:space:]]*:[[:space:]]*\[[[:space:]]*\{' >/dev/null || report_query_failure "empty-result"
         ;;
     victoria-logs)
-        wget -S -O "$out_file" -T "$QUERY_TIMEOUT_SECONDS" --post-data="query=${VERIFY_QUERY}&limit=1" "${VERIFY_URL%/}/select/logsql/query" 2>"$err_file" || report_query_failure
-        [ -s "$out_file" ] || report_query_failure
-        grep -E '"_msg"[[:space:]]*:' "$out_file" >/dev/null || report_query_failure
+        run_query "query=${VERIFY_QUERY}&limit=1" "${VERIFY_URL%/}/select/logsql/query"
+        [ -n "$response" ] || report_query_failure "empty-response"
+        printf '%s\n' "$response" | grep -E '"_msg"[[:space:]]*:' >/dev/null || report_query_failure "missing-msg"
         ;;
 esac
-rm -f "$err_file" "$out_file"
