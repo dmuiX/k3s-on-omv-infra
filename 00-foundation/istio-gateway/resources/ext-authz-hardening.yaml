@@ -71,6 +71,11 @@ spec:
             default_source_code:
               inline_string: |
                 local MUTATING = { POST = true, PUT = true, PATCH = true, DELETE = true }
+                local AUTHELIA_OIDC_CORS_PATHS = {
+                  ["/api/oidc/token"] = true,
+                  ["/api/oidc/revocation"] = true,
+                  ["/api/oidc/userinfo"] = true,
+                }
 
                 function envoy_on_request(request_handle)
                   local headers = request_handle:headers()
@@ -113,11 +118,13 @@ spec:
                     end
                   end
 
-                  -- 2. Same-origin CSRF check on mutating methods (exempt legacy OpenBao
-                  --    OIDC CORS token endpoint during migration).
+                  -- 2. Same-origin CSRF check on mutating methods (exempt Authelia's
+                  --    public SPA PKCE OIDC endpoints, which enforce Authelia's own
+                  --    CORS allowlist and do not rely on ambient session cookies).
                   local method = string.upper(headers:get(":method") or "")
                   local path = headers:get(":path") or ""
-                  local is_oidc_cors = string.sub(path, 1, 27) == "/v1/identity/oidc/provider/"
+                  local clean_path = string.match(path, "^([^?]+)") or path
+                  local is_oidc_cors = is_authelia and AUTHELIA_OIDC_CORS_PATHS[clean_path] == true
                   if not is_oidc_cors and MUTATING[method] then
                     local origin = headers:get("origin")
                     local scheme = string.lower(headers:get("x-forwarded-proto") or headers:get(":scheme") or "https")
