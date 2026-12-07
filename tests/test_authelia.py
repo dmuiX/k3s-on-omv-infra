@@ -98,6 +98,8 @@ class AutheliaAndExtAuthzContractsTest(unittest.TestCase):
         ]
         self.assertIn("authelia_session=", lua)
         self.assertIn("o_host ~= authority", lua)
+        self.assertIn('["/api/oidc/token"] = true', lua)
+        self.assertNotIn("/v1/identity/oidc/provider/", lua)
         self.assertIn("function envoy_on_response", lua)
         self.assertIn('headers:remove("set-cookie")', lua)
         self.assertIn("norm ~= host_only", lua)
