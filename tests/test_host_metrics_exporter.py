@@ -29,7 +29,6 @@ WYSE_SAMPLE = """TOTAL:
 \tdedup_bytes=123456789012 hash_insert=42
 RATES:
 \tdedup_bytes=2.5e+06 hash_insert=1.2
-PROGRESS:
 extsz   datasz  point gen_min gen_max this cycle start tm_left   next cycle ETA
 ----- -------- ------ ------- ------- ---------------- ------- ----------------
  128K 500.000M 500000       0    4843 2026-10-13 23:35       -                -
