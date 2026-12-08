@@ -58,7 +58,7 @@ data:
             if line.startswith("THREADS"):
                 section = "THREADS"
                 continue
-            if line.startswith("PROGRESS:"):
+            if line.startswith("PROGRESS:") or line.startswith("extsz"):
                 section = "PROGRESS"
                 continue
 
