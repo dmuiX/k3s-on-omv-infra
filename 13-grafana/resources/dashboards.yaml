@@ -2588,11 +2588,11 @@ data:
                         },
                         {
                           "color": "yellow",
-                          "value": 55
+                          "value": 60
                         },
                         {
                           "color": "red",
-                          "value": 70
+                          "value": 90
                         }
                       ]
                     }
