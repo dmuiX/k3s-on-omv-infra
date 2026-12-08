@@ -2476,7 +2476,7 @@ data:
                   "Value #D": "Capacity",
                   "Value #A": "Temp",
                   "Value #B": "Wear",
-                  "Value #C": "Bad Sectors",
+                  "Value #C": "Errors",
                   "Value #E": "Power On",
                   "Value #F": "Cycles",
                   "Value #G": "Written"
@@ -2628,12 +2628,12 @@ data:
               {
                 "matcher": {
                   "id": "byName",
-                  "options": "Bad Sectors"
+                  "options": "Errors"
                 },
                 "properties": [
                   {
                     "id": "custom.width",
-                    "value": 95
+                    "value": 80
                   },
                   {
                     "id": "decimals",
@@ -2726,43 +2726,43 @@ data:
               "refId": "A",
               "instant": true,
               "format": "table",
-              "expr": "max by (node, device) (smartctl_device_temperature) * on(node, device) group_left(model_name) (0 * smartctl_device{model_name!~\"IET VIRTUAL-DISK|unknown\"} + 1)"
+              "expr": "max by (node, device, model_name) ((max by (node, device) (smartctl_device_temperature)) * on(node, device) group_left(model_name) (0 * smartctl_device{model_name!~\"IET VIRTUAL-DISK|unknown\"} + 1))"
             },
             {
               "refId": "B",
               "instant": true,
               "format": "table",
-              "expr": "(smartctl_device_percentage_used or (100 - max by (node, device) (smartctl_device_attribute{attribute_name=~\"Wear_Leveling_Count|Media_Wearout_Indicator\",attribute_value_type=\"value\"}))) * on(node, device) group_left() (0 * smartctl_device{model_name!~\"IET VIRTUAL-DISK|unknown\"} + 1)"
+              "expr": "max by (node, device, model_name) ((max by (node, device) (smartctl_device_percentage_used) or (100 - max by (node, device) (smartctl_device_attribute{attribute_name=~\"Wear_Leveling_Count|Media_Wearout_Indicator\",attribute_value_type=\"value\"}))) * on(node, device) group_left(model_name) (0 * smartctl_device{model_name!~\"IET VIRTUAL-DISK|unknown\"} + 1))"
             },
             {
               "refId": "C",
               "instant": true,
               "format": "table",
-              "expr": "(sum by (node, device) (smartctl_device_attribute{attribute_name=~\"Reallocated_Sector_Ct|Current_Pending_Sector|Offline_Uncorrectable|Reported_Uncorrect\",attribute_value_type=\"raw\"}) or smartctl_device_media_errors) * on(node, device) group_left() (0 * smartctl_device{model_name!~\"IET VIRTUAL-DISK|unknown\"} + 1)"
+              "expr": "max by (node, device, model_name) ((sum by (node, device) (smartctl_device_attribute{attribute_name=~\"Reallocated_Sector_Ct|Current_Pending_Sector|Offline_Uncorrectable|Reported_Uncorrect\",attribute_value_type=\"raw\"}) or max by (node, device) (smartctl_device_media_errors)) * on(node, device) group_left(model_name) (0 * smartctl_device{model_name!~\"IET VIRTUAL-DISK|unknown\"} + 1))"
             },
             {
               "refId": "D",
               "instant": true,
               "format": "table",
-              "expr": "(smartctl_device_capacity_bytes or smartctl_device_nvme_capacity_bytes) * on(node, device) group_left(model_name) (0 * smartctl_device{model_name!~\"IET VIRTUAL-DISK|unknown\"} + 1)"
+              "expr": "max by (node, device, model_name) ((max by (node, device) (smartctl_device_capacity_bytes) or max by (node, device) (smartctl_device_nvme_capacity_bytes)) * on(node, device) group_left(model_name) (0 * smartctl_device{model_name!~\"IET VIRTUAL-DISK|unknown\"} + 1))"
             },
             {
               "refId": "E",
               "instant": true,
               "format": "table",
-              "expr": "(smartctl_device_power_on_seconds / 3600) * on(node, device) group_left() (0 * smartctl_device{model_name!~\"IET VIRTUAL-DISK|unknown\"} + 1)"
+              "expr": "max by (node, device, model_name) ((max by (node, device) (smartctl_device_power_on_seconds) / 3600) * on(node, device) group_left(model_name) (0 * smartctl_device{model_name!~\"IET VIRTUAL-DISK|unknown\"} + 1))"
             },
             {
               "refId": "F",
               "instant": true,
               "format": "table",
-              "expr": "smartctl_device_power_cycle_count * on(node, device) group_left() (0 * smartctl_device{model_name!~\"IET VIRTUAL-DISK|unknown\"} + 1)"
+              "expr": "max by (node, device, model_name) ((max by (node, device) (smartctl_device_power_cycle_count)) * on(node, device) group_left(model_name) (0 * smartctl_device{model_name!~\"IET VIRTUAL-DISK|unknown\"} + 1))"
             },
             {
               "refId": "G",
               "instant": true,
               "format": "table",
-              "expr": "(smartctl_device_bytes_written or (sum by (node, device) (smartctl_device_attribute{attribute_name=\"Total_LBAs_Written\",attribute_value_type=\"raw\"} > 1000000) * 512)) * on(node, device) group_left() (0 * smartctl_device{model_name!~\"IET VIRTUAL-DISK|unknown\"} + 1)"
+              "expr": "max by (node, device, model_name) ((max by (node, device) (smartctl_device_bytes_written) or (sum by (node, device) (smartctl_device_attribute{attribute_name=\"Total_LBAs_Written\",attribute_value_type=\"raw\"} > 1000000) * 512)) * on(node, device) group_left(model_name) (0 * smartctl_device{model_name!~\"IET VIRTUAL-DISK|unknown\"} + 1))"
             }
           ]
         },
