@@ -438,7 +438,7 @@ data:
   homelab-health.json: |
     {
       "uid": "homelab-health",
-      "title": "Homelab Health",
+      "title": "Cluster Overview",
       "tags": [
         "overview",
         "homelab",
@@ -1044,7 +1044,7 @@ data:
   jobs-cronjobs.json: |
     {
       "uid": "jobs-cronjobs",
-      "title": "Jobs & Failures",
+      "title": "Pod & Job Failures",
       "tags": [
         "jobs",
         "cronjobs",
@@ -1211,7 +1211,7 @@ data:
           "type": "table",
           "gridPos": {
             "x": 0,
-            "y": 18,
+            "y": 4,
             "w": 12,
             "h": 14
           },
@@ -1245,7 +1245,7 @@ data:
           "type": "table",
           "gridPos": {
             "x": 12,
-            "y": 18,
+            "y": 4,
             "w": 12,
             "h": 14
           },
@@ -1279,7 +1279,7 @@ data:
           "type": "table",
           "gridPos": {
             "x": 0,
-            "y": 32,
+            "y": 18,
             "w": 12,
             "h": 14
           },
@@ -1313,7 +1313,7 @@ data:
           "type": "table",
           "gridPos": {
             "x": 12,
-            "y": 32,
+            "y": 18,
             "w": 12,
             "h": 14
           },
@@ -1354,7 +1354,7 @@ data:
           "type": "logs",
           "gridPos": {
             "x": 0,
-            "y": 54,
+            "y": 40,
             "w": 24,
             "h": 14
           },
@@ -1380,208 +1380,12 @@ data:
           ]
         },
         {
-          "id": 10,
-          "title": "HTTP 5xx (1h, excl. 501)",
-          "type": "stat",
-          "gridPos": {
-            "h": 4,
-            "w": 6,
-            "x": 0,
-            "y": 4
-          },
-          "datasource": {
-            "type": "prometheus",
-            "uid": "victoriametrics"
-          },
-          "options": {
-            "colorMode": "background",
-            "graphMode": "none",
-            "textMode": "value"
-          },
-          "fieldConfig": {
-            "defaults": {
-              "unit": "short",
-              "decimals": 0,
-              "thresholds": {
-                "mode": "absolute",
-                "steps": [
-                  {
-                    "color": "green",
-                    "value": null
-                  },
-                  {
-                    "color": "red",
-                    "value": 1
-                  }
-                ]
-              }
-            },
-            "overrides": []
-          },
-          "targets": [
-            {
-              "refId": "A",
-              "expr": "round(sum(increase(istio_requests_total{response_code=~\"5..\", response_code!=\"501\"}[1h])) or vector(0))",
-              "instant": true
-            }
-          ]
-        },
-        {
-          "id": 11,
-          "title": "HTTP 4xx (1h)",
-          "type": "stat",
-          "gridPos": {
-            "h": 4,
-            "w": 6,
-            "x": 6,
-            "y": 4
-          },
-          "datasource": {
-            "type": "prometheus",
-            "uid": "victoriametrics"
-          },
-          "options": {
-            "colorMode": "background",
-            "graphMode": "none",
-            "textMode": "value"
-          },
-          "fieldConfig": {
-            "defaults": {
-              "unit": "short",
-              "decimals": 0,
-              "thresholds": {
-                "mode": "absolute",
-                "steps": [
-                  {
-                    "color": "green",
-                    "value": null
-                  },
-                  {
-                    "color": "yellow",
-                    "value": 10
-                  },
-                  {
-                    "color": "red",
-                    "value": 100
-                  }
-                ]
-              }
-            },
-            "overrides": []
-          },
-          "targets": [
-            {
-              "refId": "A",
-              "expr": "round(sum(increase(istio_requests_total{response_code=~\"4..\"}[1h])) or vector(0))",
-              "instant": true
-            }
-          ]
-        },
-        {
-          "id": 12,
-          "title": "Mesh TCP Failures (1h)",
-          "type": "stat",
-          "gridPos": {
-            "h": 4,
-            "w": 6,
-            "x": 12,
-            "y": 4
-          },
-          "datasource": {
-            "type": "prometheus",
-            "uid": "victoriametrics"
-          },
-          "options": {
-            "colorMode": "background",
-            "graphMode": "none",
-            "textMode": "value"
-          },
-          "fieldConfig": {
-            "defaults": {
-              "unit": "short",
-              "decimals": 0,
-              "thresholds": {
-                "mode": "absolute",
-                "steps": [
-                  {
-                    "color": "green",
-                    "value": null
-                  },
-                  {
-                    "color": "yellow",
-                    "value": 1
-                  },
-                  {
-                    "color": "red",
-                    "value": 10
-                  }
-                ]
-              }
-            },
-            "overrides": []
-          },
-          "targets": [
-            {
-              "refId": "A",
-              "expr": "round(sum(increase(istio_tcp_connections_failed_total[1h])) or vector(0))",
-              "instant": true
-            }
-          ]
-        },
-        {
-          "id": 13,
-          "title": "CoreDNS SERVFAIL (1h)",
-          "type": "stat",
-          "gridPos": {
-            "h": 4,
-            "w": 6,
-            "x": 18,
-            "y": 4
-          },
-          "datasource": {
-            "type": "prometheus",
-            "uid": "victoriametrics"
-          },
-          "options": {
-            "colorMode": "background",
-            "graphMode": "none",
-            "textMode": "value"
-          },
-          "fieldConfig": {
-            "defaults": {
-              "unit": "short",
-              "decimals": 0,
-              "thresholds": {
-                "mode": "absolute",
-                "steps": [
-                  {
-                    "color": "green",
-                    "value": null
-                  },
-                  {
-                    "color": "red",
-                    "value": 1
-                  }
-                ]
-              }
-            },
-            "overrides": []
-          },
-          "targets": [
-            {
-              "refId": "A",
-              "expr": "round(sum(increase(coredns_dns_responses_total{rcode=\"SERVFAIL\"}[1h])) or vector(0))",
-              "instant": true
-            }
-          ]
-        },
-        {
           "id": 14,
           "title": "Degraded Workloads, Pending Pods & Unbound PVCs",
           "type": "table",
           "gridPos": {
             "x": 0,
-            "y": 46,
+            "y": 32,
             "w": 24,
             "h": 8
           },
@@ -1657,273 +1461,6 @@ data:
               "instant": true,
               "format": "table",
               "expr": "sum by (namespace, kind, resource) (label_replace(label_replace(kube_deployment_status_replicas_unavailable > 0, \"kind\", \"Deployment (unavailable)\", \"\", \"\"), \"resource\", \"$1\", \"deployment\", \"(.*)\") or label_replace(label_replace(kube_daemonset_status_number_unavailable > 0, \"kind\", \"DaemonSet (unavailable)\", \"\", \"\"), \"resource\", \"$1\", \"daemonset\", \"(.*)\") or label_replace(label_replace((kube_statefulset_status_replicas - kube_statefulset_status_replicas_ready) > 0, \"kind\", \"StatefulSet (not ready)\", \"\", \"\"), \"resource\", \"$1\", \"statefulset\", \"(.*)\") or label_replace(label_replace(kube_pod_status_phase{phase=\"Pending\"} == 1, \"kind\", \"Pod (Pending)\", \"\", \"\"), \"resource\", \"$1\", \"pod\", \"(.*)\") or label_replace(label_replace(kube_persistentvolumeclaim_status_phase{phase!=\"Bound\"} == 1, \"kind\", \"PVC (not Bound)\", \"\", \"\"), \"resource\", \"$1\", \"persistentvolumeclaim\", \"(.*)\"))"
-            }
-          ]
-        },
-        {
-          "id": 15,
-          "title": "Why? HTTP 4xx / 5xx Breakdown (1h)",
-          "type": "table",
-          "gridPos": {
-            "h": 10,
-            "w": 12,
-            "x": 0,
-            "y": 8
-          },
-          "datasource": {
-            "type": "prometheus",
-            "uid": "victoriametrics"
-          },
-          "options": {
-            "showHeader": true
-          },
-          "transformations": [
-            {
-              "id": "organize",
-              "options": {
-                "excludeByName": {
-                  "Time": true
-                },
-                "indexByName": {
-                  "destination_service_name": 0,
-                  "response_code": 1,
-                  "response_flags": 2,
-                  "Value": 3
-                },
-                "renameByName": {
-                  "destination_service_name": "Service",
-                  "response_code": "Code",
-                  "response_flags": "Flag",
-                  "Value": "Count"
-                }
-              }
-            },
-            {
-              "id": "sortBy",
-              "options": {
-                "fields": {},
-                "sort": [
-                  {
-                    "field": "Count",
-                    "desc": true
-                  }
-                ]
-              }
-            }
-          ],
-          "fieldConfig": {
-            "defaults": {
-              "noValue": "No HTTP 4xx / 5xx errors in last 1h"
-            },
-            "overrides": [
-              {
-                "matcher": {
-                  "id": "byName",
-                  "options": "Code"
-                },
-                "properties": [
-                  {
-                    "id": "custom.width",
-                    "value": 75
-                  },
-                  {
-                    "id": "mappings",
-                    "value": [
-                      {
-                        "type": "regex",
-                        "options": {
-                          "pattern": "^5\\d\\d$",
-                          "result": {
-                            "color": "red"
-                          }
-                        }
-                      },
-                      {
-                        "type": "regex",
-                        "options": {
-                          "pattern": "^4\\d\\d$",
-                          "result": {
-                            "color": "yellow"
-                          }
-                        }
-                      }
-                    ]
-                  },
-                  {
-                    "id": "custom.cellOptions",
-                    "value": {
-                      "type": "color-background"
-                    }
-                  }
-                ]
-              },
-              {
-                "matcher": {
-                  "id": "byName",
-                  "options": "Flag"
-                },
-                "properties": [
-                  {
-                    "id": "custom.width",
-                    "value": 155
-                  },
-                  {
-                    "id": "mappings",
-                    "value": [
-                      {
-                        "type": "value",
-                        "options": {
-                          "UAEX": {
-                            "text": "Authelia (UAEX)",
-                            "color": "orange"
-                          },
-                          "UF": {
-                            "text": "Backend down (UF)",
-                            "color": "red"
-                          },
-                          "UH": {
-                            "text": "No healthy pod (UH)",
-                            "color": "red"
-                          },
-                          "UT": {
-                            "text": "Timeout (UT)",
-                            "color": "red"
-                          },
-                          "NR": {
-                            "text": "No route (NR)",
-                            "color": "yellow"
-                          }
-                        }
-                      }
-                    ]
-                  },
-                  {
-                    "id": "custom.cellOptions",
-                    "value": {
-                      "type": "color-text"
-                    }
-                  }
-                ]
-              },
-              {
-                "matcher": {
-                  "id": "byName",
-                  "options": "Count"
-                },
-                "properties": [
-                  {
-                    "id": "custom.width",
-                    "value": 75
-                  },
-                  {
-                    "id": "decimals",
-                    "value": 0
-                  }
-                ]
-              }
-            ]
-          },
-          "targets": [
-            {
-              "refId": "A",
-              "instant": true,
-              "format": "table",
-              "expr": "round(sum by (destination_service_name, response_code, response_flags) (increase(istio_requests_total{response_code=~\"[45]..\"}[1h]))) > 0"
-            }
-          ]
-        },
-        {
-          "id": 16,
-          "title": "Why? Mesh TCP Failures Breakdown (1h)",
-          "type": "table",
-          "gridPos": {
-            "h": 10,
-            "w": 12,
-            "x": 12,
-            "y": 8
-          },
-          "datasource": {
-            "type": "prometheus",
-            "uid": "victoriametrics"
-          },
-          "options": {
-            "showHeader": true
-          },
-          "transformations": [
-            {
-              "id": "organize",
-              "options": {
-                "excludeByName": {
-                  "Time": true
-                },
-                "indexByName": {
-                  "source_workload": 0,
-                  "destination_service_name": 1,
-                  "response_flags": 2,
-                  "Value": 3
-                },
-                "renameByName": {
-                  "source_workload": "Source",
-                  "destination_service_name": "Destination",
-                  "response_flags": "Flag",
-                  "Value": "Count"
-                }
-              }
-            },
-            {
-              "id": "sortBy",
-              "options": {
-                "fields": {},
-                "sort": [
-                  {
-                    "field": "Count",
-                    "desc": true
-                  }
-                ]
-              }
-            }
-          ],
-          "fieldConfig": {
-            "defaults": {
-              "noValue": "No Mesh TCP failures in last 1h"
-            },
-            "overrides": [
-              {
-                "matcher": {
-                  "id": "byName",
-                  "options": "Flag"
-                },
-                "properties": [
-                  {
-                    "id": "custom.width",
-                    "value": 95
-                  }
-                ]
-              },
-              {
-                "matcher": {
-                  "id": "byName",
-                  "options": "Count"
-                },
-                "properties": [
-                  {
-                    "id": "custom.width",
-                    "value": 75
-                  },
-                  {
-                    "id": "decimals",
-                    "value": 0
-                  }
-                ]
-              }
-            ]
-          },
-          "targets": [
-            {
-              "refId": "A",
-              "instant": true,
-              "format": "table",
-              "expr": "round(sum by (source_workload, destination_service_name, response_flags) (increase(istio_tcp_connections_failed_total[1h]))) > 0"
             }
           ]
         }
@@ -4197,6 +3734,491 @@ data:
               "instant": true,
               "format": "table",
               "expr": "(max by (node, job) (label_replace(systemd_timer_last_trigger_seconds > 0, \"job\", \"$1\", \"name\", \"(.+)\\\\.timer\")) and on (node, job) (max by (node, job) (label_replace(systemd_unit_state{type=\"timer\", state=\"active\"}, \"job\", \"$1\", \"name\", \"(.+)\\\\.timer\")) == 1)) * 1000"
+            }
+          ]
+        }
+      ]
+    }
+  network-failures.json: |
+    {
+      "uid": "network-failures",
+      "title": "Network Failures",
+      "tags": [
+        "network",
+        "istio",
+        "http",
+        "dns",
+        "failures"
+      ],
+      "timezone": "browser",
+      "schemaVersion": 40,
+      "version": 1,
+      "refresh": "30s",
+      "time": {
+        "from": "now-6h",
+        "to": "now"
+      },
+      "panels": [
+        {
+          "id": 10,
+          "title": "HTTP 5xx (1h, excl. 501)",
+          "type": "stat",
+          "gridPos": {
+            "h": 4,
+            "w": 6,
+            "x": 0,
+            "y": 0
+          },
+          "datasource": {
+            "type": "prometheus",
+            "uid": "victoriametrics"
+          },
+          "options": {
+            "colorMode": "background",
+            "graphMode": "none",
+            "textMode": "value"
+          },
+          "fieldConfig": {
+            "defaults": {
+              "unit": "short",
+              "decimals": 0,
+              "thresholds": {
+                "mode": "absolute",
+                "steps": [
+                  {
+                    "color": "green",
+                    "value": null
+                  },
+                  {
+                    "color": "red",
+                    "value": 1
+                  }
+                ]
+              }
+            },
+            "overrides": []
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "expr": "round(sum(increase(istio_requests_total{response_code=~\"5..\", response_code!=\"501\"}[1h])) or vector(0))",
+              "instant": true
+            }
+          ]
+        },
+        {
+          "id": 11,
+          "title": "HTTP 4xx (1h)",
+          "type": "stat",
+          "gridPos": {
+            "h": 4,
+            "w": 6,
+            "x": 6,
+            "y": 0
+          },
+          "datasource": {
+            "type": "prometheus",
+            "uid": "victoriametrics"
+          },
+          "options": {
+            "colorMode": "background",
+            "graphMode": "none",
+            "textMode": "value"
+          },
+          "fieldConfig": {
+            "defaults": {
+              "unit": "short",
+              "decimals": 0,
+              "thresholds": {
+                "mode": "absolute",
+                "steps": [
+                  {
+                    "color": "green",
+                    "value": null
+                  },
+                  {
+                    "color": "yellow",
+                    "value": 10
+                  },
+                  {
+                    "color": "red",
+                    "value": 100
+                  }
+                ]
+              }
+            },
+            "overrides": []
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "expr": "round(sum(increase(istio_requests_total{response_code=~\"4..\"}[1h])) or vector(0))",
+              "instant": true
+            }
+          ]
+        },
+        {
+          "id": 12,
+          "title": "Mesh TCP Failures (1h)",
+          "type": "stat",
+          "gridPos": {
+            "h": 4,
+            "w": 6,
+            "x": 12,
+            "y": 0
+          },
+          "datasource": {
+            "type": "prometheus",
+            "uid": "victoriametrics"
+          },
+          "options": {
+            "colorMode": "background",
+            "graphMode": "none",
+            "textMode": "value"
+          },
+          "fieldConfig": {
+            "defaults": {
+              "unit": "short",
+              "decimals": 0,
+              "thresholds": {
+                "mode": "absolute",
+                "steps": [
+                  {
+                    "color": "green",
+                    "value": null
+                  },
+                  {
+                    "color": "yellow",
+                    "value": 1
+                  },
+                  {
+                    "color": "red",
+                    "value": 10
+                  }
+                ]
+              }
+            },
+            "overrides": []
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "expr": "round(sum(increase(istio_tcp_connections_failed_total[1h])) or vector(0))",
+              "instant": true
+            }
+          ]
+        },
+        {
+          "id": 13,
+          "title": "CoreDNS SERVFAIL (1h)",
+          "type": "stat",
+          "gridPos": {
+            "h": 4,
+            "w": 6,
+            "x": 18,
+            "y": 0
+          },
+          "datasource": {
+            "type": "prometheus",
+            "uid": "victoriametrics"
+          },
+          "options": {
+            "colorMode": "background",
+            "graphMode": "none",
+            "textMode": "value"
+          },
+          "fieldConfig": {
+            "defaults": {
+              "unit": "short",
+              "decimals": 0,
+              "thresholds": {
+                "mode": "absolute",
+                "steps": [
+                  {
+                    "color": "green",
+                    "value": null
+                  },
+                  {
+                    "color": "red",
+                    "value": 1
+                  }
+                ]
+              }
+            },
+            "overrides": []
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "expr": "round(sum(increase(coredns_dns_responses_total{rcode=\"SERVFAIL\"}[1h])) or vector(0))",
+              "instant": true
+            }
+          ]
+        },
+        {
+          "id": 15,
+          "title": "Why? HTTP 4xx / 5xx Breakdown (1h)",
+          "type": "table",
+          "gridPos": {
+            "h": 14,
+            "w": 12,
+            "x": 0,
+            "y": 4
+          },
+          "datasource": {
+            "type": "prometheus",
+            "uid": "victoriametrics"
+          },
+          "options": {
+            "showHeader": true
+          },
+          "transformations": [
+            {
+              "id": "organize",
+              "options": {
+                "excludeByName": {
+                  "Time": true
+                },
+                "indexByName": {
+                  "destination_service_name": 0,
+                  "response_code": 1,
+                  "response_flags": 2,
+                  "Value": 3
+                },
+                "renameByName": {
+                  "destination_service_name": "Service",
+                  "response_code": "Code",
+                  "response_flags": "Flag",
+                  "Value": "Count"
+                }
+              }
+            },
+            {
+              "id": "sortBy",
+              "options": {
+                "fields": {},
+                "sort": [
+                  {
+                    "field": "Count",
+                    "desc": true
+                  }
+                ]
+              }
+            }
+          ],
+          "fieldConfig": {
+            "defaults": {
+              "noValue": "No HTTP 4xx / 5xx errors in last 1h"
+            },
+            "overrides": [
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "Code"
+                },
+                "properties": [
+                  {
+                    "id": "custom.width",
+                    "value": 75
+                  },
+                  {
+                    "id": "mappings",
+                    "value": [
+                      {
+                        "type": "regex",
+                        "options": {
+                          "pattern": "^5\\d\\d$",
+                          "result": {
+                            "color": "red"
+                          }
+                        }
+                      },
+                      {
+                        "type": "regex",
+                        "options": {
+                          "pattern": "^4\\d\\d$",
+                          "result": {
+                            "color": "yellow"
+                          }
+                        }
+                      }
+                    ]
+                  },
+                  {
+                    "id": "custom.cellOptions",
+                    "value": {
+                      "type": "color-background"
+                    }
+                  }
+                ]
+              },
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "Flag"
+                },
+                "properties": [
+                  {
+                    "id": "custom.width",
+                    "value": 155
+                  },
+                  {
+                    "id": "mappings",
+                    "value": [
+                      {
+                        "type": "value",
+                        "options": {
+                          "UAEX": {
+                            "text": "Authelia (UAEX)",
+                            "color": "orange"
+                          },
+                          "UF": {
+                            "text": "Backend down (UF)",
+                            "color": "red"
+                          },
+                          "UH": {
+                            "text": "No healthy pod (UH)",
+                            "color": "red"
+                          },
+                          "UT": {
+                            "text": "Timeout (UT)",
+                            "color": "red"
+                          },
+                          "NR": {
+                            "text": "No route (NR)",
+                            "color": "yellow"
+                          }
+                        }
+                      }
+                    ]
+                  },
+                  {
+                    "id": "custom.cellOptions",
+                    "value": {
+                      "type": "color-text"
+                    }
+                  }
+                ]
+              },
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "Count"
+                },
+                "properties": [
+                  {
+                    "id": "custom.width",
+                    "value": 75
+                  },
+                  {
+                    "id": "decimals",
+                    "value": 0
+                  }
+                ]
+              }
+            ]
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "instant": true,
+              "format": "table",
+              "expr": "round(sum by (destination_service_name, response_code, response_flags) (increase(istio_requests_total{response_code=~\"[45]..\"}[1h]))) > 0"
+            }
+          ]
+        },
+        {
+          "id": 16,
+          "title": "Why? Mesh TCP Failures Breakdown (1h)",
+          "type": "table",
+          "gridPos": {
+            "h": 14,
+            "w": 12,
+            "x": 12,
+            "y": 4
+          },
+          "datasource": {
+            "type": "prometheus",
+            "uid": "victoriametrics"
+          },
+          "options": {
+            "showHeader": true
+          },
+          "transformations": [
+            {
+              "id": "organize",
+              "options": {
+                "excludeByName": {
+                  "Time": true
+                },
+                "indexByName": {
+                  "source_workload": 0,
+                  "destination_service_name": 1,
+                  "response_flags": 2,
+                  "Value": 3
+                },
+                "renameByName": {
+                  "source_workload": "Source",
+                  "destination_service_name": "Destination",
+                  "response_flags": "Flag",
+                  "Value": "Count"
+                }
+              }
+            },
+            {
+              "id": "sortBy",
+              "options": {
+                "fields": {},
+                "sort": [
+                  {
+                    "field": "Count",
+                    "desc": true
+                  }
+                ]
+              }
+            }
+          ],
+          "fieldConfig": {
+            "defaults": {
+              "noValue": "No Mesh TCP failures in last 1h"
+            },
+            "overrides": [
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "Flag"
+                },
+                "properties": [
+                  {
+                    "id": "custom.width",
+                    "value": 95
+                  }
+                ]
+              },
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "Count"
+                },
+                "properties": [
+                  {
+                    "id": "custom.width",
+                    "value": 75
+                  },
+                  {
+                    "id": "decimals",
+                    "value": 0
+                  }
+                ]
+              }
+            ]
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "instant": true,
+              "format": "table",
+              "expr": "round(sum by (source_workload, destination_service_name, response_flags) (increase(istio_tcp_connections_failed_total[1h]))) > 0"
             }
           ]
         }
