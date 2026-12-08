@@ -17,7 +17,7 @@ data:
       "version": 1,
       "refresh": "30s",
       "time": {
-        "from": "now-1h",
+        "from": "now-6h",
         "to": "now"
       },
       "templating": {
@@ -95,6 +95,36 @@ data:
             }
           },
           {
+            "name": "severity",
+            "label": "Severity",
+            "type": "custom",
+            "query": "Errors : (error OR failed OR fatal OR panic OR exception OR traceback), Errors + Warnings : (error OR warn OR warning OR failed OR fatal OR panic OR exception OR traceback), All : *",
+            "options": [
+              {
+                "selected": true,
+                "text": "Errors",
+                "value": "(error OR failed OR fatal OR panic OR exception OR traceback)"
+              },
+              {
+                "selected": false,
+                "text": "Errors + Warnings",
+                "value": "(error OR warn OR warning OR failed OR fatal OR panic OR exception OR traceback)"
+              },
+              {
+                "selected": false,
+                "text": "All",
+                "value": "*"
+              }
+            ],
+            "current": {
+              "selected": true,
+              "text": "Errors",
+              "value": "(error OR failed OR fatal OR panic OR exception OR traceback)"
+            },
+            "includeAll": false,
+            "multi": false
+          },
+          {
             "name": "search",
             "label": "Search",
             "type": "textbox",
@@ -137,7 +167,7 @@ data:
             {
               "refId": "A",
               "queryType": "statsRange",
-              "expr": "kubernetes.pod_namespace:~\"^(${namespace:regex})$\" kubernetes.container_name:~\"^(${container:regex})$\" kubernetes.pod_name:~\"^(${pod:regex})$\" ${search} | stats by (kubernetes.pod_namespace) count() as logs",
+              "expr": "kubernetes.pod_namespace:~\"^(${namespace:regex})$\" kubernetes.container_name:~\"^(${container:regex})$\" kubernetes.pod_name:~\"^(${pod:regex})$\" ${severity:raw} ${search} | stats by (kubernetes.pod_namespace) count() as logs",
               "legendFormat": "{{kubernetes.pod_namespace}}"
             }
           ]
@@ -171,7 +201,7 @@ data:
               "refId": "A",
               "queryType": "instant",
               "maxLines": 500,
-              "expr": "kubernetes.pod_namespace:~\"^(${namespace:regex})$\" kubernetes.container_name:~\"^(${container:regex})$\" kubernetes.pod_name:~\"^(${pod:regex})$\" ${search}"
+              "expr": "kubernetes.pod_namespace:~\"^(${namespace:regex})$\" kubernetes.container_name:~\"^(${container:regex})$\" kubernetes.pod_name:~\"^(${pod:regex})$\" ${severity:raw} ${search}"
             }
           ]
         }
@@ -192,7 +222,7 @@ data:
       "version": 1,
       "refresh": "30s",
       "time": {
-        "from": "now-1h",
+        "from": "now-6h",
         "to": "now"
       },
       "templating": {
@@ -244,6 +274,36 @@ data:
               "text": "All",
               "value": "$__all"
             }
+          },
+          {
+            "name": "severity",
+            "label": "Severity",
+            "type": "custom",
+            "query": "Errors (0-3) : priority:~\"^[0-3]$\", Errors + Warnings (0-4) : priority:~\"^[0-4]$\", All : *",
+            "options": [
+              {
+                "selected": true,
+                "text": "Errors (0-3)",
+                "value": "priority:~\"^[0-3]$\""
+              },
+              {
+                "selected": false,
+                "text": "Errors + Warnings (0-4)",
+                "value": "priority:~\"^[0-4]$\""
+              },
+              {
+                "selected": false,
+                "text": "All",
+                "value": "*"
+              }
+            ],
+            "current": {
+              "selected": true,
+              "text": "Errors (0-3)",
+              "value": "priority:~\"^[0-3]$\""
+            },
+            "includeAll": false,
+            "multi": false
           },
           {
             "name": "search",
@@ -335,7 +395,7 @@ data:
             {
               "refId": "A",
               "queryType": "statsRange",
-              "expr": "source:\"host-journald\" node:~\"^(${node:regex})$\" unit:~\"^(${unit:regex})$\" ${search} | stats by (node) count() as logs",
+              "expr": "source:\"host-journald\" node:~\"^(${node:regex})$\" unit:~\"^(${unit:regex})$\" ${severity:raw} ${search} | stats by (node) count() as logs",
               "legendFormat": "{{node}}"
             }
           ]
@@ -369,7 +429,7 @@ data:
               "refId": "A",
               "queryType": "instant",
               "maxLines": 500,
-              "expr": "source:\"host-journald\" node:~\"^(${node:regex})$\" unit:~\"^(${unit:regex})$\" ${search}"
+              "expr": "source:\"host-journald\" node:~\"^(${node:regex})$\" unit:~\"^(${unit:regex})$\" ${severity:raw} ${search}"
             }
           ]
         }
