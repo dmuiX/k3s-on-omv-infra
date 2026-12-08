@@ -2240,7 +2240,7 @@ data:
             "h": 7,
             "w": 12,
             "x": 0,
-            "y": 41
+            "y": 48
           },
           "datasource": {
             "type": "prometheus",
@@ -2315,7 +2315,7 @@ data:
             "h": 7,
             "w": 12,
             "x": 12,
-            "y": 41
+            "y": 48
           },
           "datasource": {
             "type": "prometheus",
@@ -2816,6 +2816,301 @@ data:
               "instant": true,
               "format": "table",
               "expr": "max by (node, device, model_name) (((sum by (node, device) (max_over_time(smartctl_device_attribute{attribute_name=~\"Reallocated_Sector_Ct|Current_Pending_Sector|Offline_Uncorrectable|Reported_Uncorrect\",attribute_value_type=\"raw\"}[7d])) - sum by (node, device) (min_over_time(smartctl_device_attribute{attribute_name=~\"Reallocated_Sector_Ct|Current_Pending_Sector|Offline_Uncorrectable|Reported_Uncorrect\",attribute_value_type=\"raw\"}[7d]))) or (max by (node, device) (max_over_time(smartctl_device_media_errors[7d])) - max by (node, device) (min_over_time(smartctl_device_media_errors[7d])))) * on(node, device) group_left(model_name) (0 * smartctl_device{model_name!~\"IET VIRTUAL-DISK|unknown\"} + 1))"
+            }
+          ]
+        },
+        {
+          "id": 16,
+          "title": "Bees Deduplication",
+          "type": "table",
+          "gridPos": {
+            "h": 7,
+            "w": 24,
+            "x": 0,
+            "y": 41
+          },
+          "datasource": {
+            "type": "prometheus",
+            "uid": "victoriametrics"
+          },
+          "options": {
+            "showHeader": true
+          },
+          "transformations": [
+            {
+              "id": "merge",
+              "options": {}
+            },
+            {
+              "id": "sortBy",
+              "options": {
+                "fields": {},
+                "sort": [
+                  {
+                    "field": "node",
+                    "desc": false
+                  },
+                  {
+                    "field": "volume",
+                    "desc": false
+                  }
+                ]
+              }
+            },
+            {
+              "id": "organize",
+              "options": {
+                "excludeByName": {
+                  "Time": true
+                },
+                "indexByName": {
+                  "node": 0,
+                  "volume": 1,
+                  "Value #A": 2,
+                  "Value #B": 3,
+                  "Value #C": 4,
+                  "Value #D": 5,
+                  "Value #E": 6,
+                  "Value #F": 7
+                },
+                "renameByName": {
+                  "node": "Node",
+                  "volume": "Volume",
+                  "Value #A": "Status",
+                  "Value #B": "Progress",
+                  "Value #C": "Rate",
+                  "Value #D": "Deduped",
+                  "Value #E": "Size",
+                  "Value #F": "Updated"
+                }
+              }
+            }
+          ],
+          "fieldConfig": {
+            "defaults": {},
+            "overrides": [
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "Node"
+                },
+                "properties": [
+                  {
+                    "id": "custom.width",
+                    "value": 95
+                  },
+                  {
+                    "id": "mappings",
+                    "value": [
+                      {
+                        "type": "value",
+                        "options": {
+                          "omv": {
+                            "color": "#5fafff"
+                          },
+                          "wyse5070": {
+                            "color": "#0087ff"
+                          },
+                          "raspi4": {
+                            "color": "#d7005f"
+                          }
+                        }
+                      }
+                    ]
+                  },
+                  {
+                    "id": "custom.cellOptions",
+                    "value": {
+                      "type": "color-text"
+                    }
+                  }
+                ]
+              },
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "Status"
+                },
+                "properties": [
+                  {
+                    "id": "custom.width",
+                    "value": 90
+                  },
+                  {
+                    "id": "mappings",
+                    "value": [
+                      {
+                        "type": "value",
+                        "options": {
+                          "0": {
+                            "text": "PAUSED",
+                            "color": "yellow"
+                          },
+                          "1": {
+                            "text": "ACTIVE",
+                            "color": "green"
+                          }
+                        }
+                      }
+                    ]
+                  },
+                  {
+                    "id": "custom.cellOptions",
+                    "value": {
+                      "type": "color-background"
+                    }
+                  }
+                ]
+              },
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "Progress"
+                },
+                "properties": [
+                  {
+                    "id": "custom.width",
+                    "value": 130
+                  },
+                  {
+                    "id": "unit",
+                    "value": "percent"
+                  },
+                  {
+                    "id": "min",
+                    "value": 0
+                  },
+                  {
+                    "id": "max",
+                    "value": 100
+                  },
+                  {
+                    "id": "decimals",
+                    "value": 1
+                  },
+                  {
+                    "id": "custom.cellOptions",
+                    "value": {
+                      "type": "gauge",
+                      "mode": "lcd"
+                    }
+                  }
+                ]
+              },
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "Rate"
+                },
+                "properties": [
+                  {
+                    "id": "custom.width",
+                    "value": 105
+                  },
+                  {
+                    "id": "unit",
+                    "value": "Bps"
+                  },
+                  {
+                    "id": "decimals",
+                    "value": 2
+                  }
+                ]
+              },
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "Deduped"
+                },
+                "properties": [
+                  {
+                    "id": "custom.width",
+                    "value": 100
+                  },
+                  {
+                    "id": "unit",
+                    "value": "bytes"
+                  },
+                  {
+                    "id": "decimals",
+                    "value": 1
+                  }
+                ]
+              },
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "Size"
+                },
+                "properties": [
+                  {
+                    "id": "custom.width",
+                    "value": 95
+                  },
+                  {
+                    "id": "unit",
+                    "value": "bytes"
+                  },
+                  {
+                    "id": "decimals",
+                    "value": 1
+                  }
+                ]
+              },
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "Updated"
+                },
+                "properties": [
+                  {
+                    "id": "custom.width",
+                    "value": 135
+                  },
+                  {
+                    "id": "unit",
+                    "value": "dateTimeFromNow"
+                  }
+                ]
+              }
+            ]
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "instant": true,
+              "format": "table",
+              "expr": "max by (node, volume) (bees_volume_active)"
+            },
+            {
+              "refId": "B",
+              "instant": true,
+              "format": "table",
+              "expr": "max by (node, volume) (bees_volume_progress_percent)"
+            },
+            {
+              "refId": "C",
+              "instant": true,
+              "format": "table",
+              "expr": "max by (node, volume) (bees_volume_dedup_bytes_per_second)"
+            },
+            {
+              "refId": "D",
+              "instant": true,
+              "format": "table",
+              "expr": "max by (node, volume) (bees_volume_dedup_bytes_total)"
+            },
+            {
+              "refId": "E",
+              "instant": true,
+              "format": "table",
+              "expr": "max by (node, volume) (bees_volume_size_bytes)"
+            },
+            {
+              "refId": "F",
+              "instant": true,
+              "format": "table",
+              "expr": "max by (node, volume) (bees_volume_last_update_timestamp_seconds) * 1000"
             }
           ]
         }
