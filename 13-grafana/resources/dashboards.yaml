@@ -1800,7 +1800,12 @@ data:
                   "job": true,
                   "sysname": true,
                   "version": true,
-                  "prometheus": true
+                  "prometheus": true,
+                  "container": true,
+                  "endpoint": true,
+                  "namespace": true,
+                  "pod": true,
+                  "service": true
                 },
                 "indexByName": {
                   "nodename": 0,
@@ -1808,7 +1813,8 @@ data:
                   "release": 2,
                   "machine": 3,
                   "Value #B": 4,
-                  "Value #C": 5
+                  "Value #C": 5,
+                  "ip": 6
                 },
                 "renameByName": {
                   "nodename": "Node",
@@ -1816,7 +1822,8 @@ data:
                   "release": "Kernel",
                   "machine": "Arch",
                   "Value #B": "CPUs",
-                  "Value #C": "RAM"
+                  "Value #C": "RAM",
+                  "ip": "IP"
                 }
               }
             }
@@ -1917,7 +1924,7 @@ data:
               "refId": "A",
               "instant": true,
               "format": "table",
-              "expr": "sort_by_label(node_uname_info{nodename=~\"^(${node:regex})$\"} * on(instance) group_left(pretty_name) node_os_info, \"nodename\")"
+              "expr": "sort_by_label(label_replace(node_uname_info{nodename=~\"^(${node:regex})$\"} * on(instance) group_left(pretty_name) node_os_info, \"ip\", \"$1\", \"instance\", \"^([^:]+):.*$\"), \"nodename\")"
             },
             {
               "refId": "B",
@@ -1995,7 +2002,7 @@ data:
           "title": "Temperatures (°C) — CPU, Mainboard, NVMe & Disks",
           "type": "bargauge",
           "gridPos": {
-            "h": 8,
+            "h": 9,
             "w": 16,
             "x": 0,
             "y": 12
@@ -2053,7 +2060,7 @@ data:
           "title": "Fans (RPM)",
           "type": "bargauge",
           "gridPos": {
-            "h": 8,
+            "h": 9,
             "w": 8,
             "x": 16,
             "y": 12
@@ -2119,7 +2126,7 @@ data:
             "h": 8,
             "w": 14,
             "x": 0,
-            "y": 20
+            "y": 21
           },
           "datasource": {
             "type": "prometheus",
@@ -2177,7 +2184,7 @@ data:
             "h": 8,
             "w": 10,
             "x": 14,
-            "y": 20
+            "y": 21
           },
           "datasource": {
             "type": "prometheus",
@@ -2233,7 +2240,7 @@ data:
             "h": 7,
             "w": 12,
             "x": 0,
-            "y": 36
+            "y": 41
           },
           "datasource": {
             "type": "prometheus",
@@ -2308,7 +2315,7 @@ data:
             "h": 7,
             "w": 12,
             "x": 12,
-            "y": 36
+            "y": 41
           },
           "datasource": {
             "type": "prometheus",
@@ -2405,10 +2412,10 @@ data:
           "title": "S.M.A.R.T. Disk Details (Physical Drives)",
           "type": "table",
           "gridPos": {
-            "h": 8,
+            "h": 12,
             "w": 24,
             "x": 0,
-            "y": 28
+            "y": 29
           },
           "datasource": {
             "type": "prometheus",
