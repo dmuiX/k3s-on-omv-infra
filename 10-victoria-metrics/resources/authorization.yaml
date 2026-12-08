@@ -1,6 +1,6 @@
 # Restrict VictoriaMetrics single HTTP port 8428 over Istio Ambient mTLS to
-# authorized cluster consumers: Istio Gateway (Authelia ext_authz), vmagent
-# remoteWrite, backup job, OpenCost, Radar, and Grafana.
+# authorized internal cluster consumers: vmagent remoteWrite, backup job,
+# OpenCost, Radar, and Grafana (no external Gateway UI exposure).
 apiVersion: security.istio.io/v1
 kind: AuthorizationPolicy
 metadata:
@@ -18,7 +18,6 @@ spec:
     - from:
         - source:
             notPrincipals:
-              - cluster.local/ns/istio-gateway/sa/istio-gateway-istio
               - cluster.local/ns/victoria-metrics/sa/vmagent-victoria-metrics
               - cluster.local/ns/victoria-metrics/sa/victoria-metrics-backup
               - cluster.local/ns/opencost/sa/opencost

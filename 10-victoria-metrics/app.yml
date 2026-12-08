@@ -234,22 +234,6 @@ spec:
     path: charts/openbao-secrets-helper
   - repoURL: https://github.com/dmuiX/k3s-on-omv-infra.git
     targetRevision: main
-    path: charts/web-access
-    helm:
-      releaseName: victoria-metrics-web-access
-      valueFiles:
-      - $live/infra/victoria-metrics/web-access-values.yml
-      valuesObject:
-        name: victoria-metrics
-        namespace: victoria-metrics
-        route:
-          backend:
-            name: vmsingle-victoria-metrics
-            port: 8428
-        extAuthz:
-          enabled: true
-  - repoURL: https://github.com/dmuiX/k3s-on-omv-infra.git
-    targetRevision: main
     path: charts/restic-backup
     helm:
       releaseName: victoria-metrics-backup
