@@ -1817,6 +1817,42 @@ data:
               {
                 "matcher": {
                   "id": "byName",
+                  "options": "Node"
+                },
+                "properties": [
+                  {
+                    "id": "mappings",
+                    "value": [
+                      {
+                        "type": "value",
+                        "options": {
+                          "omv": {
+                            "color": "#5fafff"
+                          },
+                          "wyse5070": {
+                            "color": "#0087ff"
+                          },
+                          "raspi4": {
+                            "color": "#d7005f"
+                          },
+                          "raspi4-k3s-node": {
+                            "color": "#d7005f"
+                          }
+                        }
+                      }
+                    ]
+                  },
+                  {
+                    "id": "custom.cellOptions",
+                    "value": {
+                      "type": "color-text"
+                    }
+                  }
+                ]
+              },
+              {
+                "matcher": {
+                  "id": "byName",
                   "options": "RAM"
                 },
                 "properties": [
@@ -2182,7 +2218,54 @@ data:
             "defaults": {
               "unit": "celsius",
               "decimals": 1
-            }
+            },
+            "overrides": [
+              {
+                "matcher": {
+                  "id": "byRegexp",
+                  "options": "^omv"
+                },
+                "properties": [
+                  {
+                    "id": "color",
+                    "value": {
+                      "mode": "fixed",
+                      "fixedColor": "#5fafff"
+                    }
+                  }
+                ]
+              },
+              {
+                "matcher": {
+                  "id": "byRegexp",
+                  "options": "^wyse5070"
+                },
+                "properties": [
+                  {
+                    "id": "color",
+                    "value": {
+                      "mode": "fixed",
+                      "fixedColor": "#0087ff"
+                    }
+                  }
+                ]
+              },
+              {
+                "matcher": {
+                  "id": "byRegexp",
+                  "options": "^raspi4"
+                },
+                "properties": [
+                  {
+                    "id": "color",
+                    "value": {
+                      "mode": "fixed",
+                      "fixedColor": "#d7005f"
+                    }
+                  }
+                ]
+              }
+            ]
           },
           "targets": [
             {
@@ -2212,7 +2295,72 @@ data:
               "min": 0,
               "max": 100,
               "decimals": 1
-            }
+            },
+            "overrides": [
+              {
+                "matcher": {
+                  "id": "byRegexp",
+                  "options": "^omv"
+                },
+                "properties": [
+                  {
+                    "id": "color",
+                    "value": {
+                      "mode": "fixed",
+                      "fixedColor": "#5fafff"
+                    }
+                  }
+                ]
+              },
+              {
+                "matcher": {
+                  "id": "byRegexp",
+                  "options": "^wyse5070"
+                },
+                "properties": [
+                  {
+                    "id": "color",
+                    "value": {
+                      "mode": "fixed",
+                      "fixedColor": "#0087ff"
+                    }
+                  }
+                ]
+              },
+              {
+                "matcher": {
+                  "id": "byRegexp",
+                  "options": "^raspi4"
+                },
+                "properties": [
+                  {
+                    "id": "color",
+                    "value": {
+                      "mode": "fixed",
+                      "fixedColor": "#d7005f"
+                    }
+                  }
+                ]
+              },
+              {
+                "matcher": {
+                  "id": "byRegexp",
+                  "options": "RAM$"
+                },
+                "properties": [
+                  {
+                    "id": "custom.lineStyle",
+                    "value": {
+                      "fill": "dash",
+                      "dash": [
+                        6,
+                        4
+                      ]
+                    }
+                  }
+                ]
+              }
+            ]
           },
           "targets": [
             {
@@ -2354,6 +2502,42 @@ data:
           "fieldConfig": {
             "defaults": {},
             "overrides": [
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "Node"
+                },
+                "properties": [
+                  {
+                    "id": "mappings",
+                    "value": [
+                      {
+                        "type": "value",
+                        "options": {
+                          "omv": {
+                            "color": "#5fafff"
+                          },
+                          "wyse5070": {
+                            "color": "#0087ff"
+                          },
+                          "raspi4": {
+                            "color": "#d7005f"
+                          },
+                          "raspi4-k3s-node": {
+                            "color": "#d7005f"
+                          }
+                        }
+                      }
+                    ]
+                  },
+                  {
+                    "id": "custom.cellOptions",
+                    "value": {
+                      "type": "color-text"
+                    }
+                  }
+                ]
+              },
               {
                 "matcher": {
                   "id": "byName",
