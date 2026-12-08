@@ -21,6 +21,7 @@ spec:
             notPrincipals:
               - cluster.local/ns/istio-gateway/sa/istio-gateway-istio
               - cluster.local/ns/victoria-logs-collector/sa/victoria-logs-collector
+              - cluster.local/ns/victoria-logs-collector/sa/host-journal-collector
               - cluster.local/ns/victoria-logs/sa/victoria-logs-backup
               - cluster.local/ns/victoria-metrics/sa/vmagent-victoria-metrics
               - cluster.local/ns/grafana/sa/grafana

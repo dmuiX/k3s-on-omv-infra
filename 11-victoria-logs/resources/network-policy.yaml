@@ -45,6 +45,12 @@ spec:
               app.kubernetes.io/name: victoria-logs-collector
         - namespaceSelector:
             matchLabels:
+              kubernetes.io/metadata.name: victoria-logs-collector
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: host-journal-collector
+        - namespaceSelector:
+            matchLabels:
               kubernetes.io/metadata.name: victoria-metrics
           podSelector:
             matchLabels:

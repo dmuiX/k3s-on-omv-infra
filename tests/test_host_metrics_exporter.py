@@ -94,6 +94,42 @@ class HostMetricsExporterTest(unittest.TestCase):
         self.assertNotIn("/host/run", mounts)
         self.assertEqual(mounts, {"/app", "/host/srv"})
 
+    def test_systemd_exporter_and_host_journal_collector_are_non_root(self) -> None:
+        systemd_path = ROOT / "10-victoria-metrics/resources/systemd-exporter.yaml"
+        systemd_docs = list(yaml.safe_load_all(systemd_path.read_text("utf-8")))
+        systemd_ds = next(d for d in systemd_docs if d["kind"] == "DaemonSet")
+        pod_sc = systemd_ds["spec"]["template"]["spec"]["securityContext"]
+        self.assertIs(pod_sc["runAsNonRoot"], True)
+        self.assertEqual(pod_sc["runAsUser"], 65534)
+        c0 = systemd_ds["spec"]["template"]["spec"]["containers"][0]
+        self.assertIn("@sha256:", c0["image"])
+        self.assertIs(c0["securityContext"]["readOnlyRootFilesystem"], True)
+        self.assertEqual(
+            {m["mountPath"] for m in c0["volumeMounts"]},
+            {"/run/dbus/system_bus_socket"},
+        )
+
+        journal_path = (
+            ROOT / "12-victoria-logs-collector/resources/host-journal-collector.yaml"
+        )
+        journal_docs = list(yaml.safe_load_all(journal_path.read_text("utf-8")))
+        journal_ds = next(d for d in journal_docs if d["kind"] == "DaemonSet")
+        j_pod_sc = journal_ds["spec"]["template"]["spec"]["securityContext"]
+        self.assertIs(j_pod_sc["runAsNonRoot"], True)
+        self.assertEqual(j_pod_sc["runAsUser"], 65534)
+        self.assertEqual(j_pod_sc["runAsGroup"], 999)
+        self.assertEqual(j_pod_sc["supplementalGroups"], [999])
+        jc0 = journal_ds["spec"]["template"]["spec"]["containers"][0]
+        self.assertIn("@sha256:", jc0["image"])
+        self.assertIs(jc0["securityContext"]["readOnlyRootFilesystem"], True)
+
+        authz = (ROOT / "11-victoria-logs/resources/authorization.yaml").read_text(
+            "utf-8"
+        )
+        self.assertIn(
+            "cluster.local/ns/victoria-logs-collector/sa/host-journal-collector", authz
+        )
+
 
 if __name__ == "__main__":
     unittest.main()
