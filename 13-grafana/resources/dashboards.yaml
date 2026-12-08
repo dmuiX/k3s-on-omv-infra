@@ -1640,7 +1640,7 @@ data:
             {
               "refId": "A",
               "instant": true,
-              "expr": "sort_by_label(label_replace(label_replace(label_replace(label_replace((100 - avg by (instance) (rate(node_cpu_seconds_total{mode=\"idle\"}[5m])) * 100) * on(instance) group_left(nodename) (0 * node_uname_info{nodename=~\"^(${node:regex})$\"} + 1), \"node_label\", \"$1\", \"nodename\", \"(.*)\"), \"node_label\", \"🩵 omv\", \"nodename\", \"^omv$\"), \"node_label\", \"🔵 wyse5070\", \"nodename\", \"^wyse5070$\"), \"node_label\", \"🩷 raspi4\", \"nodename\", \"^raspi4.*$\"), \"nodename\")",
+              "expr": "sort_by_label(label_replace(label_replace(label_replace(label_replace((100 - avg by (instance) (rate(node_cpu_seconds_total{mode=\"idle\"}[5m])) * 100) * on(instance) group_left(nodename) (0 * node_uname_info{nodename=~\"^(${node:regex})$\"} + 1), \"node_label\", \"$1\", \"nodename\", \"(.*)\"), \"node_label\", \"🩵 omv\", \"nodename\", \"^omv$\"), \"node_label\", \"💙 wyse5070\", \"nodename\", \"^wyse5070$\"), \"node_label\", \"🩷 raspi4\", \"nodename\", \"^raspi4.*$\"), \"nodename\")",
               "legendFormat": "{{node_label}}"
             }
           ]
@@ -1697,7 +1697,7 @@ data:
             {
               "refId": "A",
               "instant": true,
-              "expr": "sort_by_label(label_replace(label_replace(label_replace(label_replace(((1 - (node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes)) * 100) * on(instance) group_left(nodename) (0 * node_uname_info{nodename=~\"^(${node:regex})$\"} + 1), \"node_label\", \"$1\", \"nodename\", \"(.*)\"), \"node_label\", \"🩵 omv\", \"nodename\", \"^omv$\"), \"node_label\", \"🔵 wyse5070\", \"nodename\", \"^wyse5070$\"), \"node_label\", \"🩷 raspi4\", \"nodename\", \"^raspi4.*$\"), \"nodename\")",
+              "expr": "sort_by_label(label_replace(label_replace(label_replace(label_replace(((1 - (node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes)) * 100) * on(instance) group_left(nodename) (0 * node_uname_info{nodename=~\"^(${node:regex})$\"} + 1), \"node_label\", \"$1\", \"nodename\", \"(.*)\"), \"node_label\", \"🩵 omv\", \"nodename\", \"^omv$\"), \"node_label\", \"💙 wyse5070\", \"nodename\", \"^wyse5070$\"), \"node_label\", \"🩷 raspi4\", \"nodename\", \"^raspi4.*$\"), \"nodename\")",
               "legendFormat": "{{node_label}}"
             }
           ]
@@ -1755,7 +1755,7 @@ data:
             {
               "refId": "A",
               "instant": true,
-              "expr": "sort_by_label(label_replace(label_replace(label_replace(label_replace((time() - node_boot_time_seconds) * on(instance) group_left(nodename) (0 * node_uname_info{nodename=~\"^(${node:regex})$\"} + 1), \"node_label\", \"$1\", \"nodename\", \"(.*)\"), \"node_label\", \"🩵 omv\", \"nodename\", \"^omv$\"), \"node_label\", \"🔵 wyse5070\", \"nodename\", \"^wyse5070$\"), \"node_label\", \"🩷 raspi4\", \"nodename\", \"^raspi4.*$\"), \"nodename\")",
+              "expr": "sort_by_label(label_replace(label_replace(label_replace(label_replace((time() - node_boot_time_seconds) * on(instance) group_left(nodename) (0 * node_uname_info{nodename=~\"^(${node:regex})$\"} + 1), \"node_label\", \"$1\", \"nodename\", \"(.*)\"), \"node_label\", \"🩵 omv\", \"nodename\", \"^omv$\"), \"node_label\", \"💙 wyse5070\", \"nodename\", \"^wyse5070$\"), \"node_label\", \"🩷 raspi4\", \"nodename\", \"^raspi4.*$\"), \"nodename\")",
               "legendFormat": "{{node_label}}"
             }
           ]
@@ -1985,7 +1985,7 @@ data:
             {
               "refId": "A",
               "instant": true,
-              "expr": "sort_by_label(label_replace(label_replace(label_replace(label_replace((label_replace(node_load1 * on(instance) group_left(nodename) (0 * node_uname_info{nodename=~\"^(${node:regex})$\"} + 1), \"win\", \"01m\", \"__name__\", \".*\") or label_replace(node_load5 * on(instance) group_left(nodename) (0 * node_uname_info{nodename=~\"^(${node:regex})$\"} + 1), \"win\", \"05m\", \"__name__\", \".*\") or label_replace(node_load15 * on(instance) group_left(nodename) (0 * node_uname_info{nodename=~\"^(${node:regex})$\"} + 1), \"win\", \"15m\", \"__name__\", \".*\")), \"node_label\", \"$1\", \"nodename\", \"(.*)\"), \"node_label\", \"🩵 omv\", \"nodename\", \"^omv$\"), \"node_label\", \"🔵 wyse5070\", \"nodename\", \"^wyse5070$\"), \"node_label\", \"🩷 raspi4\", \"nodename\", \"^raspi4.*$\"), \"nodename\", \"win\")",
+              "expr": "sort_by_label(label_replace(label_replace(label_replace(label_replace((label_replace(node_load1 * on(instance) group_left(nodename) (0 * node_uname_info{nodename=~\"^(${node:regex})$\"} + 1), \"win\", \"01m\", \"__name__\", \".*\") or label_replace(node_load5 * on(instance) group_left(nodename) (0 * node_uname_info{nodename=~\"^(${node:regex})$\"} + 1), \"win\", \"05m\", \"__name__\", \".*\") or label_replace(node_load15 * on(instance) group_left(nodename) (0 * node_uname_info{nodename=~\"^(${node:regex})$\"} + 1), \"win\", \"15m\", \"__name__\", \".*\")), \"node_label\", \"$1\", \"nodename\", \"(.*)\"), \"node_label\", \"🩵 omv\", \"nodename\", \"^omv$\"), \"node_label\", \"💙 wyse5070\", \"nodename\", \"^wyse5070$\"), \"node_label\", \"🩷 raspi4\", \"nodename\", \"^raspi4.*$\"), \"nodename\", \"win\")",
               "legendFormat": "{{node_label}} ({{win}})"
             }
           ]
@@ -2043,7 +2043,7 @@ data:
             {
               "refId": "A",
               "instant": true,
-              "expr": "sort_by_label(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(max by (nodename, chip_name) ((node_hwmon_temp_celsius > 0) * on(instance, chip) group_left(chip_name) node_hwmon_chip_names{chip_name!~\"acpitz|r8169.*|it8628\"} * on(instance) group_left(nodename) (0 * node_uname_info{nodename=~\"^(${node:regex})$\"} + 1)), \"sensor_name\", \"$1\", \"chip_name\", \"(.*)\"), \"sensor_name\", \"CPU\", \"chip_name\", \"^(k10temp|coretemp|cpu_thermal)$\"), \"sensor_name\", \"GPU\", \"chip_name\", \"^(amdgpu)$\"), \"sensor_name\", \"NVMe\", \"chip_name\", \"^(nvme)$\"), \"sensor_name\", \"HDDs\", \"chip_name\", \"^(drivetemp)$\"), \"sensor_name\", \"Mainboard\", \"chip_name\", \"^(gigabyte_wmi)$\"), \"node_label\", \"$1\", \"nodename\", \"(.*)\"), \"node_label\", \"🩵 omv\", \"nodename\", \"^omv$\"), \"node_label\", \"🔵 wyse5070\", \"nodename\", \"^wyse5070$\"), \"node_label\", \"🩷 raspi4\", \"nodename\", \"^raspi4.*$\"), \"nodename\", \"sensor_name\")",
+              "expr": "sort_by_label(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(max by (nodename, chip_name) ((node_hwmon_temp_celsius > 0) * on(instance, chip) group_left(chip_name) node_hwmon_chip_names{chip_name!~\"acpitz|r8169.*|it8628\"} * on(instance) group_left(nodename) (0 * node_uname_info{nodename=~\"^(${node:regex})$\"} + 1)), \"sensor_name\", \"$1\", \"chip_name\", \"(.*)\"), \"sensor_name\", \"CPU\", \"chip_name\", \"^(k10temp|coretemp|cpu_thermal)$\"), \"sensor_name\", \"GPU\", \"chip_name\", \"^(amdgpu)$\"), \"sensor_name\", \"NVMe\", \"chip_name\", \"^(nvme)$\"), \"sensor_name\", \"HDDs\", \"chip_name\", \"^(drivetemp)$\"), \"sensor_name\", \"Mainboard\", \"chip_name\", \"^(gigabyte_wmi)$\"), \"node_label\", \"$1\", \"nodename\", \"(.*)\"), \"node_label\", \"🩵 omv\", \"nodename\", \"^omv$\"), \"node_label\", \"💙 wyse5070\", \"nodename\", \"^wyse5070$\"), \"node_label\", \"🩷 raspi4\", \"nodename\", \"^raspi4.*$\"), \"nodename\", \"sensor_name\")",
               "legendFormat": "{{node_label}} · {{sensor_name}}"
             }
           ]
@@ -2106,7 +2106,7 @@ data:
             {
               "refId": "A",
               "instant": true,
-              "expr": "sort_by_label(label_replace(label_replace(label_replace(label_replace((node_hwmon_fan_rpm > 0) * on(instance) group_left(nodename) (0 * node_uname_info{nodename=~\"^(${node:regex})$\"} + 1), \"node_label\", \"$1\", \"nodename\", \"(.*)\"), \"node_label\", \"🩵 omv\", \"nodename\", \"^omv$\"), \"node_label\", \"🔵 wyse5070\", \"nodename\", \"^wyse5070$\"), \"node_label\", \"🩷 raspi4\", \"nodename\", \"^raspi4.*$\"), \"nodename\", \"sensor\")",
+              "expr": "sort_by_label(label_replace(label_replace(label_replace(label_replace((node_hwmon_fan_rpm > 0) * on(instance) group_left(nodename) (0 * node_uname_info{nodename=~\"^(${node:regex})$\"} + 1), \"node_label\", \"$1\", \"nodename\", \"(.*)\"), \"node_label\", \"🩵 omv\", \"nodename\", \"^omv$\"), \"node_label\", \"💙 wyse5070\", \"nodename\", \"^wyse5070$\"), \"node_label\", \"🩷 raspi4\", \"nodename\", \"^raspi4.*$\"), \"nodename\", \"sensor\")",
               "legendFormat": "{{node_label}} · {{sensor}}"
             }
           ]
@@ -2164,7 +2164,7 @@ data:
             {
               "refId": "A",
               "instant": true,
-              "expr": "sort_by_label(label_replace(label_replace(label_replace(label_replace(((1 - node_filesystem_avail_bytes{fstype!~\"tmpfs|overlay|squashfs|nsfs|autofs|fuse.*|cgroup.*|proc|sysfs|devtmpfs|ramfs\",mountpoint!~\"/var/lib/kubelet.*|/run.*|/proc.*|/sys.*|/boot.*\"} / node_filesystem_size_bytes{fstype!~\"tmpfs|overlay|squashfs|nsfs|autofs|fuse.*|cgroup.*|proc|sysfs|devtmpfs|ramfs\",mountpoint!~\"/var/lib/kubelet.*|/run.*|/proc.*|/sys.*|/boot.*\"}) * 100) * on(instance) group_left(nodename) (0 * node_uname_info{nodename=~\"^(${node:regex})$\"} + 1), \"node_label\", \"$1\", \"nodename\", \"(.*)\"), \"node_label\", \"🩵 omv\", \"nodename\", \"^omv$\"), \"node_label\", \"🔵 wyse5070\", \"nodename\", \"^wyse5070$\"), \"node_label\", \"🩷 raspi4\", \"nodename\", \"^raspi4.*$\"), \"nodename\", \"mountpoint\")",
+              "expr": "sort_by_label(label_replace(label_replace(label_replace(label_replace(((1 - node_filesystem_avail_bytes{fstype!~\"tmpfs|overlay|squashfs|nsfs|autofs|fuse.*|cgroup.*|proc|sysfs|devtmpfs|ramfs\",mountpoint!~\"/var/lib/kubelet.*|/run.*|/proc.*|/sys.*|/boot.*\"} / node_filesystem_size_bytes{fstype!~\"tmpfs|overlay|squashfs|nsfs|autofs|fuse.*|cgroup.*|proc|sysfs|devtmpfs|ramfs\",mountpoint!~\"/var/lib/kubelet.*|/run.*|/proc.*|/sys.*|/boot.*\"}) * 100) * on(instance) group_left(nodename) (0 * node_uname_info{nodename=~\"^(${node:regex})$\"} + 1), \"node_label\", \"$1\", \"nodename\", \"(.*)\"), \"node_label\", \"🩵 omv\", \"nodename\", \"^omv$\"), \"node_label\", \"💙 wyse5070\", \"nodename\", \"^wyse5070$\"), \"node_label\", \"🩷 raspi4\", \"nodename\", \"^raspi4.*$\"), \"nodename\", \"mountpoint\")",
               "legendFormat": "{{node_label}} · {{mountpoint}}"
             }
           ]
@@ -2220,7 +2220,7 @@ data:
             {
               "refId": "A",
               "instant": true,
-              "expr": "sort_by_label(label_replace(label_replace(label_replace(label_replace(node_filesystem_avail_bytes{fstype!~\"tmpfs|overlay|squashfs|nsfs|autofs|fuse.*|cgroup.*|proc|sysfs|devtmpfs|ramfs\",mountpoint!~\"/var/lib/kubelet.*|/run.*|/proc.*|/sys.*|/boot.*\"} * on(instance) group_left(nodename) (0 * node_uname_info{nodename=~\"^(${node:regex})$\"} + 1), \"node_label\", \"$1\", \"nodename\", \"(.*)\"), \"node_label\", \"🩵 omv\", \"nodename\", \"^omv$\"), \"node_label\", \"🔵 wyse5070\", \"nodename\", \"^wyse5070$\"), \"node_label\", \"🩷 raspi4\", \"nodename\", \"^raspi4.*$\"), \"nodename\", \"mountpoint\")",
+              "expr": "sort_by_label(label_replace(label_replace(label_replace(label_replace(node_filesystem_avail_bytes{fstype!~\"tmpfs|overlay|squashfs|nsfs|autofs|fuse.*|cgroup.*|proc|sysfs|devtmpfs|ramfs\",mountpoint!~\"/var/lib/kubelet.*|/run.*|/proc.*|/sys.*|/boot.*\"} * on(instance) group_left(nodename) (0 * node_uname_info{nodename=~\"^(${node:regex})$\"} + 1), \"node_label\", \"$1\", \"nodename\", \"(.*)\"), \"node_label\", \"🩵 omv\", \"nodename\", \"^omv$\"), \"node_label\", \"💙 wyse5070\", \"nodename\", \"^wyse5070$\"), \"node_label\", \"🩷 raspi4\", \"nodename\", \"^raspi4.*$\"), \"nodename\", \"mountpoint\")",
               "legendFormat": "{{node_label}} · {{mountpoint}}"
             }
           ]
@@ -2738,7 +2738,7 @@ data:
               "refId": "C",
               "instant": true,
               "format": "table",
-              "expr": "sum by (node, device) (smartctl_device_attribute{attribute_name=~\"Reallocated_Sector_Ct|Current_Pending_Sector|Offline_Uncorrectable|Reported_Uncorrect\",attribute_value_type=\"raw\"}) * on(node, device) group_left() (0 * smartctl_device{model_name!~\"IET VIRTUAL-DISK|unknown\"} + 1)"
+              "expr": "(sum by (node, device) (smartctl_device_attribute{attribute_name=~\"Reallocated_Sector_Ct|Current_Pending_Sector|Offline_Uncorrectable|Reported_Uncorrect\",attribute_value_type=\"raw\"}) or smartctl_device_media_errors) * on(node, device) group_left() (0 * smartctl_device{model_name!~\"IET VIRTUAL-DISK|unknown\"} + 1)"
             },
             {
               "refId": "D",
