@@ -2465,9 +2465,10 @@ data:
                   "Value #A": 4,
                   "Value #B": 5,
                   "Value #C": 6,
-                  "Value #E": 7,
-                  "Value #F": 8,
-                  "Value #G": 9
+                  "Value #H": 7,
+                  "Value #E": 8,
+                  "Value #F": 9,
+                  "Value #G": 10
                 },
                 "renameByName": {
                   "node": "Node",
@@ -2479,7 +2480,8 @@ data:
                   "Value #C": "Errors",
                   "Value #E": "Power On",
                   "Value #F": "Cycles",
-                  "Value #G": "Written"
+                  "Value #G": "Written",
+                  "Value #H": "+7d"
                 }
               }
             }
@@ -2649,7 +2651,7 @@ data:
                           "value": null
                         },
                         {
-                          "color": "red",
+                          "color": "yellow",
                           "value": 1
                         }
                       ]
@@ -2718,6 +2720,44 @@ data:
                     "value": 1
                   }
                 ]
+              },
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "+7d"
+                },
+                "properties": [
+                  {
+                    "id": "custom.width",
+                    "value": 65
+                  },
+                  {
+                    "id": "decimals",
+                    "value": 0
+                  },
+                  {
+                    "id": "thresholds",
+                    "value": {
+                      "mode": "absolute",
+                      "steps": [
+                        {
+                          "color": "green",
+                          "value": null
+                        },
+                        {
+                          "color": "red",
+                          "value": 1
+                        }
+                      ]
+                    }
+                  },
+                  {
+                    "id": "custom.cellOptions",
+                    "value": {
+                      "type": "color-background"
+                    }
+                  }
+                ]
               }
             ]
           },
@@ -2763,6 +2803,12 @@ data:
               "instant": true,
               "format": "table",
               "expr": "max by (node, device, model_name) ((max by (node, device) (smartctl_device_bytes_written) or (sum by (node, device) (smartctl_device_attribute{attribute_name=\"Total_LBAs_Written\",attribute_value_type=\"raw\"} > 1000000) * 512)) * on(node, device) group_left(model_name) (0 * smartctl_device{model_name!~\"IET VIRTUAL-DISK|unknown\"} + 1))"
+            },
+            {
+              "refId": "H",
+              "instant": true,
+              "format": "table",
+              "expr": "max by (node, device, model_name) ((sum by (node, device) (increase(smartctl_device_attribute{attribute_name=~\"Reallocated_Sector_Ct|Current_Pending_Sector|Offline_Uncorrectable|Reported_Uncorrect\",attribute_value_type=\"raw\"}[7d])) or max by (node, device) (increase(smartctl_device_media_errors[7d]))) * on(node, device) group_left(model_name) (0 * smartctl_device{model_name!~\"IET VIRTUAL-DISK|unknown\"} + 1))"
             }
           ]
         }
