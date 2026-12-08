@@ -3958,281 +3958,47 @@ data:
           ]
         },
         {
-          "id": 15,
-          "title": "Why? HTTP 4xx / 5xx Breakdown (1h)",
-          "type": "table",
+          "id": 17,
+          "title": "HTTP 4xx / 5xx Gateway Access Logs (Red = 5xx, Yellow = 4xx)",
+          "type": "logs",
           "gridPos": {
-            "h": 14,
-            "w": 12,
+            "h": 18,
+            "w": 24,
             "x": 0,
             "y": 4
           },
           "datasource": {
-            "type": "prometheus",
-            "uid": "victoriametrics"
+            "type": "victoriametrics-logs-datasource",
+            "uid": "victorialogs"
           },
           "options": {
-            "showHeader": true
-          },
-          "transformations": [
-            {
-              "id": "organize",
-              "options": {
-                "excludeByName": {
-                  "Time": true
-                },
-                "indexByName": {
-                  "destination_service_name": 0,
-                  "response_code": 1,
-                  "response_flags": 2,
-                  "Value": 3
-                },
-                "renameByName": {
-                  "destination_service_name": "Service",
-                  "response_code": "Code",
-                  "response_flags": "Flag",
-                  "Value": "Count"
-                }
-              }
-            },
-            {
-              "id": "sortBy",
-              "options": {
-                "fields": {},
-                "sort": [
-                  {
-                    "field": "Count",
-                    "desc": true
-                  }
-                ]
-              }
-            }
-          ],
-          "fieldConfig": {
-            "defaults": {
-              "noValue": "No HTTP 4xx / 5xx errors in last 1h"
-            },
-            "overrides": [
-              {
-                "matcher": {
-                  "id": "byName",
-                  "options": "Code"
-                },
-                "properties": [
-                  {
-                    "id": "custom.width",
-                    "value": 75
-                  },
-                  {
-                    "id": "mappings",
-                    "value": [
-                      {
-                        "type": "regex",
-                        "options": {
-                          "pattern": "^5\\d\\d$",
-                          "result": {
-                            "color": "red"
-                          }
-                        }
-                      },
-                      {
-                        "type": "regex",
-                        "options": {
-                          "pattern": "^4\\d\\d$",
-                          "result": {
-                            "color": "yellow"
-                          }
-                        }
-                      }
-                    ]
-                  },
-                  {
-                    "id": "custom.cellOptions",
-                    "value": {
-                      "type": "color-background"
-                    }
-                  }
-                ]
-              },
-              {
-                "matcher": {
-                  "id": "byName",
-                  "options": "Flag"
-                },
-                "properties": [
-                  {
-                    "id": "custom.width",
-                    "value": 155
-                  },
-                  {
-                    "id": "mappings",
-                    "value": [
-                      {
-                        "type": "value",
-                        "options": {
-                          "UAEX": {
-                            "text": "Authelia (UAEX)",
-                            "color": "orange"
-                          },
-                          "UF": {
-                            "text": "Backend down (UF)",
-                            "color": "red"
-                          },
-                          "UH": {
-                            "text": "No healthy pod (UH)",
-                            "color": "red"
-                          },
-                          "UT": {
-                            "text": "Timeout (UT)",
-                            "color": "red"
-                          },
-                          "NR": {
-                            "text": "No route (NR)",
-                            "color": "yellow"
-                          }
-                        }
-                      }
-                    ]
-                  },
-                  {
-                    "id": "custom.cellOptions",
-                    "value": {
-                      "type": "color-text"
-                    }
-                  }
-                ]
-              },
-              {
-                "matcher": {
-                  "id": "byName",
-                  "options": "Count"
-                },
-                "properties": [
-                  {
-                    "id": "custom.width",
-                    "value": 75
-                  },
-                  {
-                    "id": "decimals",
-                    "value": 0
-                  }
-                ]
-              }
-            ]
+            "showTime": true,
+            "showLabels": false,
+            "showCommonLabels": false,
+            "wrapLogMessage": true,
+            "prettifyLogMessage": false,
+            "enableLogDetails": true,
+            "sortOrder": "Descending",
+            "dedupStrategy": "none"
           },
           "targets": [
             {
               "refId": "A",
-              "instant": true,
-              "format": "table",
-              "expr": "round(sum by (destination_service_name, response_code, response_flags) (increase(istio_requests_total{response_code=~\"[45]..\"}[1h]))) > 0"
+              "queryType": "instant",
+              "maxLines": 250,
+              "expr": "kubernetes.pod_namespace:\"istio-gateway\" _msg:~\"HTTP/[0-9.]+\\\" [45][0-9]{2} \" | extract_regexp \"(?P<req>\\\"[A-Z]+ [^\\\"]+\\\") (?P<code>[45][0-9]{2}) (?P<flags>[^ ]+) (?P<details>[^ ]+)\" | copy code as level | replace_regexp (\"^5.*\", \"error\") at level | replace_regexp (\"^4.*\", \"warn\") at level | format \"<code> (<flags>) | <req> | <details>\""
             }
           ]
         },
         {
-          "id": 16,
-          "title": "Why? Mesh TCP Failures Breakdown (1h)",
-          "type": "table",
-          "gridPos": {
-            "h": 14,
-            "w": 12,
-            "x": 12,
-            "y": 4
-          },
-          "datasource": {
-            "type": "prometheus",
-            "uid": "victoriametrics"
-          },
-          "options": {
-            "showHeader": true
-          },
-          "transformations": [
-            {
-              "id": "organize",
-              "options": {
-                "excludeByName": {
-                  "Time": true
-                },
-                "indexByName": {
-                  "source_workload": 0,
-                  "destination_service_name": 1,
-                  "response_flags": 2,
-                  "Value": 3
-                },
-                "renameByName": {
-                  "source_workload": "Source",
-                  "destination_service_name": "Destination",
-                  "response_flags": "Flag",
-                  "Value": "Count"
-                }
-              }
-            },
-            {
-              "id": "sortBy",
-              "options": {
-                "fields": {},
-                "sort": [
-                  {
-                    "field": "Count",
-                    "desc": true
-                  }
-                ]
-              }
-            }
-          ],
-          "fieldConfig": {
-            "defaults": {
-              "noValue": "No Mesh TCP failures in last 1h"
-            },
-            "overrides": [
-              {
-                "matcher": {
-                  "id": "byName",
-                  "options": "Flag"
-                },
-                "properties": [
-                  {
-                    "id": "custom.width",
-                    "value": 95
-                  }
-                ]
-              },
-              {
-                "matcher": {
-                  "id": "byName",
-                  "options": "Count"
-                },
-                "properties": [
-                  {
-                    "id": "custom.width",
-                    "value": 75
-                  },
-                  {
-                    "id": "decimals",
-                    "value": 0
-                  }
-                ]
-              }
-            ]
-          },
-          "targets": [
-            {
-              "refId": "A",
-              "instant": true,
-              "format": "table",
-              "expr": "round(sum by (source_workload, destination_service_name, response_flags) (increase(istio_tcp_connections_failed_total[1h]))) > 0"
-            }
-          ]
-        },
-        {
-          "id": 17,
-          "title": "HTTP 4xx / 5xx Gateway Access Logs (URL, Code & Reason)",
+          "id": 18,
+          "title": "Istio Mesh (ztunnel) Connection & RBAC Errors",
           "type": "logs",
           "gridPos": {
             "h": 16,
             "w": 24,
             "x": 0,
-            "y": 18
+            "y": 22
           },
           "datasource": {
             "type": "victoriametrics-logs-datasource",
@@ -4253,7 +4019,7 @@ data:
               "refId": "A",
               "queryType": "instant",
               "maxLines": 200,
-              "expr": "kubernetes.pod_namespace:\"istio-gateway\" _msg:~\"HTTP/[0-9.]+\\\" [45][0-9]{2} \" | extract_regexp \"(?P<req>\\\"[A-Z]+ [^\\\"]+\\\") (?P<code>[45][0-9]{2}) (?P<flags>[^ ]+) (?P<details>[^ ]+)\" | copy code as level | replace_regexp (\"^5.*\", \"error\") at level | replace_regexp (\"^4.*\", \"warn\") at level | format \"<code> (<flags>) | <req> | <details>\""
+              "expr": "kubernetes.pod_namespace:\"istio-system\" kubernetes.pod_name:~\"^ztunnel-\" (error OR \"access denied\" OR \"RBAC\" OR \"connection refused\" OR \"connection reset\" OR \"timed out\") -\"handling RBAC update\" | copy _msg as level | replace_regexp (\".*\", \"error\") at level | format \"<kubernetes.pod_node_name> | <_msg>\""
             }
           ]
         }
