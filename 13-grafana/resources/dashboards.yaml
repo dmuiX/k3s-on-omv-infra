@@ -3089,7 +3089,7 @@ data:
                   },
                   {
                     "id": "unit",
-                    "value": "h"
+                    "value": "suffix: h"
                   },
                   {
                     "id": "decimals",

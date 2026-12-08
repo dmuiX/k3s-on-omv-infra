@@ -178,7 +178,7 @@ class HostMetricsExporterTest(unittest.TestCase):
         self.assertEqual(wd["healthy"], 1)
         self.assertEqual(wd["temperature_celsius"], 33.0)
         self.assertAlmostEqual(wd["written_bytes"] / (1024**4), 43.52, places=2)
-        self.assertEqual(wd["errors_total"], 3)
+        self.assertEqual(wd["errors_total"], 0)
 
         # 2. SanDisk SSD (id=241 in 32 MiB units -> 0.25 TiB)
         sandisk = mod.parse_smartctl_json(

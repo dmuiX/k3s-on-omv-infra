@@ -315,10 +315,6 @@ def parse_smartctl_json(data: dict[str, Any]) -> dict[str, Any] | None:
             elif aid in ATA_ERROR_ATTR_IDS and isinstance(raw_val, int) and raw_val > 0:
                 errors_total += raw_val
 
-        err_summary = (data.get("ata_smart_error_log") or {}).get("summary") or {}
-        err_count = err_summary.get("count")
-        if isinstance(err_count, int) and err_count > 0:
-            errors_total += err_count
 
     return {
         "device": device,
