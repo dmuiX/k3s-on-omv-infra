@@ -1,0 +1,115 @@
+apiVersion: apps/v1
+kind: DaemonSet
+metadata:
+  name: smartctl-exporter
+  namespace: node-exporter
+  labels:
+    app.kubernetes.io/name: smartctl-exporter
+    app.kubernetes.io/part-of: victoria-metrics
+spec:
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: smartctl-exporter
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: smartctl-exporter
+        app.kubernetes.io/part-of: victoria-metrics
+      annotations:
+        radarhq.io/ignore-checks: privileged,sensitiveHostPath,runAsRoot
+    spec:
+      automountServiceAccountToken: false
+      tolerations:
+        - operator: Exists
+      containers:
+        - name: smartctl-exporter
+          image: quay.io/prometheuscommunity/smartctl-exporter:v0.15.0@sha256:a76e08dbf5db4781fefd1ed81c65ad46ae8d2849dae6b6d3acebcde2fc4e59d6
+          imagePullPolicy: IfNotPresent
+          args:
+            - --web.listen-address=:9633
+            - --smartctl.interval=120s
+            - --smartctl.rescan=10m
+          ports:
+            - name: metrics
+              containerPort: 9633
+              protocol: TCP
+          readinessProbe:
+            httpGet:
+              path: /
+              port: metrics
+            initialDelaySeconds: 5
+            periodSeconds: 30
+            timeoutSeconds: 3
+          livenessProbe:
+            httpGet:
+              path: /
+              port: metrics
+            initialDelaySeconds: 15
+            periodSeconds: 60
+            timeoutSeconds: 3
+          resources:
+            requests:
+              cpu: 5m
+              memory: 24Mi
+            limits:
+              memory: 96Mi
+          securityContext:
+            # Required by smartctl to issue raw NVMe/SATA SMART ioctls on /dev.
+            privileged: true
+            readOnlyRootFilesystem: true
+          volumeMounts:
+            - name: host-dev
+              mountPath: /dev
+              readOnly: true
+      volumes:
+        - name: host-dev
+          hostPath:
+            path: /dev
+            type: Directory
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-smartctl-exporter
+  namespace: node-exporter
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: smartctl-exporter
+  policyTypes:
+    - Ingress
+    - Egress
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: victoria-metrics
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: vmagent
+      ports:
+        - protocol: TCP
+          port: 9633
+  egress: []
+---
+apiVersion: monitoring.coreos.com/v1
+kind: PodMonitor
+metadata:
+  name: smartctl-exporter
+  namespace: victoria-metrics
+spec:
+  namespaceSelector:
+    matchNames:
+      - node-exporter
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: smartctl-exporter
+  podMetricsEndpoints:
+    - port: metrics
+      path: /metrics
+      interval: 120s
+      scrapeTimeout: 30s
+      relabelings:
+        - sourceLabels:
+            - __meta_kubernetes_pod_node_name
+          targetLabel: node
