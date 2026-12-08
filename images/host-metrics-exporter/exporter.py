@@ -360,7 +360,7 @@ def scan_smart_drives(smartctl_bin: str = "smartctl") -> list[dict[str, Any]]:
         seen_devices.add(dev_path)
 
         cmd = [smartctl_bin, "-j", "-i", "-H", "-A", "-l", "error", "-l", "devstat"]
-        if dev_type and not dev_type.startswith("-"):
+        if dev_type and dev_type != "scsi" and not dev_type.startswith("-"):
             cmd.extend(["-d", dev_type])
         cmd.extend(["--", dev_path])
         try:
