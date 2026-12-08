@@ -3,10 +3,13 @@
 from __future__ import annotations
 
 import hashlib
+import http.client
 import json
 import os
 import re
 import sys
+import time
+import urllib.error
 import urllib.request
 from collections.abc import Callable, Iterable, Mapping
 from datetime import datetime, timezone
@@ -60,13 +63,47 @@ def deletion_plan(
     return sorted(delete)
 
 
-def _request(url: str, *, method: str, body: dict | None = None, token: str | None = None) -> bytes:
+RETRYABLE_HTTP_STATUSES = frozenset({502, 503, 504})
+
+
+def _request(
+    url: str,
+    *,
+    method: str,
+    body: dict | None = None,
+    token: str | None = None,
+    attempts: int = 5,
+    backoff_seconds: float = 1.0,
+    sleep: Callable[[float], None] = time.sleep,
+) -> bytes:
     headers = {"Content-Type": "application/json"}
     if token:
         headers["X-Vault-Token"] = token
     payload = json.dumps(body).encode() if body is not None else None
-    with urllib.request.urlopen(urllib.request.Request(url, data=payload, headers=headers, method=method), timeout=60) as response:
-        return response.read()
+    for attempt in range(attempts):
+        req = urllib.request.Request(url, data=payload, headers=headers, method=method)
+        try:
+            with urllib.request.urlopen(req, timeout=60) as response:
+                return response.read()
+        except urllib.error.HTTPError as exc:
+            if exc.code not in RETRYABLE_HTTP_STATUSES or attempt == attempts - 1:
+                raise
+            delay = backoff_seconds * (2**attempt)
+            print(
+                f"retrying {method} {url} after HTTP {exc.code} in {delay:.1f}s",
+                file=sys.stderr,
+            )
+            sleep(delay)
+        except (urllib.error.URLError, http.client.HTTPException, OSError) as exc:
+            if attempt == attempts - 1:
+                raise
+            delay = backoff_seconds * (2**attempt)
+            print(
+                f"retrying {method} {url} after {type(exc).__name__} in {delay:.1f}s",
+                file=sys.stderr,
+            )
+            sleep(delay)
+    raise RuntimeError("unreachable")
 
 
 def execute(
