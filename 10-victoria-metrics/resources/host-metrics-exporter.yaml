@@ -1,266 +1,6 @@
-apiVersion: v1
-kind: ConfigMap
-metadata:
-  name: host-metrics-exporter
-  namespace: node-exporter
-  labels:
-    app.kubernetes.io/name: host-metrics-exporter
-    app.kubernetes.io/part-of: victoria-metrics
-data:
-  exporter.py: |
-    #!/usr/bin/env python3
-    """Read-only Prometheus exporter for host bees deduplication stats."""
-    from __future__ import annotations
-
-    import math
-    import os
-    import re
-    import stat
-    import time
-    import urllib.parse
-    from http import HTTPStatus
-    from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-    from pathlib import Path
-    from typing import Any
-
-    SIZE_MULT = {
-        "B": 1.0,
-        "K": 1024.0,
-        "M": 1024.0**2,
-        "G": 1024.0**3,
-        "T": 1024.0**4,
-        "P": 1024.0**5,
-    }
-    SIZE_RE = re.compile(r"^(\d+(?:\.\d+)?)([BKMGTP])$")
-    DEDUP_BYTES_RE = re.compile(r"\bdedup_bytes=([0-9.eE+\-]+)")
-    KNOWN_BUCKETS = frozenset({"max", "32M", "8M", "2M", "512K", "128K"})
-    ACTIVE_WINDOW_SECONDS = 1800.0
-    MAX_STATS_BYTES = 65536
-
-
-    def parse_size_bytes(raw: str) -> float:
-        match = SIZE_RE.match(raw.strip())
-        if not match:
-            return 0.0
-        val = float(match.group(1)) * SIZE_MULT[match.group(2)]
-        return val if math.isfinite(val) else 0.0
-
-
-    def escape_label(value: str) -> str:
-        return value.replace("\\", "\\\\").replace('"', '\\"').replace("\n", "\\n")
-
-
-    def safe_float(raw: str) -> float:
-        try:
-            val = float(raw)
-        except ValueError:
-            return 0.0
-        return val if math.isfinite(val) else 0.0
-
-
-    def read_regular_text(path: Path) -> tuple[str, float] | None:
-        flags = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0)
-        try:
-            fd = os.open(str(path), flags)
-        except OSError:
-            return None
-        try:
-            st = os.fstat(fd)
-            if not stat.S_ISREG(st.st_mode):
-                return None
-            chunks: list[bytes] = []
-            remaining = MAX_STATS_BYTES
-            while remaining > 0:
-                chunk = os.read(fd, min(8192, remaining))
-                if not chunk:
-                    break
-                chunks.append(chunk)
-                remaining -= len(chunk)
-            return b"".join(chunks).decode("utf-8", errors="replace"), st.st_mtime
-        except OSError:
-            return None
-        finally:
-            os.close(fd)
-
-
-    def parse_beesstats(text: str) -> dict[str, Any]:
-        section = ""
-        total_dedup_bytes = 0.0
-        rate_dedup_bps = 0.0
-        total_size_bytes = 0.0
-        bucket_total_b = 0.0
-        bucket_done_b = 0.0
-        buckets: dict[str, float] = {}
-
-        for raw_line in text.splitlines():
-            line = raw_line.strip()
-            if not line:
-                continue
-            if line.startswith("TOTAL:"):
-                section = "TOTAL"
-                continue
-            if line.startswith("RATES:"):
-                section = "RATES"
-                continue
-            if line.startswith("THREADS"):
-                section = "THREADS"
-                continue
-            if line.startswith("PROGRESS:") or line.startswith("extsz"):
-                section = "PROGRESS"
-                continue
-
-            if section == "TOTAL":
-                m = DEDUP_BYTES_RE.search(line)
-                if m:
-                    total_dedup_bytes = safe_float(m.group(1))
-            elif section == "RATES":
-                m = DEDUP_BYTES_RE.search(line)
-                if m:
-                    rate_dedup_bps = safe_float(m.group(1))
-            elif section == "PROGRESS":
-                if line.startswith(("extsz", "-----")):
-                    continue
-                parts = line.split()
-                if parts[0] == "total" and len(parts) >= 2:
-                    total_size_bytes = parse_size_bytes(parts[1])
-                    continue
-                if len(parts) < 5:
-                    continue
-                bucket = parts[0]
-                try:
-                    datasz = parse_size_bytes(parts[1])
-                    point = int(parts[2])
-                    gen_min = int(parts[3])
-                except ValueError:
-                    continue
-                pct = 100.0 if gen_min > 0 else max(0.0, min(100.0, point / 10000.0))
-                if bucket in KNOWN_BUCKETS:
-                    buckets[bucket] = round(pct, 2)
-                bucket_total_b += datasz
-                bucket_done_b += datasz * pct / 100.0
-
-        progress_pct = (bucket_done_b / bucket_total_b * 100.0) if bucket_total_b > 0 else 0.0
-        if total_size_bytes == 0.0 and bucket_total_b > 0:
-            total_size_bytes = bucket_total_b
-        return {
-            "progress_percent": round(progress_pct, 2),
-            "dedup_bytes_total": total_dedup_bytes,
-            "dedup_bytes_per_second": rate_dedup_bps,
-            "size_bytes": total_size_bytes,
-            "buckets": buckets,
-        }
-
-
-    def collect_metrics(
-        srv_root: Path = Path("/host/srv"),
-        now: float | None = None,
-    ) -> str:
-        ts = time.time() if now is None else now
-        lines: list[str] = [
-            "# HELP bees_volume_active Whether a bees volume updated its state files within the last 30 minutes (1=active, 0=paused).",
-            "# TYPE bees_volume_active gauge",
-            "# HELP bees_volume_progress_percent Weighted crawl progress percentage from beesstats.txt.",
-            "# TYPE bees_volume_progress_percent gauge",
-            "# HELP bees_bucket_progress_percent Per-bucket crawl progress percentage (100 when live).",
-            "# TYPE bees_bucket_progress_percent gauge",
-            "# HELP bees_volume_dedup_bytes_per_second Average deduplication throughput from beesstats.txt RATES.",
-            "# TYPE bees_volume_dedup_bytes_per_second gauge",
-            "# HELP bees_volume_dedup_bytes_total Process-lifetime deduplicated bytes reported in beesstats.txt TOTAL.",
-            "# TYPE bees_volume_dedup_bytes_total gauge",
-            "# HELP bees_volume_size_bytes Total filesystem data size reported in beesstats.txt PROGRESS.",
-            "# TYPE bees_volume_size_bytes gauge",
-            "# HELP bees_volume_last_update_timestamp_seconds Last modification timestamp of beesstats.txt.",
-            "# TYPE bees_volume_last_update_timestamp_seconds gauge",
-        ]
-
-        try:
-            entries = sorted(srv_root.iterdir()) if srv_root.is_dir() else []
-        except OSError:
-            entries = []
-
-        for entry in entries:
-            try:
-                beeshome = entry / ".beeshome"
-                read_result = read_regular_text(beeshome / "beesstats.txt")
-                if read_result is None:
-                    continue
-                stats_text, stats_mtime = read_result
-            except OSError:
-                continue
-
-            latest_mtime = stats_mtime
-            for aux in ("beeshash.dat", "beescrawl.dat"):
-                try:
-                    latest_mtime = max(latest_mtime, os.lstat(beeshome / aux).st_mtime)
-                except OSError:
-                    pass
-
-            parsed = parse_beesstats(stats_text)
-            active = 1 if (ts - latest_mtime) <= ACTIVE_WINDOW_SECONDS else 0
-            vol_label = escape_label(f"/srv/{entry.name}")
-            lbl = f'volume="{vol_label}"'
-            lines.extend(
-                [
-                    f"bees_volume_active{{{lbl}}} {active}",
-                    f"bees_volume_progress_percent{{{lbl}}} {parsed['progress_percent']:.2f}",
-                    f"bees_volume_dedup_bytes_per_second{{{lbl}}} {parsed['dedup_bytes_per_second']:.2f}",
-                    f"bees_volume_dedup_bytes_total{{{lbl}}} {parsed['dedup_bytes_total']:.0f}",
-                    f"bees_volume_size_bytes{{{lbl}}} {parsed['size_bytes']:.0f}",
-                    f"bees_volume_last_update_timestamp_seconds{{{lbl}}} {stats_mtime:.0f}",
-                ]
-            )
-            for bucket, pct in sorted(parsed["buckets"].items()):
-                lines.append(
-                    f'bees_bucket_progress_percent{{{lbl},bucket="{escape_label(bucket)}"}} {pct:.2f}'
-                )
-
-        return "\n".join(lines) + "\n"
-
-
-    class ExporterServer(ThreadingHTTPServer):
-        daemon_threads = True
-
-
-    def make_handler(srv_root: Path) -> type[BaseHTTPRequestHandler]:
-        class Handler(BaseHTTPRequestHandler):
-            def log_message(self, fmt: str, *args: Any) -> None:
-                return
-
-            def do_GET(self) -> None:
-                route = urllib.parse.urlsplit(self.path).path
-                if route == "/healthz":
-                    body = b"ok\n"
-                    self.send_response(HTTPStatus.OK)
-                    self.send_header("Content-Type", "text/plain; charset=utf-8")
-                    self.send_header("Content-Length", str(len(body)))
-                    self.end_headers()
-                    self.wfile.write(body)
-                    return
-                if route == "/metrics":
-                    body = collect_metrics(srv_root=srv_root).encode("utf-8")
-                    self.send_response(HTTPStatus.OK)
-                    self.send_header("Content-Type", "text/plain; version=0.0.4; charset=utf-8")
-                    self.send_header("Content-Length", str(len(body)))
-                    self.end_headers()
-                    self.wfile.write(body)
-                    return
-                self.send_response(HTTPStatus.NOT_FOUND)
-                self.end_headers()
-
-        return Handler
-
-
-    def main() -> None:
-        port = int(os.environ.get("PORT", "9634"))
-        srv_root = Path(os.environ.get("HOST_SRV_ROOT", "/host/srv"))
-        server = ExporterServer(("0.0.0.0", port), make_handler(srv_root))
-        print(f"host-metrics-exporter listening on 0.0.0.0:{port}", flush=True)
-        server.serve_forever()
-
-
-    if __name__ == "__main__":
-        main()
----
+# Unified host-metrics-exporter DaemonSet for Bees deduplication and vendor-accurate S.M.A.R.T.
+# Replaces both the ConfigMap-based Bees exporter and smartctl-exporter in a single DaemonSet.
+# Source & multi-arch build: images/host-metrics-exporter/
 apiVersion: apps/v1
 kind: DaemonSet
 metadata:
@@ -279,8 +19,7 @@ spec:
         app.kubernetes.io/name: host-metrics-exporter
         app.kubernetes.io/part-of: victoria-metrics
       annotations:
-        config-revision: "2"
-        radarhq.io/ignore-checks: sensitiveHostPath,runAsRoot
+        radarhq.io/ignore-checks: privileged,sensitiveHostPath,runAsRoot
     spec:
       automountServiceAccountToken: false
       hostNetwork: false
@@ -288,22 +27,17 @@ spec:
       hostIPC: false
       tolerations:
         - operator: Exists
-      securityContext:
-        seccompProfile:
-          type: RuntimeDefault
       containers:
         - name: host-metrics-exporter
-          image: docker.io/library/python:3.15.2-slim-trixie@sha256:08a4c22c92b79ec821a7ad49768480039ee5b7accac3955228e75366e30abc8e
+          image: ghcr.io/dmuix/host-metrics-exporter@sha256:aa92d0188a699862165d2fce6c3ce51c590f2f8ed6aa2e0daab88511de58378a
           imagePullPolicy: IfNotPresent
-          command:
-            - python3
-            - -u
-            - /app/exporter.py
           env:
-            - name: PYTHONDONTWRITEBYTECODE
-              value: "1"
             - name: PORT
               value: "9634"
+            - name: ENABLE_SMART
+              value: "true"
+            - name: SMART_INTERVAL_SECONDS
+              value: "300"
           ports:
             - name: metrics
               containerPort: 9634
@@ -327,33 +61,26 @@ spec:
               cpu: 5m
               memory: 24Mi
             limits:
-              memory: 96Mi
+              memory: 128Mi
           securityContext:
-            # Read-only access to root-owned 0600 /srv/*/.beeshome/beesstats.txt without privileged mode.
-            privileged: false
-            allowPrivilegeEscalation: false
+            # Required by smartctl for raw NVMe/SATA ioctls on /dev/* and reading 0600 /srv/*/.beeshome/beesstats.txt.
+            privileged: true
             runAsUser: 0
             readOnlyRootFilesystem: true
-            capabilities:
-              drop:
-                - ALL
-              add:
-                - DAC_READ_SEARCH
           volumeMounts:
-            - name: app
-              mountPath: /app
-              readOnly: true
             - name: host-srv
               mountPath: /host/srv
               readOnly: true
+            - name: host-dev
+              mountPath: /dev
       volumes:
-        - name: app
-          configMap:
-            name: host-metrics-exporter
-            defaultMode: 0444
         - name: host-srv
           hostPath:
             path: /srv
+            type: Directory
+        - name: host-dev
+          hostPath:
+            path: /dev
             type: Directory
 ---
 apiVersion: networking.k8s.io/v1

@@ -12,14 +12,14 @@ import yaml
 
 ROOT = Path(__file__).resolve().parents[1]
 MANIFEST = ROOT / "10-victoria-metrics/resources/host-metrics-exporter.yaml"
+EXPORTER_SRC = ROOT / "images/host-metrics-exporter/exporter.py"
 
 
 def load_exporter() -> types.ModuleType:
-    docs = list(yaml.safe_load_all(MANIFEST.read_text(encoding="utf-8")))
-    cm = next(d for d in docs if d["kind"] == "ConfigMap")
     mod = types.ModuleType("host_metrics_exporter")
     sys.modules["host_metrics_exporter"] = mod
-    exec(compile(cm["data"]["exporter.py"], str(MANIFEST), "exec"), mod.__dict__)
+    src = EXPORTER_SRC.read_text(encoding="utf-8")
+    exec(compile(src, str(EXPORTER_SRC), "exec"), mod.__dict__)
     return mod
 
 
@@ -85,14 +85,23 @@ class HostMetricsExporterTest(unittest.TestCase):
             )
             self.assertNotIn("symlink_vol", out)
 
-    def test_daemonset_does_not_mount_host_run_or_use_privileged(self) -> None:
+    def test_daemonset_uses_pinned_ghcr_image_and_retires_smartctl_exporter(
+        self,
+    ) -> None:
         docs = list(yaml.safe_load_all(MANIFEST.read_text(encoding="utf-8")))
         ds = next(d for d in docs if d["kind"] == "DaemonSet")
         container = ds["spec"]["template"]["spec"]["containers"][0]
-        self.assertIs(container["securityContext"]["privileged"], False)
+        self.assertTrue(
+            container["image"].startswith(
+                "ghcr.io/dmuix/host-metrics-exporter@sha256:"
+            )
+        )
         mounts = {m["mountPath"] for m in container["volumeMounts"]}
         self.assertNotIn("/host/run", mounts)
-        self.assertEqual(mounts, {"/app", "/host/srv"})
+        self.assertEqual(mounts, {"/host/srv", "/dev"})
+        self.assertFalse(
+            (ROOT / "10-victoria-metrics/resources/smartctl-exporter.yaml").exists()
+        )
 
     def test_systemd_exporter_and_host_journal_collector_are_non_root(self) -> None:
         systemd_path = ROOT / "10-victoria-metrics/resources/systemd-exporter.yaml"
