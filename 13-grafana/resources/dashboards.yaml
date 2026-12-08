@@ -1770,49 +1770,43 @@ data:
           },
           "transformations": [
             {
-              "id": "merge",
-              "options": {}
+              "id": "joinByField",
+              "options": {
+                "byField": "nodename",
+                "mode": "outer"
+              }
             },
             {
               "id": "organize",
               "options": {
                 "excludeByName": {
                   "Time": true,
+                  "Time 1": true,
+                  "Time 2": true,
+                  "Time 3": true,
                   "Value #A": true,
-                  "Value #B": true,
                   "__name__": true,
                   "domainname": true,
+                  "instance": true,
                   "job": true,
                   "sysname": true,
-                  "version": true,
-                  "build_id": true,
-                  "id": true,
-                  "id_like": true,
-                  "image_id": true,
-                  "image_version": true,
-                  "name": true,
-                  "variant": true,
-                  "variant_id": true,
-                  "version_codename": true,
-                  "version_id": true
+                  "version": true
                 },
                 "indexByName": {
                   "nodename": 0,
                   "pretty_name": 1,
                   "release": 2,
                   "machine": 3,
-                  "Value #C": 4,
-                  "Value #D": 5,
-                  "instance": 6
+                  "Value #B": 4,
+                  "Value #C": 5
                 },
                 "renameByName": {
                   "nodename": "Node",
                   "pretty_name": "OS",
                   "release": "Kernel",
                   "machine": "Arch",
-                  "Value #C": "CPUs",
-                  "Value #D": "RAM",
-                  "instance": "Instance"
+                  "Value #B": "CPUs",
+                  "Value #C": "RAM"
                 }
               }
             }
@@ -1855,25 +1849,19 @@ data:
               "refId": "A",
               "instant": true,
               "format": "table",
-              "expr": "node_uname_info{nodename=~\"^(${node:regex})$\"}"
+              "expr": "node_uname_info{nodename=~\"^(${node:regex})$\"} * on(instance) group_left(pretty_name) node_os_info"
             },
             {
               "refId": "B",
               "instant": true,
               "format": "table",
-              "expr": "node_os_info * on(instance) group_left(nodename) (0 * node_uname_info{nodename=~\"^(${node:regex})$\"} + 1)"
+              "expr": "count by (nodename) (node_cpu_seconds_total{mode=\"idle\"} * on(instance) group_left(nodename) (0 * node_uname_info{nodename=~\"^(${node:regex})$\"} + 1))"
             },
             {
               "refId": "C",
               "instant": true,
               "format": "table",
-              "expr": "count by (instance) (node_cpu_seconds_total{mode=\"idle\"}) * on(instance) group_left(nodename) (0 * node_uname_info{nodename=~\"^(${node:regex})$\"} + 1)"
-            },
-            {
-              "refId": "D",
-              "instant": true,
-              "format": "table",
-              "expr": "node_memory_MemTotal_bytes * on(instance) group_left(nodename) (0 * node_uname_info{nodename=~\"^(${node:regex})$\"} + 1)"
+              "expr": "sum by (nodename) (node_memory_MemTotal_bytes * on(instance) group_left(nodename) (0 * node_uname_info{nodename=~\"^(${node:regex})$\"} + 1))"
             }
           ]
         },
@@ -1997,8 +1985,8 @@ data:
             {
               "refId": "A",
               "instant": true,
-              "expr": "(node_hwmon_temp_celsius > 0) * on(instance, chip) group_left(chip_name) node_hwmon_chip_names * on(instance) group_left(nodename) (0 * node_uname_info{nodename=~\"^(${node:regex})$\"} + 1)",
-              "legendFormat": "{{nodename}} · {{chip_name}} ({{sensor}})"
+              "expr": "max by (nodename, chip_name) ((node_hwmon_temp_celsius > 0) * on(instance, chip) group_left(chip_name) node_hwmon_chip_names{chip_name!~\"acpitz|r8169.*|it8628\"} * on(instance) group_left(nodename) (0 * node_uname_info{nodename=~\"^(${node:regex})$\"} + 1))",
+              "legendFormat": "{{nodename}} · {{chip_name}}"
             }
           ]
         },
@@ -2044,6 +2032,11 @@ data:
           "options": {
             "orientation": "horizontal",
             "displayMode": "lcd",
+            "namePlacement": "left",
+            "text": {
+              "titleSize": 13,
+              "valueSize": 15
+            },
             "reduceOptions": {
               "calcs": [
                 "lastNotNull"
@@ -2111,7 +2104,7 @@ data:
             {
               "refId": "A",
               "instant": true,
-              "expr": "((1 - node_filesystem_avail_bytes{fstype!~\"tmpfs|overlay|squashfs|nsfs|autofs|fuse.*|cgroup.*|proc|sysfs|devtmpfs|ramfs\",mountpoint!~\"/var/lib/kubelet.*|/run.*|/proc.*|/sys.*\"} / node_filesystem_size_bytes{fstype!~\"tmpfs|overlay|squashfs|nsfs|autofs|fuse.*|cgroup.*|proc|sysfs|devtmpfs|ramfs\",mountpoint!~\"/var/lib/kubelet.*|/run.*|/proc.*|/sys.*\"}) * 100) * on(instance) group_left(nodename) (0 * node_uname_info{nodename=~\"^(${node:regex})$\"} + 1)",
+              "expr": "((1 - node_filesystem_avail_bytes{fstype!~\"tmpfs|overlay|squashfs|nsfs|autofs|fuse.*|cgroup.*|proc|sysfs|devtmpfs|ramfs\",mountpoint!~\"/var/lib/kubelet.*|/run.*|/proc.*|/sys.*|/boot.*\"} / node_filesystem_size_bytes{fstype!~\"tmpfs|overlay|squashfs|nsfs|autofs|fuse.*|cgroup.*|proc|sysfs|devtmpfs|ramfs\",mountpoint!~\"/var/lib/kubelet.*|/run.*|/proc.*|/sys.*|/boot.*\"}) * 100) * on(instance) group_left(nodename) (0 * node_uname_info{nodename=~\"^(${node:regex})$\"} + 1)",
               "legendFormat": "{{nodename}} · {{mountpoint}}"
             }
           ]
@@ -2166,7 +2159,7 @@ data:
             {
               "refId": "A",
               "instant": true,
-              "expr": "node_filesystem_avail_bytes{fstype!~\"tmpfs|overlay|squashfs|nsfs|autofs|fuse.*|cgroup.*|proc|sysfs|devtmpfs|ramfs\",mountpoint!~\"/var/lib/kubelet.*|/run.*|/proc.*|/sys.*\"} * on(instance) group_left(nodename) (0 * node_uname_info{nodename=~\"^(${node:regex})$\"} + 1)",
+              "expr": "node_filesystem_avail_bytes{fstype!~\"tmpfs|overlay|squashfs|nsfs|autofs|fuse.*|cgroup.*|proc|sysfs|devtmpfs|ramfs\",mountpoint!~\"/var/lib/kubelet.*|/run.*|/proc.*|/sys.*|/boot.*\"} * on(instance) group_left(nodename) (0 * node_uname_info{nodename=~\"^(${node:regex})$\"} + 1)",
               "legendFormat": "{{nodename}} · {{mountpoint}}"
             }
           ]
@@ -2194,7 +2187,7 @@ data:
           "targets": [
             {
               "refId": "A",
-              "expr": "max by (nodename, chip_name) ((node_hwmon_temp_celsius > 0) * on(instance, chip) group_left(chip_name) node_hwmon_chip_names * on(instance) group_left(nodename) (0 * node_uname_info{nodename=~\"^(${node:regex})$\"} + 1))",
+              "expr": "max by (nodename, chip_name) ((node_hwmon_temp_celsius > 0) * on(instance, chip) group_left(chip_name) node_hwmon_chip_names{chip_name=~\"k10temp|coretemp|cpu_thermal|nvme|drivetemp|amdgpu\"} * on(instance) group_left(nodename) (0 * node_uname_info{nodename=~\"^(${node:regex})$\"} + 1))",
               "legendFormat": "{{nodename}} · {{chip_name}}"
             }
           ]

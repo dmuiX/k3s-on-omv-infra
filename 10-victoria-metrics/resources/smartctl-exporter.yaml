@@ -54,13 +54,13 @@ spec:
             limits:
               memory: 96Mi
           securityContext:
-            # Required by smartctl to issue raw NVMe/SATA SMART ioctls on /dev.
+            # Required by smartctl to issue raw NVMe/SATA SMART ioctls on root:disk /dev/* devices.
             privileged: true
+            runAsUser: 0
             readOnlyRootFilesystem: true
           volumeMounts:
             - name: host-dev
               mountPath: /dev
-              readOnly: true
       volumes:
         - name: host-dev
           hostPath:
