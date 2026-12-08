@@ -201,7 +201,7 @@ data:
               "refId": "A",
               "queryType": "instant",
               "maxLines": 500,
-              "expr": "-source:\"host-journald\" kubernetes.pod_namespace:~\"^(${namespace:regex})$\" kubernetes.container_name:~\"^(${container:regex})$\" kubernetes.pod_name:~\"^(${pod:regex})$\" ${severity:raw} ${search} | format \"<kubernetes.pod_namespace>/<kubernetes.pod_name> | <_msg>\""
+              "expr": "-source:\"host-journald\" kubernetes.pod_namespace:~\"^(${namespace:regex})$\" kubernetes.container_name:~\"^(${container:regex})$\" kubernetes.pod_name:~\"^(${pod:regex})$\" ${severity:raw} ${search} | extract_regexp if (level:\"\") \"(?i)(?P<level>fatal|panic|crit|error|warning|warn|info|debug)\" | replace_regexp (\"(?i)^(fatal|panic|crit|err|error)$\", \"error\") at level | replace_regexp (\"(?i)^(warning|warn)$\", \"warn\") at level | replace_regexp (\"(?i)^(info|notice)$\", \"info\") at level | replace_regexp (\"(?i)^debug$\", \"debug\") at level | format \"<kubernetes.pod_namespace>/<kubernetes.pod_name> | <_msg>\""
             }
           ]
         }
@@ -429,7 +429,7 @@ data:
               "refId": "A",
               "queryType": "instant",
               "maxLines": 500,
-              "expr": "source:\"host-journald\" node:~\"^(${node:regex})$\" unit:~\"^(${unit:regex})$\" ${severity:raw} ${search} | format \"<node> | <unit> | <_msg>\""
+              "expr": "source:\"host-journald\" node:~\"^(${node:regex})$\" unit:~\"^(${unit:regex})$\" ${severity:raw} ${search} | copy priority as level | replace_regexp (\"^[0-3]$\", \"error\") at level | replace_regexp (\"^4$\", \"warn\") at level | replace_regexp (\"^[56]$\", \"info\") at level | replace_regexp (\"^7$\", \"debug\") at level | replace_regexp if (_msg:~\"(?i)\\\\b(error|failed|fatal|panic)\\\\b\") (\".*\", \"error\") at level | format \"<node> | <unit> | <_msg>\""
             }
           ]
         }
@@ -1364,7 +1364,7 @@ data:
           },
           "options": {
             "showTime": true,
-            "showLabels": true,
+            "showLabels": false,
             "wrapLogMessage": true,
             "enableLogDetails": true,
             "sortOrder": "Descending",
@@ -1375,7 +1375,7 @@ data:
               "refId": "A",
               "queryType": "instant",
               "maxLines": 500,
-              "expr": "kubernetes.pod_namespace:~\"^(${namespace:regex})$\" (error OR failed OR fatal OR panic OR exception OR traceback)"
+              "expr": "kubernetes.pod_namespace:~\"^(${namespace:regex})$\" (error OR failed OR fatal OR panic OR exception OR traceback) | extract_regexp if (level:\"\") \"(?i)(?P<level>fatal|panic|crit|error|warning|warn|info|debug)\" | replace_regexp (\"(?i)^(fatal|panic|crit|err|error)$\", \"error\") at level | replace_regexp (\"(?i)^(warning|warn)$\", \"warn\") at level | replace_regexp (\"(?i)^(info|notice)$\", \"info\") at level | replace_regexp (\"(?i)^debug$\", \"debug\") at level | format \"<kubernetes.pod_namespace>/<kubernetes.pod_name> | <_msg>\""
             }
           ]
         },
@@ -1830,7 +1830,7 @@ data:
               "refId": "A",
               "queryType": "stats",
               "expr": "kubernetes.pod_namespace:\"tetragon\" kubernetes.container_name:\"export-stdout\" _msg:~\"^(${policy:regex})$\" process_kprobe.process.pod.namespace:~\"^(${target_namespace:regex})$\" ${filter} | stats by (process_kprobe.process.pod.namespace, process_kprobe.process.binary, _msg) count() as hits | sort by (hits desc) | limit 25",
-              "legendFormat": "{{process_kprobe.process.pod.namespace}} \u00b7 {{process_kprobe.process.binary}} ({{_msg}})"
+              "legendFormat": "{{process_kprobe.process.pod.namespace}} · {{process_kprobe.process.binary}} ({{_msg}})"
             }
           ],
           "options": {
@@ -1879,7 +1879,7 @@ data:
               "refId": "A",
               "queryType": "instant",
               "maxLines": 500,
-              "expr": "kubernetes.pod_namespace:\"tetragon\" kubernetes.container_name:\"export-stdout\" _msg:~\"^(${policy:regex})$\" process_kprobe.process.pod.namespace:~\"^(${target_namespace:regex})$\" ${filter} | format \"<_msg> | <process_kprobe.process.pod.namespace>/<process_kprobe.process.pod.name> | <process_kprobe.process.binary> <process_kprobe.process.arguments>\""
+              "expr": "kubernetes.pod_namespace:\"tetragon\" kubernetes.container_name:\"export-stdout\" _msg:~\"^(${policy:regex})$\" process_kprobe.process.pod.namespace:~\"^(${target_namespace:regex})$\" ${filter} | format \"<_msg> | <process_kprobe.process.pod.namespace>/<process_kprobe.process.pod.name> | <process_kprobe.process.binary> <process_kprobe.process.arguments>\" | copy _msg as level | replace_regexp (\".*\", \"warn\") at level"
             }
           ]
         }
@@ -4253,7 +4253,7 @@ data:
               "refId": "A",
               "queryType": "instant",
               "maxLines": 200,
-              "expr": "kubernetes.pod_namespace:\"istio-gateway\" _msg:~\"HTTP/[0-9.]+\\\" [45][0-9]{2} \" | extract_regexp \"(?P<req>\\\"[A-Z]+ [^\\\"]+\\\") (?P<code>[45][0-9]{2}) (?P<flags>[^ ]+) (?P<details>[^ ]+)\" | format \"<code> (<flags>) | <req> | <details>\""
+              "expr": "kubernetes.pod_namespace:\"istio-gateway\" _msg:~\"HTTP/[0-9.]+\\\" [45][0-9]{2} \" | extract_regexp \"(?P<req>\\\"[A-Z]+ [^\\\"]+\\\") (?P<code>[45][0-9]{2}) (?P<flags>[^ ]+) (?P<details>[^ ]+)\" | copy code as level | replace_regexp (\"^5.*\", \"error\") at level | replace_regexp (\"^4.*\", \"warn\") at level | format \"<code> (<flags>) | <req> | <details>\""
             }
           ]
         }
