@@ -106,7 +106,7 @@ class HostMetricsExporterTest(unittest.TestCase):
         self.assertIs(c0["securityContext"]["readOnlyRootFilesystem"], True)
         self.assertEqual(
             {m["mountPath"] for m in c0["volumeMounts"]},
-            {"/run/dbus/system_bus_socket"},
+            {"/var/run/dbus/system_bus_socket"},
         )
 
         journal_path = (

@@ -188,7 +188,7 @@ data:
           },
           "options": {
             "showTime": true,
-            "showLabels": true,
+            "showLabels": false,
             "showCommonLabels": false,
             "wrapLogMessage": true,
             "prettifyLogMessage": false,
@@ -201,7 +201,7 @@ data:
               "refId": "A",
               "queryType": "instant",
               "maxLines": 500,
-              "expr": "kubernetes.pod_namespace:~\"^(${namespace:regex})$\" kubernetes.container_name:~\"^(${container:regex})$\" kubernetes.pod_name:~\"^(${pod:regex})$\" ${severity:raw} ${search}"
+              "expr": "kubernetes.pod_namespace:~\"^(${namespace:regex})$\" kubernetes.container_name:~\"^(${container:regex})$\" kubernetes.pod_name:~\"^(${pod:regex})$\" ${severity:raw} ${search} | format \"<kubernetes.pod_namespace>/<kubernetes.pod_name> | <_msg>\""
             }
           ]
         }
@@ -416,7 +416,7 @@ data:
           },
           "options": {
             "showTime": true,
-            "showLabels": true,
+            "showLabels": false,
             "showCommonLabels": false,
             "wrapLogMessage": true,
             "prettifyLogMessage": false,
@@ -429,7 +429,7 @@ data:
               "refId": "A",
               "queryType": "instant",
               "maxLines": 500,
-              "expr": "source:\"host-journald\" node:~\"^(${node:regex})$\" unit:~\"^(${unit:regex})$\" ${severity:raw} ${search}"
+              "expr": "source:\"host-journald\" node:~\"^(${node:regex})$\" unit:~\"^(${unit:regex})$\" ${severity:raw} ${search} | format \"<node> | <unit> | <_msg>\""
             }
           ]
         }
@@ -1211,9 +1211,9 @@ data:
           "type": "table",
           "gridPos": {
             "x": 0,
-            "y": 8,
+            "y": 18,
             "w": 12,
-            "h": 8
+            "h": 14
           },
           "datasource": {
             "type": "prometheus",
@@ -1245,9 +1245,9 @@ data:
           "type": "table",
           "gridPos": {
             "x": 12,
-            "y": 8,
+            "y": 18,
             "w": 12,
-            "h": 8
+            "h": 14
           },
           "datasource": {
             "type": "prometheus",
@@ -1279,7 +1279,7 @@ data:
           "type": "table",
           "gridPos": {
             "x": 0,
-            "y": 16,
+            "y": 32,
             "w": 12,
             "h": 14
           },
@@ -1313,7 +1313,7 @@ data:
           "type": "table",
           "gridPos": {
             "x": 12,
-            "y": 16,
+            "y": 32,
             "w": 12,
             "h": 14
           },
@@ -1354,7 +1354,7 @@ data:
           "type": "logs",
           "gridPos": {
             "x": 0,
-            "y": 59,
+            "y": 54,
             "w": 24,
             "h": 14
           },
@@ -1381,7 +1381,7 @@ data:
         },
         {
           "id": 10,
-          "title": "HTTP 5xx (1h)",
+          "title": "HTTP 5xx (1h, excl. 501)",
           "type": "stat",
           "gridPos": {
             "h": 4,
@@ -1421,7 +1421,7 @@ data:
           "targets": [
             {
               "refId": "A",
-              "expr": "round(sum(increase(istio_requests_total{response_code=~\"5..\"}[1h])) or vector(0))",
+              "expr": "round(sum(increase(istio_requests_total{response_code=~\"5..\", response_code!=\"501\"}[1h])) or vector(0))",
               "instant": true
             }
           ]
@@ -1580,10 +1580,10 @@ data:
           "title": "Degraded Workloads, Pending Pods & Unbound PVCs",
           "type": "table",
           "gridPos": {
-            "h": 9,
-            "w": 24,
             "x": 0,
-            "y": 30
+            "y": 46,
+            "w": 24,
+            "h": 8
           },
           "datasource": {
             "type": "prometheus",
@@ -1662,75 +1662,162 @@ data:
         },
         {
           "id": 15,
-          "title": "HTTP 5xx / 4xx Errors by Service (req/min)",
-          "type": "timeseries",
+          "title": "Why? HTTP 4xx / 5xx Breakdown (1h)",
+          "type": "table",
           "gridPos": {
-            "h": 8,
+            "h": 10,
             "w": 12,
             "x": 0,
-            "y": 39
+            "y": 8
           },
           "datasource": {
             "type": "prometheus",
             "uid": "victoriametrics"
           },
-          "fieldConfig": {
-            "defaults": {
-              "unit": "reqpm",
-              "custom": {
-                "drawStyle": "bars",
-                "fillOpacity": 60
+          "options": {
+            "showHeader": true
+          },
+          "transformations": [
+            {
+              "id": "organize",
+              "options": {
+                "excludeByName": {
+                  "Time": true
+                },
+                "indexByName": {
+                  "destination_service_name": 0,
+                  "response_code": 1,
+                  "response_flags": 2,
+                  "Value": 3
+                },
+                "renameByName": {
+                  "destination_service_name": "Service",
+                  "response_code": "Code",
+                  "response_flags": "Flag",
+                  "Value": "Count"
+                }
               }
             },
-            "overrides": []
-          },
-          "targets": [
             {
-              "refId": "A",
-              "expr": "sum by (destination_service_name, response_code) (rate(istio_requests_total{response_code=~\"[45]..\"}[5m])) * 60",
-              "legendFormat": "{{destination_service_name}} ({{response_code}})"
+              "id": "sortBy",
+              "options": {
+                "fields": {},
+                "sort": [
+                  {
+                    "field": "Count",
+                    "desc": true
+                  }
+                ]
+              }
             }
-          ]
-        },
-        {
-          "id": 16,
-          "title": "etcd p99 Request Latency (ms) & Errors",
-          "type": "timeseries",
-          "gridPos": {
-            "h": 8,
-            "w": 12,
-            "x": 12,
-            "y": 39
-          },
-          "datasource": {
-            "type": "prometheus",
-            "uid": "victoriametrics"
-          },
+          ],
           "fieldConfig": {
             "defaults": {
-              "unit": "ms",
-              "custom": {
-                "lineWidth": 2,
-                "fillOpacity": 10
-              }
+              "noValue": "No HTTP 4xx / 5xx errors in last 1h"
             },
             "overrides": [
               {
                 "matcher": {
                   "id": "byName",
-                  "options": "etcd errors/min"
+                  "options": "Code"
                 },
                 "properties": [
                   {
-                    "id": "unit",
-                    "value": "short"
+                    "id": "custom.width",
+                    "value": 75
                   },
                   {
-                    "id": "color",
+                    "id": "mappings",
+                    "value": [
+                      {
+                        "type": "regex",
+                        "options": {
+                          "pattern": "^5\\d\\d$",
+                          "result": {
+                            "color": "red"
+                          }
+                        }
+                      },
+                      {
+                        "type": "regex",
+                        "options": {
+                          "pattern": "^4\\d\\d$",
+                          "result": {
+                            "color": "yellow"
+                          }
+                        }
+                      }
+                    ]
+                  },
+                  {
+                    "id": "custom.cellOptions",
                     "value": {
-                      "mode": "fixed",
-                      "fixedColor": "red"
+                      "type": "color-background"
                     }
+                  }
+                ]
+              },
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "Flag"
+                },
+                "properties": [
+                  {
+                    "id": "custom.width",
+                    "value": 155
+                  },
+                  {
+                    "id": "mappings",
+                    "value": [
+                      {
+                        "type": "value",
+                        "options": {
+                          "UAEX": {
+                            "text": "Authelia (UAEX)",
+                            "color": "orange"
+                          },
+                          "UF": {
+                            "text": "Backend down (UF)",
+                            "color": "red"
+                          },
+                          "UH": {
+                            "text": "No healthy pod (UH)",
+                            "color": "red"
+                          },
+                          "UT": {
+                            "text": "Timeout (UT)",
+                            "color": "red"
+                          },
+                          "NR": {
+                            "text": "No route (NR)",
+                            "color": "yellow"
+                          }
+                        }
+                      }
+                    ]
+                  },
+                  {
+                    "id": "custom.cellOptions",
+                    "value": {
+                      "type": "color-text"
+                    }
+                  }
+                ]
+              },
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "Count"
+                },
+                "properties": [
+                  {
+                    "id": "custom.width",
+                    "value": 75
+                  },
+                  {
+                    "id": "decimals",
+                    "value": 0
                   }
                 ]
               }
@@ -1739,44 +1826,104 @@ data:
           "targets": [
             {
               "refId": "A",
-              "expr": "histogram_quantile(0.99, sum by (le) (rate(etcd_request_duration_seconds_bucket[5m]))) * 1000",
-              "legendFormat": "etcd p99 latency"
-            },
-            {
-              "refId": "B",
-              "expr": "sum(rate(etcd_request_errors_total[5m])) * 60",
-              "legendFormat": "etcd errors/min"
+              "instant": true,
+              "format": "table",
+              "expr": "round(sum by (destination_service_name, response_code, response_flags) (increase(istio_requests_total{response_code=~\"[45]..\"}[1h]))) > 0"
             }
           ]
         },
         {
-          "id": 17,
-          "title": "Istio Mesh RBAC Denies & Gateway Upstream Errors",
-          "type": "logs",
+          "id": 16,
+          "title": "Why? Mesh TCP Failures Breakdown (1h)",
+          "type": "table",
           "gridPos": {
-            "h": 12,
-            "w": 24,
-            "x": 0,
-            "y": 47
+            "h": 10,
+            "w": 12,
+            "x": 12,
+            "y": 8
           },
           "datasource": {
-            "type": "victoriametrics-logs-datasource",
-            "uid": "victorialogs"
+            "type": "prometheus",
+            "uid": "victoriametrics"
           },
           "options": {
-            "showTime": true,
-            "showLabels": true,
-            "showCommonLabels": false,
-            "wrapLogMessage": true,
-            "enableLogDetails": true,
-            "sortOrder": "Descending"
+            "showHeader": true
+          },
+          "transformations": [
+            {
+              "id": "organize",
+              "options": {
+                "excludeByName": {
+                  "Time": true
+                },
+                "indexByName": {
+                  "source_workload": 0,
+                  "destination_service_name": 1,
+                  "response_flags": 2,
+                  "Value": 3
+                },
+                "renameByName": {
+                  "source_workload": "Source",
+                  "destination_service_name": "Destination",
+                  "response_flags": "Flag",
+                  "Value": "Count"
+                }
+              }
+            },
+            {
+              "id": "sortBy",
+              "options": {
+                "fields": {},
+                "sort": [
+                  {
+                    "field": "Count",
+                    "desc": true
+                  }
+                ]
+              }
+            }
+          ],
+          "fieldConfig": {
+            "defaults": {
+              "noValue": "No Mesh TCP failures in last 1h"
+            },
+            "overrides": [
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "Flag"
+                },
+                "properties": [
+                  {
+                    "id": "custom.width",
+                    "value": 95
+                  }
+                ]
+              },
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "Count"
+                },
+                "properties": [
+                  {
+                    "id": "custom.width",
+                    "value": 75
+                  },
+                  {
+                    "id": "decimals",
+                    "value": 0
+                  }
+                ]
+              }
+            ]
           },
           "targets": [
             {
               "refId": "A",
-              "queryType": "instant",
-              "maxLines": 200,
-              "expr": "kubernetes.pod_namespace:~\"^(istio-system|istio-gateway)$\" (RBAC OR \"access denied\" OR \"upstream connect error\" OR \"no healthy upstream\")"
+              "instant": true,
+              "format": "table",
+              "expr": "round(sum by (source_workload, destination_service_name, response_flags) (increase(istio_tcp_connections_failed_total[1h]))) > 0"
             }
           ]
         }
@@ -3506,12 +3653,8 @@ data:
                 "fields": {},
                 "sort": [
                   {
-                    "field": "node",
-                    "desc": true
-                  },
-                  {
-                    "field": "volume",
-                    "desc": true
+                    "field": "Value #M",
+                    "desc": false
                   }
                 ]
               }
@@ -3520,7 +3663,8 @@ data:
               "id": "organize",
               "options": {
                 "excludeByName": {
-                  "Time": true
+                  "Time": true,
+                  "Value #M": true
                 },
                 "indexByName": {
                   "node": 0,
@@ -3864,6 +4008,12 @@ data:
               "instant": true,
               "format": "table",
               "expr": "max by (node, volume) (bees_bucket_progress_percent{bucket=\"128K\"})"
+            },
+            {
+              "refId": "M",
+              "instant": true,
+              "format": "table",
+              "expr": "(max by (node, volume) (bees_volume_active{volume=\"/srv/backup\"}) * 0 + 1) or (max by (node, volume) (bees_volume_active{volume=\"/srv/14tb_backup\"}) * 0 + 2) or (max by (node, volume) (bees_volume_active) * 0 + 3)"
             }
           ]
         },
