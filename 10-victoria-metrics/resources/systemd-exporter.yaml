@@ -1,0 +1,129 @@
+# Non-root read-only systemd_exporter DaemonSet for host systemd timers and unit states.
+# Runs as UID/GID 65534 against the host D-Bus socket (/run/dbus/system_bus_socket), which
+# restricts unprivileged callers to read-only unit inspection (no StartUnit/StopUnit).
+apiVersion: apps/v1
+kind: DaemonSet
+metadata:
+  name: systemd-exporter
+  namespace: node-exporter
+  labels:
+    app.kubernetes.io/name: systemd-exporter
+    app.kubernetes.io/part-of: victoria-metrics
+spec:
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: systemd-exporter
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: systemd-exporter
+        app.kubernetes.io/part-of: victoria-metrics
+      annotations:
+        radarhq.io/ignore-checks: sensitiveHostPath
+    spec:
+      automountServiceAccountToken: false
+      hostNetwork: false
+      hostPID: false
+      hostIPC: false
+      tolerations:
+        - operator: Exists
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65534
+        runAsGroup: 65534
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: systemd-exporter
+          image: quay.io/prometheuscommunity/systemd-exporter:v0.7.0@sha256:78c03f875dfbe8bb13166c48ad7c857d6611dbc1d9d3b2d0f48917da83367951
+          imagePullPolicy: IfNotPresent
+          args:
+            - --web.listen-address=:9558
+            - --systemd.collector.unit-include=.+\.(timer|service)$
+          ports:
+            - name: metrics
+              containerPort: 9558
+              protocol: TCP
+          readinessProbe:
+            httpGet:
+              path: /
+              port: metrics
+            initialDelaySeconds: 3
+            periodSeconds: 30
+            timeoutSeconds: 3
+          livenessProbe:
+            httpGet:
+              path: /
+              port: metrics
+            initialDelaySeconds: 10
+            periodSeconds: 60
+            timeoutSeconds: 3
+          resources:
+            requests:
+              cpu: 5m
+              memory: 16Mi
+            limits:
+              memory: 64Mi
+          securityContext:
+            privileged: false
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop:
+                - ALL
+          volumeMounts:
+            - name: dbus-socket
+              mountPath: /run/dbus/system_bus_socket
+              readOnly: true
+      volumes:
+        - name: dbus-socket
+          hostPath:
+            path: /run/dbus/system_bus_socket
+            type: Socket
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-systemd-exporter
+  namespace: node-exporter
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: systemd-exporter
+  policyTypes:
+    - Ingress
+    - Egress
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: victoria-metrics
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: vmagent
+      ports:
+        - protocol: TCP
+          port: 9558
+  egress: []
+---
+apiVersion: monitoring.coreos.com/v1
+kind: PodMonitor
+metadata:
+  name: systemd-exporter
+  namespace: victoria-metrics
+spec:
+  namespaceSelector:
+    matchNames:
+      - node-exporter
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: systemd-exporter
+  podMetricsEndpoints:
+    - port: metrics
+      path: /metrics
+      interval: 60s
+      scrapeTimeout: 15s
+      relabelings:
+        - sourceLabels:
+            - __meta_kubernetes_pod_node_name
+          targetLabel: node

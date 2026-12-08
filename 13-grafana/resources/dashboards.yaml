@@ -177,6 +177,204 @@ data:
         }
       ]
     }
+  host-logs.json: |
+    {
+      "uid": "host-logs",
+      "title": "Host Logs",
+      "tags": [
+        "logs",
+        "victorialogs",
+        "journald",
+        "systemd"
+      ],
+      "timezone": "browser",
+      "schemaVersion": 40,
+      "version": 1,
+      "refresh": "30s",
+      "time": {
+        "from": "now-1h",
+        "to": "now"
+      },
+      "templating": {
+        "list": [
+          {
+            "name": "node",
+            "label": "Node",
+            "type": "query",
+            "datasource": {
+              "type": "victoriametrics-logs-datasource",
+              "uid": "victorialogs"
+            },
+            "query": {
+              "type": "fieldValue",
+              "field": "node",
+              "query": "source:\"host-journald\""
+            },
+            "includeAll": true,
+            "allValue": ".*",
+            "multi": false,
+            "refresh": 2,
+            "sort": 1,
+            "current": {
+              "selected": true,
+              "text": "All",
+              "value": "$__all"
+            }
+          },
+          {
+            "name": "unit",
+            "label": "Systemd Unit",
+            "type": "query",
+            "datasource": {
+              "type": "victoriametrics-logs-datasource",
+              "uid": "victorialogs"
+            },
+            "query": {
+              "type": "fieldValue",
+              "field": "unit",
+              "query": "source:\"host-journald\" node:~\"^(${node:regex})$\""
+            },
+            "includeAll": true,
+            "allValue": ".*",
+            "multi": false,
+            "refresh": 2,
+            "sort": 1,
+            "current": {
+              "selected": true,
+              "text": "All",
+              "value": "$__all"
+            }
+          },
+          {
+            "name": "search",
+            "label": "Search",
+            "type": "textbox",
+            "query": "",
+            "current": {
+              "selected": false,
+              "text": "",
+              "value": ""
+            }
+          }
+        ]
+      },
+      "panels": [
+        {
+          "id": 1,
+          "title": "Host Log Volume",
+          "type": "timeseries",
+          "gridPos": {
+            "h": 6,
+            "w": 24,
+            "x": 0,
+            "y": 0
+          },
+          "datasource": {
+            "type": "victoriametrics-logs-datasource",
+            "uid": "victorialogs"
+          },
+          "fieldConfig": {
+            "defaults": {
+              "custom": {
+                "drawStyle": "bars",
+                "fillOpacity": 70,
+                "stacking": {
+                  "mode": "normal"
+                }
+              }
+            },
+            "overrides": [
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "omv"
+                },
+                "properties": [
+                  {
+                    "id": "color",
+                    "value": {
+                      "mode": "fixed",
+                      "fixedColor": "#5fafff"
+                    }
+                  }
+                ]
+              },
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "wyse5070"
+                },
+                "properties": [
+                  {
+                    "id": "color",
+                    "value": {
+                      "mode": "fixed",
+                      "fixedColor": "#0087ff"
+                    }
+                  }
+                ]
+              },
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "raspi4"
+                },
+                "properties": [
+                  {
+                    "id": "color",
+                    "value": {
+                      "mode": "fixed",
+                      "fixedColor": "#d7005f"
+                    }
+                  }
+                ]
+              }
+            ]
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "queryType": "statsRange",
+              "expr": "source:\"host-journald\" node:~\"^(${node:regex})$\" unit:~\"^(${unit:regex})$\" ${search} | stats by (node) count() as logs",
+              "legendFormat": "{{node}}"
+            }
+          ]
+        },
+        {
+          "id": 2,
+          "title": "Host Journal Logs",
+          "type": "logs",
+          "gridPos": {
+            "h": 18,
+            "w": 24,
+            "x": 0,
+            "y": 6
+          },
+          "datasource": {
+            "type": "victoriametrics-logs-datasource",
+            "uid": "victorialogs"
+          },
+          "options": {
+            "showTime": true,
+            "showLabels": true,
+            "showCommonLabels": false,
+            "wrapLogMessage": true,
+            "prettifyLogMessage": false,
+            "enableLogDetails": true,
+            "sortOrder": "Descending",
+            "dedupStrategy": "none"
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "queryType": "instant",
+              "maxLines": 500,
+              "expr": "source:\"host-journald\" node:~\"^(${node:regex})$\" unit:~\"^(${unit:regex})$\" ${search}"
+            }
+          ]
+        }
+      ]
+    }
   homelab-health.json: |
     {
       "uid": "homelab-health",
@@ -563,10 +761,10 @@ data:
           "title": "Top 10 PVC Usage (%)",
           "type": "bargauge",
           "gridPos": {
-            "h": 9,
-            "w": 12,
             "x": 12,
-            "y": 11
+            "y": 11,
+            "w": 12,
+            "h": 11
           },
           "datasource": {
             "type": "prometheus",
@@ -620,10 +818,10 @@ data:
           "title": "CronJobs & Backups: Age Since Last Success",
           "type": "table",
           "gridPos": {
-            "h": 9,
-            "w": 12,
             "x": 0,
-            "y": 16
+            "y": 16,
+            "w": 12,
+            "h": 14
           },
           "datasource": {
             "type": "prometheus",
@@ -678,10 +876,10 @@ data:
           "title": "Top 15 Pods by Memory (Working Set)",
           "type": "bargauge",
           "gridPos": {
-            "h": 9,
-            "w": 12,
             "x": 12,
-            "y": 20
+            "y": 22,
+            "w": 12,
+            "h": 15
           },
           "datasource": {
             "type": "prometheus",
@@ -716,10 +914,10 @@ data:
           "title": "Pod Restarts (24h)",
           "type": "table",
           "gridPos": {
-            "h": 6,
-            "w": 12,
             "x": 0,
-            "y": 25
+            "y": 30,
+            "w": 12,
+            "h": 8
           },
           "datasource": {
             "type": "prometheus",
@@ -752,10 +950,10 @@ data:
           "title": "OOMKilled Containers",
           "type": "table",
           "gridPos": {
-            "h": 6,
-            "w": 12,
             "x": 12,
-            "y": 29
+            "y": 37,
+            "w": 12,
+            "h": 8
           },
           "datasource": {
             "type": "prometheus",
@@ -1020,10 +1218,10 @@ data:
           "title": "Why? Waiting Reasons (CrashLoopBackOff, ImagePullBackOff, ...)",
           "type": "table",
           "gridPos": {
-            "h": 7,
-            "w": 12,
             "x": 0,
-            "y": 12
+            "y": 12,
+            "w": 12,
+            "h": 14
           },
           "datasource": {
             "type": "prometheus",
@@ -1054,10 +1252,10 @@ data:
           "title": "CronJobs: Last Successful Run (age)",
           "type": "table",
           "gridPos": {
-            "h": 7,
-            "w": 12,
             "x": 12,
-            "y": 12
+            "y": 12,
+            "w": 12,
+            "h": 14
           },
           "datasource": {
             "type": "prometheus",
@@ -1095,10 +1293,10 @@ data:
           "title": "Job Pod Logs: errors & failures (selected namespace)",
           "type": "logs",
           "gridPos": {
-            "h": 14,
-            "w": 24,
             "x": 0,
-            "y": 19
+            "y": 26,
+            "w": 24,
+            "h": 14
           },
           "datasource": {
             "type": "victoriametrics-logs-datasource",
@@ -2237,10 +2435,10 @@ data:
           "title": "Temperature History (°C)",
           "type": "timeseries",
           "gridPos": {
-            "h": 7,
-            "w": 12,
             "x": 0,
-            "y": 48
+            "y": 49,
+            "w": 12,
+            "h": 7
           },
           "datasource": {
             "type": "prometheus",
@@ -2312,10 +2510,10 @@ data:
           "title": "CPU & Memory History (%)",
           "type": "timeseries",
           "gridPos": {
-            "h": 7,
-            "w": 12,
             "x": 12,
-            "y": 48
+            "y": 49,
+            "w": 12,
+            "h": 7
           },
           "datasource": {
             "type": "prometheus",
@@ -2824,10 +3022,10 @@ data:
           "title": "Bees Deduplication",
           "type": "table",
           "gridPos": {
-            "h": 7,
-            "w": 24,
             "x": 0,
-            "y": 41
+            "y": 41,
+            "w": 24,
+            "h": 8
           },
           "datasource": {
             "type": "prometheus",
@@ -2848,11 +3046,11 @@ data:
                 "sort": [
                   {
                     "field": "node",
-                    "desc": false
+                    "desc": true
                   },
                   {
                     "field": "volume",
-                    "desc": false
+                    "desc": true
                   }
                 ]
               }
@@ -3205,6 +3403,189 @@ data:
               "instant": true,
               "format": "table",
               "expr": "max by (node, volume) (bees_bucket_progress_percent{bucket=\"128K\"})"
+            }
+          ]
+        },
+        {
+          "id": 17,
+          "title": "Host Systemd Timers",
+          "type": "table",
+          "gridPos": {
+            "x": 0,
+            "y": 56,
+            "w": 24,
+            "h": 54
+          },
+          "datasource": {
+            "type": "prometheus",
+            "uid": "victoriametrics"
+          },
+          "options": {
+            "showHeader": true,
+            "footer": {
+              "show": false
+            }
+          },
+          "transformations": [
+            {
+              "id": "merge",
+              "options": {}
+            },
+            {
+              "id": "organize",
+              "options": {
+                "excludeByName": {
+                  "Time": true
+                },
+                "indexByName": {
+                  "node": 0,
+                  "job": 1,
+                  "Value #A": 2,
+                  "Value #B": 3
+                },
+                "renameByName": {
+                  "node": "Node",
+                  "job": "Timer",
+                  "Value #A": "Status",
+                  "Value #B": "Last Trigger"
+                }
+              }
+            },
+            {
+              "id": "sortBy",
+              "options": {
+                "fields": {},
+                "sort": [
+                  {
+                    "field": "Status",
+                    "desc": true
+                  },
+                  {
+                    "field": "Node",
+                    "desc": false
+                  },
+                  {
+                    "field": "Timer",
+                    "desc": false
+                  }
+                ]
+              }
+            }
+          ],
+          "fieldConfig": {
+            "defaults": {
+              "custom": {
+                "filterable": true
+              }
+            },
+            "overrides": [
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "Node"
+                },
+                "properties": [
+                  {
+                    "id": "custom.width",
+                    "value": 95
+                  },
+                  {
+                    "id": "mappings",
+                    "value": [
+                      {
+                        "type": "value",
+                        "options": {
+                          "omv": {
+                            "color": "#5fafff"
+                          },
+                          "wyse5070": {
+                            "color": "#0087ff"
+                          },
+                          "raspi4": {
+                            "color": "#d7005f"
+                          }
+                        }
+                      }
+                    ]
+                  },
+                  {
+                    "id": "custom.cellOptions",
+                    "value": {
+                      "type": "color-text"
+                    }
+                  }
+                ]
+              },
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "Status"
+                },
+                "properties": [
+                  {
+                    "id": "custom.width",
+                    "value": 100
+                  },
+                  {
+                    "id": "mappings",
+                    "value": [
+                      {
+                        "type": "value",
+                        "options": {
+                          "0": {
+                            "text": "OK",
+                            "color": "green"
+                          },
+                          "1": {
+                            "text": "RUNNING",
+                            "color": "blue"
+                          },
+                          "2": {
+                            "text": "FAILED",
+                            "color": "red"
+                          }
+                        }
+                      }
+                    ]
+                  },
+                  {
+                    "id": "custom.cellOptions",
+                    "value": {
+                      "type": "color-background"
+                    }
+                  }
+                ]
+              },
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "Last Trigger"
+                },
+                "properties": [
+                  {
+                    "id": "custom.width",
+                    "value": 160
+                  },
+                  {
+                    "id": "unit",
+                    "value": "dateTimeFromNow"
+                  }
+                ]
+              }
+            ]
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "instant": true,
+              "format": "table",
+              "expr": "((max by (node, job) (label_replace(systemd_unit_state{type=\"service\", state=\"failed\"}, \"job\", \"$1\", \"name\", \"(.+)\\\\.service\")) * 2 + max by (node, job) (label_replace(systemd_unit_state{type=\"service\", state=~\"active|activating\"}, \"job\", \"$1\", \"name\", \"(.+)\\\\.service\"))) and on (node, job) (max by (node, job) (label_replace(systemd_unit_state{type=\"timer\", state=\"active\"}, \"job\", \"$1\", \"name\", \"(.+)\\\\.timer\")) == 1)) or on (node, job) ((max by (node, job) (label_replace(systemd_unit_state{type=\"timer\", state=\"active\"}, \"job\", \"$1\", \"name\", \"(.+)\\\\.timer\")) == 1) * 0)"
+            },
+            {
+              "refId": "B",
+              "instant": true,
+              "format": "table",
+              "expr": "(max by (node, job) (label_replace(systemd_timer_last_trigger_seconds > 0, \"job\", \"$1\", \"name\", \"(.+)\\\\.timer\")) and on (node, job) (max by (node, job) (label_replace(systemd_unit_state{type=\"timer\", state=\"active\"}, \"job\", \"$1\", \"name\", \"(.+)\\\\.timer\")) == 1)) * 1000"
             }
           ]
         }
