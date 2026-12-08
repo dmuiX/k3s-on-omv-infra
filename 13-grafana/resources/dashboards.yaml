@@ -279,17 +279,17 @@ data:
             "name": "severity",
             "label": "Severity",
             "type": "custom",
-            "query": "Errors (0-3) : priority:~\"^[0-3]$\", Errors + Warnings (0-4) : priority:~\"^[0-4]$\", All : *",
+            "query": "Errors : (priority:~\"^[0-3]$\" OR error OR failed OR fatal OR panic), Errors + Warnings : (priority:~\"^[0-4]$\" OR error OR warn OR warning OR failed OR fatal OR panic), All : *",
             "options": [
               {
                 "selected": true,
-                "text": "Errors (0-3)",
-                "value": "priority:~\"^[0-3]$\""
+                "text": "Errors",
+                "value": "(priority:~\"^[0-3]$\" OR error OR failed OR fatal OR panic)"
               },
               {
                 "selected": false,
-                "text": "Errors + Warnings (0-4)",
-                "value": "priority:~\"^[0-4]$\""
+                "text": "Errors + Warnings",
+                "value": "(priority:~\"^[0-4]$\" OR error OR warn OR warning OR failed OR fatal OR panic)"
               },
               {
                 "selected": false,
@@ -299,8 +299,8 @@ data:
             ],
             "current": {
               "selected": true,
-              "text": "Errors (0-3)",
-              "value": "priority:~\"^[0-3]$\""
+              "text": "Errors",
+              "value": "(priority:~\"^[0-3]$\" OR error OR failed OR fatal OR panic)"
             },
             "includeAll": false,
             "multi": false
