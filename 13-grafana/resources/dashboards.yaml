@@ -2600,7 +2600,7 @@ data:
             "h": 7,
             "w": 12,
             "x": 0,
-            "y": 36
+            "y": 40
           },
           "datasource": {
             "type": "prometheus",
@@ -2675,7 +2675,7 @@ data:
             "h": 7,
             "w": 12,
             "x": 12,
-            "y": 36
+            "y": 40
           },
           "datasource": {
             "type": "prometheus",
@@ -2768,109 +2768,14 @@ data:
           ]
         },
         {
-          "id": 12,
-          "title": "S.M.A.R.T. Summary",
-          "type": "stat",
-          "gridPos": {
-            "h": 8,
-            "w": 6,
-            "x": 0,
-            "y": 28
-          },
-          "datasource": {
-            "type": "prometheus",
-            "uid": "victoriametrics"
-          },
-          "fieldConfig": {
-            "defaults": {
-              "decimals": 0
-            },
-            "overrides": [
-              {
-                "matcher": {
-                  "id": "byName",
-                  "options": "PASSED"
-                },
-                "properties": [
-                  {
-                    "id": "thresholds",
-                    "value": {
-                      "mode": "absolute",
-                      "steps": [
-                        {
-                          "color": "yellow",
-                          "value": null
-                        },
-                        {
-                          "color": "green",
-                          "value": 1
-                        }
-                      ]
-                    }
-                  }
-                ]
-              },
-              {
-                "matcher": {
-                  "id": "byName",
-                  "options": "FAILED"
-                },
-                "properties": [
-                  {
-                    "id": "thresholds",
-                    "value": {
-                      "mode": "absolute",
-                      "steps": [
-                        {
-                          "color": "green",
-                          "value": null
-                        },
-                        {
-                          "color": "red",
-                          "value": 1
-                        }
-                      ]
-                    }
-                  }
-                ]
-              }
-            ]
-          },
-          "options": {
-            "reduceOptions": {
-              "calcs": [
-                "lastNotNull"
-              ]
-            },
-            "orientation": "horizontal",
-            "colorMode": "background",
-            "graphMode": "none",
-            "textMode": "value_and_name"
-          },
-          "targets": [
-            {
-              "refId": "A",
-              "instant": true,
-              "expr": "count(smartctl_device_smart_status == 1) or vector(0)",
-              "legendFormat": "PASSED"
-            },
-            {
-              "refId": "B",
-              "instant": true,
-              "expr": "count(smartctl_device_smart_status == 0) or vector(0)",
-              "legendFormat": "FAILED"
-            }
-          ]
-        },
-        {
           "id": 13,
           "title": "S.M.A.R.T. Disk Health, Temps & Wear",
           "type": "table",
           "gridPos": {
             "h": 8,
-            "w": 18,
-            "x": 6,
-            "y": 28
+            "w": 24,
+            "x": 0,
+            "y": 32
           },
           "datasource": {
             "type": "prometheus",
@@ -3083,25 +2988,205 @@ data:
               "refId": "A",
               "instant": true,
               "format": "table",
-              "expr": "smartctl_device_temperature{temperature_type=\"current\"} > 0"
+              "expr": "smartctl_device_temperature{temperature_type=\"current\"} * on(node, device) group_left(model_name) (0 * smartctl_device{model_name!~\"IET VIRTUAL-DISK|unknown\"} + 1)"
             },
             {
               "refId": "B",
               "instant": true,
               "format": "table",
-              "expr": "smartctl_device_percentage_used"
+              "expr": "smartctl_device_percentage_used * on(node, device) group_left() (0 * smartctl_device{model_name!~\"IET VIRTUAL-DISK|unknown\"} + 1)"
             },
             {
               "refId": "C",
               "instant": true,
               "format": "table",
-              "expr": "sum by (node, device) (smartctl_device_attribute{attribute_name=~\"Reallocated_Sector_Ct|Current_Pending_Sector|Offline_Uncorrectable\",attribute_value_type=\"raw\"})"
+              "expr": "sum by (node, device) (smartctl_device_attribute{attribute_name=~\"Reallocated_Sector_Ct|Current_Pending_Sector|Offline_Uncorrectable|Reported_Uncorrect\",attribute_value_type=\"raw\"}) * on(node, device) group_left() (0 * smartctl_device{model_name!~\"IET VIRTUAL-DISK|unknown\"} + 1)"
             },
             {
               "refId": "D",
               "instant": true,
               "format": "table",
-              "expr": "smartctl_device_smart_status"
+              "expr": "smartctl_device_smart_status * on(node, device) group_left(model_name) (0 * smartctl_device{model_name!~\"IET VIRTUAL-DISK|unknown\"} + 1)"
+            }
+          ]
+        },
+        {
+          "id": 12,
+          "title": "S.M.A.R.T. · omv",
+          "type": "stat",
+          "gridPos": {
+            "h": 4,
+            "w": 9,
+            "x": 0,
+            "y": 28
+          },
+          "datasource": {
+            "type": "prometheus",
+            "uid": "victoriametrics"
+          },
+          "fieldConfig": {
+            "defaults": {
+              "thresholds": {
+                "mode": "absolute",
+                "steps": [
+                  {
+                    "color": "red",
+                    "value": null
+                  },
+                  {
+                    "color": "yellow",
+                    "value": 1
+                  },
+                  {
+                    "color": "green",
+                    "value": 2
+                  }
+                ]
+              }
+            },
+            "overrides": []
+          },
+          "options": {
+            "reduceOptions": {
+              "calcs": [
+                "lastNotNull"
+              ]
+            },
+            "orientation": "auto",
+            "colorMode": "background",
+            "graphMode": "none",
+            "textMode": "name",
+            "justifyMode": "center",
+            "text": {
+              "titleSize": 15
+            }
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "instant": true,
+              "expr": "sort_by_label(((smartctl_device_smart_status{node=\"omv\"} * 2) * on(node, device) group_left() (0 * smartctl_device{model_name!~\"IET VIRTUAL-DISK|unknown\"} + 1) * on(node, device) group_left() (0 * (sum by (node, device) (smartctl_device_attribute{node=\"omv\",attribute_name=~\"Reallocated_Sector_Ct|Current_Pending_Sector|Offline_Uncorrectable|Reported_Uncorrect\",attribute_value_type=\"raw\"}) > 0))) or (clamp_max((smartctl_device_smart_status{node=\"omv\"} * 2) * on(node, device) group_left() (0 * smartctl_device{model_name!~\"IET VIRTUAL-DISK|unknown\"} + 1) * on(node, device) group_left() (0 * ((max by (node, device) (smartctl_device_temperature{node=\"omv\"}) >= 60) or (smartctl_device_percentage_used{node=\"omv\"} >= 80)) + 1), 1)) or ((smartctl_device_smart_status{node=\"omv\"} * 2) * on(node, device) group_left() (0 * smartctl_device{model_name!~\"IET VIRTUAL-DISK|unknown\"} + 1)), \"device\")",
+              "legendFormat": "/dev/{{device}}"
+            }
+          ]
+        },
+        {
+          "id": 14,
+          "title": "S.M.A.R.T. · wyse5070",
+          "type": "stat",
+          "gridPos": {
+            "h": 4,
+            "w": 11,
+            "x": 9,
+            "y": 28
+          },
+          "datasource": {
+            "type": "prometheus",
+            "uid": "victoriametrics"
+          },
+          "fieldConfig": {
+            "defaults": {
+              "thresholds": {
+                "mode": "absolute",
+                "steps": [
+                  {
+                    "color": "red",
+                    "value": null
+                  },
+                  {
+                    "color": "yellow",
+                    "value": 1
+                  },
+                  {
+                    "color": "green",
+                    "value": 2
+                  }
+                ]
+              }
+            },
+            "overrides": []
+          },
+          "options": {
+            "reduceOptions": {
+              "calcs": [
+                "lastNotNull"
+              ]
+            },
+            "orientation": "auto",
+            "colorMode": "background",
+            "graphMode": "none",
+            "textMode": "name",
+            "justifyMode": "center",
+            "text": {
+              "titleSize": 15
+            }
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "instant": true,
+              "expr": "sort_by_label(((smartctl_device_smart_status{node=\"wyse5070\"} * 2) * on(node, device) group_left() (0 * smartctl_device{model_name!~\"IET VIRTUAL-DISK|unknown\"} + 1) * on(node, device) group_left() (0 * (sum by (node, device) (smartctl_device_attribute{node=\"wyse5070\",attribute_name=~\"Reallocated_Sector_Ct|Current_Pending_Sector|Offline_Uncorrectable|Reported_Uncorrect\",attribute_value_type=\"raw\"}) > 0))) or (clamp_max((smartctl_device_smart_status{node=\"wyse5070\"} * 2) * on(node, device) group_left() (0 * smartctl_device{model_name!~\"IET VIRTUAL-DISK|unknown\"} + 1) * on(node, device) group_left() (0 * ((max by (node, device) (smartctl_device_temperature{node=\"wyse5070\"}) >= 60) or (smartctl_device_percentage_used{node=\"wyse5070\"} >= 80)) + 1), 1)) or ((smartctl_device_smart_status{node=\"wyse5070\"} * 2) * on(node, device) group_left() (0 * smartctl_device{model_name!~\"IET VIRTUAL-DISK|unknown\"} + 1)), \"device\")",
+              "legendFormat": "/dev/{{device}}"
+            }
+          ]
+        },
+        {
+          "id": 15,
+          "title": "S.M.A.R.T. · raspi4",
+          "type": "stat",
+          "gridPos": {
+            "h": 4,
+            "w": 4,
+            "x": 20,
+            "y": 28
+          },
+          "datasource": {
+            "type": "prometheus",
+            "uid": "victoriametrics"
+          },
+          "fieldConfig": {
+            "defaults": {
+              "thresholds": {
+                "mode": "absolute",
+                "steps": [
+                  {
+                    "color": "red",
+                    "value": null
+                  },
+                  {
+                    "color": "yellow",
+                    "value": 1
+                  },
+                  {
+                    "color": "green",
+                    "value": 2
+                  }
+                ]
+              }
+            },
+            "overrides": []
+          },
+          "options": {
+            "reduceOptions": {
+              "calcs": [
+                "lastNotNull"
+              ]
+            },
+            "orientation": "auto",
+            "colorMode": "background",
+            "graphMode": "none",
+            "textMode": "name",
+            "justifyMode": "center",
+            "text": {
+              "titleSize": 15
+            }
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "instant": true,
+              "expr": "sort_by_label(((smartctl_device_smart_status{node=\"raspi4\"} * 2) * on(node, device) group_left() (0 * smartctl_device{model_name!~\"IET VIRTUAL-DISK|unknown\"} + 1) * on(node, device) group_left() (0 * (sum by (node, device) (smartctl_device_attribute{node=\"raspi4\",attribute_name=~\"Reallocated_Sector_Ct|Current_Pending_Sector|Offline_Uncorrectable|Reported_Uncorrect\",attribute_value_type=\"raw\"}) > 0))) or (clamp_max((smartctl_device_smart_status{node=\"raspi4\"} * 2) * on(node, device) group_left() (0 * smartctl_device{model_name!~\"IET VIRTUAL-DISK|unknown\"} + 1) * on(node, device) group_left() (0 * ((max by (node, device) (smartctl_device_temperature{node=\"raspi4\"}) >= 60) or (smartctl_device_percentage_used{node=\"raspi4\"} >= 80)) + 1), 1)) or ((smartctl_device_smart_status{node=\"raspi4\"} * 2) * on(node, device) group_left() (0 * smartctl_device{model_name!~\"IET VIRTUAL-DISK|unknown\"} + 1)), \"device\")",
+              "legendFormat": "/dev/{{device}}"
             }
           ]
         }
