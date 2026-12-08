@@ -2868,16 +2868,28 @@ data:
                   "volume": 1,
                   "Value #A": 2,
                   "Value #B": 3,
-                  "Value #C": 4,
-                  "Value #D": 5,
-                  "Value #E": 6,
-                  "Value #F": 7
+                  "Value #G": 4,
+                  "Value #H": 5,
+                  "Value #I": 6,
+                  "Value #J": 7,
+                  "Value #K": 8,
+                  "Value #L": 9,
+                  "Value #C": 10,
+                  "Value #D": 11,
+                  "Value #E": 12,
+                  "Value #F": 13
                 },
                 "renameByName": {
                   "node": "Node",
                   "volume": "Volume",
                   "Value #A": "Status",
-                  "Value #B": "Progress",
+                  "Value #B": "Total",
+                  "Value #G": "max",
+                  "Value #H": "32M",
+                  "Value #I": "8M",
+                  "Value #J": "2M",
+                  "Value #K": "512K",
+                  "Value #L": "128K",
                   "Value #C": "Rate",
                   "Value #D": "Deduped",
                   "Value #E": "Size",
@@ -2897,7 +2909,7 @@ data:
                 "properties": [
                   {
                     "id": "custom.width",
-                    "value": 95
+                    "value": 85
                   },
                   {
                     "id": "mappings",
@@ -2934,7 +2946,7 @@ data:
                 "properties": [
                   {
                     "id": "custom.width",
-                    "value": 90
+                    "value": 80
                   },
                   {
                     "id": "mappings",
@@ -2965,12 +2977,12 @@ data:
               {
                 "matcher": {
                   "id": "byName",
-                  "options": "Progress"
+                  "options": "Total"
                 },
                 "properties": [
                   {
                     "id": "custom.width",
-                    "value": 130
+                    "value": 115
                   },
                   {
                     "id": "unit",
@@ -2999,13 +3011,59 @@ data:
               },
               {
                 "matcher": {
+                  "id": "byRegexp",
+                  "options": "^(max|32M|8M|2M|512K|128K)$"
+                },
+                "properties": [
+                  {
+                    "id": "custom.width",
+                    "value": 64
+                  },
+                  {
+                    "id": "unit",
+                    "value": "percent"
+                  },
+                  {
+                    "id": "decimals",
+                    "value": 1
+                  },
+                  {
+                    "id": "thresholds",
+                    "value": {
+                      "mode": "absolute",
+                      "steps": [
+                        {
+                          "color": "orange",
+                          "value": null
+                        },
+                        {
+                          "color": "yellow",
+                          "value": 50
+                        },
+                        {
+                          "color": "green",
+                          "value": 99.9
+                        }
+                      ]
+                    }
+                  },
+                  {
+                    "id": "custom.cellOptions",
+                    "value": {
+                      "type": "color-text"
+                    }
+                  }
+                ]
+              },
+              {
+                "matcher": {
                   "id": "byName",
                   "options": "Rate"
                 },
                 "properties": [
                   {
                     "id": "custom.width",
-                    "value": 105
+                    "value": 95
                   },
                   {
                     "id": "unit",
@@ -3025,7 +3083,7 @@ data:
                 "properties": [
                   {
                     "id": "custom.width",
-                    "value": 100
+                    "value": 90
                   },
                   {
                     "id": "unit",
@@ -3045,7 +3103,7 @@ data:
                 "properties": [
                   {
                     "id": "custom.width",
-                    "value": 95
+                    "value": 85
                   },
                   {
                     "id": "unit",
@@ -3065,7 +3123,7 @@ data:
                 "properties": [
                   {
                     "id": "custom.width",
-                    "value": 135
+                    "value": 120
                   },
                   {
                     "id": "unit",
@@ -3111,6 +3169,42 @@ data:
               "instant": true,
               "format": "table",
               "expr": "max by (node, volume) (bees_volume_last_update_timestamp_seconds) * 1000"
+            },
+            {
+              "refId": "G",
+              "instant": true,
+              "format": "table",
+              "expr": "max by (node, volume) (bees_bucket_progress_percent{bucket=\"max\"})"
+            },
+            {
+              "refId": "H",
+              "instant": true,
+              "format": "table",
+              "expr": "max by (node, volume) (bees_bucket_progress_percent{bucket=\"32M\"})"
+            },
+            {
+              "refId": "I",
+              "instant": true,
+              "format": "table",
+              "expr": "max by (node, volume) (bees_bucket_progress_percent{bucket=\"8M\"})"
+            },
+            {
+              "refId": "J",
+              "instant": true,
+              "format": "table",
+              "expr": "max by (node, volume) (bees_bucket_progress_percent{bucket=\"2M\"})"
+            },
+            {
+              "refId": "K",
+              "instant": true,
+              "format": "table",
+              "expr": "max by (node, volume) (bees_bucket_progress_percent{bucket=\"512K\"})"
+            },
+            {
+              "refId": "L",
+              "instant": true,
+              "format": "table",
+              "expr": "max by (node, volume) (bees_bucket_progress_percent{bucket=\"128K\"})"
             }
           ]
         }
