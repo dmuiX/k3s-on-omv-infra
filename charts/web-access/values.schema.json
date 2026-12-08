@@ -337,7 +337,8 @@
             "enum": [
               "RequestHeaderModifier",
               "ResponseHeaderModifier",
-              "CORS"
+              "CORS",
+              "URLRewrite"
             ]
           },
           "requestHeaderModifier": {
@@ -390,6 +391,40 @@
                 "minimum": 0
               }
             }
+          },
+          "urlRewrite": {
+            "type": "object",
+            "additionalProperties": false,
+            "minProperties": 1,
+            "properties": {
+              "hostname": {
+                "type": "string",
+                "minLength": 1
+              },
+              "path": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "type"
+                ],
+                "properties": {
+                  "type": {
+                    "enum": [
+                      "ReplaceFullPath",
+                      "ReplacePrefixMatch"
+                    ]
+                  },
+                  "replaceFullPath": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "replacePrefixMatch": {
+                    "type": "string",
+                    "minLength": 1
+                  }
+                }
+              }
+            }
           }
         },
         "oneOf": [
@@ -412,6 +447,11 @@
                 {
                   "required": [
                     "cors"
+                  ]
+                },
+                {
+                  "required": [
+                    "urlRewrite"
                   ]
                 }
               ]
@@ -437,6 +477,11 @@
                   "required": [
                     "cors"
                   ]
+                },
+                {
+                  "required": [
+                    "urlRewrite"
+                  ]
                 }
               ]
             }
@@ -460,6 +505,40 @@
                 {
                   "required": [
                     "responseHeaderModifier"
+                  ]
+                },
+                {
+                  "required": [
+                    "urlRewrite"
+                  ]
+                }
+              ]
+            }
+          },
+          {
+            "properties": {
+              "type": {
+                "const": "URLRewrite"
+              }
+            },
+            "required": [
+              "urlRewrite"
+            ],
+            "not": {
+              "anyOf": [
+                {
+                  "required": [
+                    "requestHeaderModifier"
+                  ]
+                },
+                {
+                  "required": [
+                    "responseHeaderModifier"
+                  ]
+                },
+                {
+                  "required": [
+                    "cors"
                   ]
                 }
               ]
