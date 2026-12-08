@@ -158,7 +158,12 @@ class TetragonContractTest(unittest.TestCase):
         )
 
         collector_docs = repo.render("victoria-logs-collector")
-        (daemonset,) = [d for d in collector_docs if d["kind"] == "DaemonSet"]
+        (daemonset,) = [
+            d
+            for d in collector_docs
+            if d["kind"] == "DaemonSet"
+            and d["metadata"]["name"] == "victoria-logs-collector"
+        ]
         (container,) = daemonset["spec"]["template"]["spec"]["containers"]
         self.assertIn(
             "--kubernetesCollector.msgField="
