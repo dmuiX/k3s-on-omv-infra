@@ -167,7 +167,7 @@ data:
             {
               "refId": "A",
               "queryType": "statsRange",
-              "expr": "kubernetes.pod_namespace:~\"^(${namespace:regex})$\" kubernetes.container_name:~\"^(${container:regex})$\" kubernetes.pod_name:~\"^(${pod:regex})$\" ${severity:raw} ${search} | stats by (kubernetes.pod_namespace) count() as logs",
+              "expr": "-source:\"host-journald\" kubernetes.pod_namespace:~\"^(${namespace:regex})$\" kubernetes.container_name:~\"^(${container:regex})$\" kubernetes.pod_name:~\"^(${pod:regex})$\" ${severity:raw} ${search} | stats by (kubernetes.pod_namespace) count() as logs",
               "legendFormat": "{{kubernetes.pod_namespace}}"
             }
           ]
@@ -201,7 +201,7 @@ data:
               "refId": "A",
               "queryType": "instant",
               "maxLines": 500,
-              "expr": "kubernetes.pod_namespace:~\"^(${namespace:regex})$\" kubernetes.container_name:~\"^(${container:regex})$\" kubernetes.pod_name:~\"^(${pod:regex})$\" ${severity:raw} ${search} | format \"<kubernetes.pod_namespace>/<kubernetes.pod_name> | <_msg>\""
+              "expr": "-source:\"host-journald\" kubernetes.pod_namespace:~\"^(${namespace:regex})$\" kubernetes.container_name:~\"^(${container:regex})$\" kubernetes.pod_name:~\"^(${pod:regex})$\" ${severity:raw} ${search} | format \"<kubernetes.pod_namespace>/<kubernetes.pod_name> | <_msg>\""
             }
           ]
         }
@@ -977,7 +977,7 @@ data:
             "x": 0,
             "y": 30,
             "w": 12,
-            "h": 8
+            "h": 16
           },
           "datasource": {
             "type": "prometheus",
