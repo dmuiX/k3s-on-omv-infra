@@ -166,3 +166,29 @@ Die Entwürfe trennen zwei Migrationen: zuerst `openbao-raft-backup` und `postgr
 **Warum:** OpenBao ist als Secrets-Manager konzipiert, nicht als vollwertiger IdP (keine Passkeys/WebAuthn, keine geteilte Session über mehrere Apps, umständliche Client-ID-Verwaltung ohne `delete`-Fähigkeit in `provider-vault`). Durch Authelia + Gateway-`ext_authz` entfallen sechs separate Proxy-Deployments, sechs Provisioner-Jobs und sämtliche OpenBao-`identity/oidc/*`-Ressourcen bei einheitlichem 2FA-/Passkey-SSO über alle elf Cluster-Dienste.
 
 **Belege:** [Issue #341](https://github.com/dmuiX/k3s-on-omv-infra/issues/341) · Gateway-`ext_authz` & Hardening [PR #366](https://github.com/dmuiX/k3s-on-omv-infra/pull/366) ([Commit `3af5350`](https://github.com/dmuiX/k3s-on-omv-infra/commit/3af5350)), [PR #367](https://github.com/dmuiX/k3s-on-omv-infra/pull/367) ([Commit `b2f00bc`](https://github.com/dmuiX/k3s-on-omv-infra/commit/b2f00bc)) · Authelia-OIDC-Provider [PR #368](https://github.com/dmuiX/k3s-on-omv-infra/pull/368) ([Commit `024df08`](https://github.com/dmuiX/k3s-on-omv-infra/commit/024df08)) · Argo CD & OpenBao `auth/oidc` [PR #369](https://github.com/dmuiX/k3s-on-omv-infra/pull/369) ([Commit `fa17bac`](https://github.com/dmuiX/k3s-on-omv-infra/commit/fa17bac)) · Rückbau & Konsolidierung im offenen Folge-PR.
+
+## Entscheidungen vom 8. Dezember 2026
+
+### Authelia-OIDC-CORS im Istio-Gateway-CSRF-Filter eng freigeben
+
+**Entscheidung:** Der Lua-CSRF-Filter im Istio-Gateway (`00-foundation/istio-gateway/resources/ext-authz-hardening.yaml`) nimmt statt des abgeschalteten OpenBao-OIDC-Pfads gezielt nur noch Authelias Public-SPA-PKCE-Endpunkte (`/api/oidc/token`, `/api/oidc/revocation`, `/api/oidc/userinfo`) auf `authelia.*` vom Same-Origin-Check aus. Alle übrigen mutierenden Endpunkte bleiben strikt same-origin.
+
+**Warum:** Öffentliche SPA-PKCE-Clients (wie SecObserve) müssen den Authorization-Code per Cross-Origin-`POST` an Authelia tauschen; sie nutzen PKCE/Bearer-Tokens plus Authelias eigene CORS-Allowlist statt ambienter Session-Cookies. Zuvor blockte Envoy den Token-Tausch mit `403` und erzeugte eine Login-Schleife.
+
+**Belege:** [PR #380](https://github.com/dmuiX/k3s-on-omv-infra/pull/380), [Commit `5ce4153`](https://github.com/dmuiX/k3s-on-omv-infra/commit/5ce4153).
+
+### Externe VictoriaMetrics-UI-Route entfernen
+
+**Entscheidung:** Die externe `charts/web-access`-Route sowie der `istio-gateway`-Ingress (`NetworkPolicy` und `AuthorizationPolicy`) für `vmsingle` werden entfernt; VictoriaMetrics bleibt ausschließlich cluster-intern für `vmagent`, Backups, OpenCost, Radar und Grafana erreichbar. Die verwaisten Gateway-Objekte wurden im Cluster bereinigt.
+
+**Warum:** Metriken und PromQL-Abfragen laufen im Alltag vollständig über Grafana; eine separate externe UI für `vmsingle` bot keinen Mehrwert und vergrößerte nur die Angriffsfläche.
+
+**Belege:** [PR #381](https://github.com/dmuiX/k3s-on-omv-infra/pull/381), [Commit `532c30b`](https://github.com/dmuiX/k3s-on-omv-infra/commit/532c30b).
+
+### Zentrales Cluster-Portal (`portal`) mit automatischer `HTTPRoute`- und `EndpointSlice`-Discovery sowie `external-routes`
+
+**Entscheidung:** Als zentrale Übersichtsseite läuft ein zustandsloses Dark-Mode-Portal aus schlichten Raw-Manifesten (`joseluisq/static-web-server` aus `scratch` ohne Kubernetes-Token + read-only Python-`route-sync`-Sidecar mit `ClusterRole` auf `httproutes`, `gateways` und `endpointslices`), geschützt über `charts/web-access` (`extAuthz: true`) und als Authelia-Default-Redirect eingerichtet. Externe LAN-Hosts werden gebündelt im Namespace `external-routes` über `charts/web-access`, `EndpointSlice` und `DestinationRule` (`tls.mode: SIMPLE`) angebunden (nur Dienste ohne eigenen Login hinter Authelia `ext_authz`) und im Portal automatisch als eigene Sektion (*Apps* / *Cluster* / *Netzwerk & Hosts*) angezeigt.
+
+**Warum:** Keine doppelte URL-Pflege bei neuen Cluster-Apps, echte Pod-Readiness direkt aus `EndpointSlice`s ohne Öffnung anderer App-`NetworkPolicy`s, minimale Angriffsfläche durch Trennung von statischem Rust-Server und read-only Discovery-Sidecar sowie k3s-unabhängiger Parallelbetrieb des Host-Reverse-Proxys als Fallback.
+
+**Belege:** Plattform-Basis `charts/web-access` in diesem Repository; Portal-Deployment ist im Cluster aktiv, die `external-routes`-Anbindung und 3-Zonen-Aufteilung liegen in offenen PRs der privaten Anwendungs- und Live-Konfigurations-Repositories.
