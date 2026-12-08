@@ -130,6 +130,97 @@ class HostMetricsExporterTest(unittest.TestCase):
             "cluster.local/ns/victoria-logs-collector/sa/host-journal-collector", authz
         )
 
+    def test_smartctl_json_parser_handles_wd_devstat_sandisk_nvme_and_virtual(
+        self,
+    ) -> None:
+        img_exporter = ROOT / "images/host-metrics-exporter/exporter.py"
+        mod = types.ModuleType("host_metrics_exporter_image")
+        sys.modules["host_metrics_exporter_image"] = mod
+        src = img_exporter.read_text("utf-8")
+        exec(compile(src, str(img_exporter), "exec"), mod.__dict__)
+
+        # 1. WD Red Plus (devstat Logical Sectors Written -> 43.52 TiB)
+        wd = mod.parse_smartctl_json(
+            {
+                "device": {"name": "/dev/sde", "protocol": "ATA"},
+                "model_name": "WDC WD80EFBX-68AZZN0",
+                "serial_number": "WD-TEST-0001",
+                "logical_block_size": 512,
+                "smart_status": {"passed": True},
+                "temperature": {"current": 33},
+                "power_on_time": {"hours": 10673},
+                "ata_device_statistics": {
+                    "pages": [
+                        {
+                            "table": [
+                                {
+                                    "name": "Logical Sectors Written",
+                                    "value": 93458388592,
+                                }
+                            ]
+                        }
+                    ]
+                },
+                "ata_smart_error_log": {"summary": {"count": 3}},
+            }
+        )
+        assert wd is not None
+        self.assertEqual(wd["device"], "sde")
+        self.assertEqual(wd["healthy"], 1)
+        self.assertEqual(wd["temperature_celsius"], 33.0)
+        self.assertAlmostEqual(wd["written_bytes"] / (1024**4), 43.52, places=2)
+        self.assertEqual(wd["errors_total"], 3)
+
+        # 2. SanDisk SSD (id=241 in 32 MiB units -> 0.25 TiB)
+        sandisk = mod.parse_smartctl_json(
+            {
+                "device": {"name": "/dev/sda", "protocol": "ATA"},
+                "model_name": "SanDisk SD6SB1M128G1002",
+                "logical_block_size": 512,
+                "smart_status": {"passed": True},
+                "ata_smart_attributes": {
+                    "table": [
+                        {"id": 241, "raw": {"value": 8312}, "value": 100},
+                        {"id": 233, "raw": {"value": 32863}, "value": 97},
+                    ]
+                },
+            }
+        )
+        assert sandisk is not None
+        self.assertAlmostEqual(sandisk["written_bytes"] / (1024**4), 0.25, places=2)
+        self.assertEqual(sandisk["wear_percent"], 3.0)
+
+        # 3. Samsung 970 EVO NVMe
+        nvme = mod.parse_smartctl_json(
+            {
+                "device": {"name": "/dev/nvme0", "protocol": "NVMe"},
+                "model_name": "Samsung SSD 970 EVO 1TB",
+                "smart_status": {"passed": True},
+                "temperature": {"current": 53},
+                "power_on_time": {"hours": 4500},
+                "nvme_smart_health_information_log": {
+                    "data_units_written": 20000000,
+                    "percentage_used": 4,
+                    "media_errors": 2,
+                },
+            }
+        )
+        assert nvme is not None
+        self.assertEqual(nvme["written_bytes"], 20000000 * 512000)
+        self.assertEqual(nvme["wear_percent"], 4.0)
+        self.assertEqual(nvme["errors_total"], 2)
+
+        # 4. Longhorn virtual disk skipped
+        self.assertIsNone(
+            mod.parse_smartctl_json(
+                {
+                    "device": {"name": "/dev/sdg", "protocol": "SCSI"},
+                    "model_name": "IET VIRTUAL-DISK",
+                    "smart_status": {"passed": True},
+                }
+            )
+        )
+
 
 if __name__ == "__main__":
     unittest.main()

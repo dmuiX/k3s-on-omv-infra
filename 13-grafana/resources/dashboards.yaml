@@ -4221,6 +4221,39 @@ data:
               "expr": "round(sum by (source_workload, destination_service_name, response_flags) (increase(istio_tcp_connections_failed_total[1h]))) > 0"
             }
           ]
+        },
+        {
+          "id": 17,
+          "title": "HTTP 4xx / 5xx Gateway Access Logs (URL, Code & Reason)",
+          "type": "logs",
+          "gridPos": {
+            "h": 16,
+            "w": 24,
+            "x": 0,
+            "y": 18
+          },
+          "datasource": {
+            "type": "victoriametrics-logs-datasource",
+            "uid": "victorialogs"
+          },
+          "options": {
+            "showTime": true,
+            "showLabels": false,
+            "showCommonLabels": false,
+            "wrapLogMessage": true,
+            "prettifyLogMessage": false,
+            "enableLogDetails": true,
+            "sortOrder": "Descending",
+            "dedupStrategy": "none"
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "queryType": "instant",
+              "maxLines": 200,
+              "expr": "kubernetes.pod_namespace:\"istio-gateway\" _msg:~\"HTTP/[0-9.]+\\\" [45][0-9]{2} \" | extract_regexp \"(?P<req>\\\"[A-Z]+ [^\\\"]+\\\") (?P<code>[45][0-9]{2}) (?P<flags>[^ ]+) (?P<details>[^ ]+)\" | format \"<code> (<flags>) | <req> | <details>\""
+            }
+          ]
         }
       ]
     }
