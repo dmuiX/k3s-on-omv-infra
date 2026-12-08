@@ -31,12 +31,6 @@ spec:
     - Egress
   ingress:
     - from:
-        - namespaceSelector:
-            matchLabels:
-              kubernetes.io/metadata.name: istio-gateway
-          podSelector:
-            matchLabels:
-              gateway.networking.k8s.io/gateway-name: istio-gateway
         - podSelector:
             matchLabels:
               app.kubernetes.io/name: vmagent

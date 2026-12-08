@@ -259,13 +259,6 @@ class AutheliaAndExtAuthzContractsTest(unittest.TestCase):
                 None,
             ),
             (
-                "10-victoria-metrics/app.yml",
-                "vmsingle-victoria-metrics",
-                8428,
-                False,
-                "10-victoria-metrics/resources/authorization.yaml",
-            ),
-            (
                 "11-victoria-logs/app.yml",
                 "victoria-logs-server",
                 9428,
