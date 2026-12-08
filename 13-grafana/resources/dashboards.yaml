@@ -1206,188 +1206,14 @@ data:
           ]
         },
         {
-          "id": 5,
-          "title": "Failed Jobs (namespace / job)",
-          "type": "table",
-          "gridPos": {
-            "x": 0,
-            "y": 4,
-            "w": 12,
-            "h": 34
-          },
-          "datasource": {
-            "type": "prometheus",
-            "uid": "victoriametrics"
-          },
-          "targets": [
-            {
-              "refId": "A",
-              "instant": true,
-              "format": "table",
-              "expr": "max by (namespace, job_name) (kube_job_failed{namespace=~\"$namespace\",condition=\"true\"} == 1)"
-            }
-          ],
-          "transformations": [
-            {
-              "id": "organize",
-              "options": {
-                "excludeByName": {
-                  "Time": true,
-                  "Value": true
-                }
-              }
-            }
-          ]
-        },
-        {
-          "id": 6,
-          "title": "Why? Container Termination Reasons (OOMKilled, Error, ...)",
-          "type": "table",
-          "gridPos": {
-            "x": 12,
-            "y": 4,
-            "w": 12,
-            "h": 34
-          },
-          "datasource": {
-            "type": "prometheus",
-            "uid": "victoriametrics"
-          },
-          "targets": [
-            {
-              "refId": "A",
-              "instant": true,
-              "format": "table",
-              "expr": "max by (namespace, pod, container, reason) (kube_pod_container_status_last_terminated_reason{namespace=~\"$namespace\",reason!=\"Completed\"} == 1)"
-            }
-          ],
-          "transformations": [
-            {
-              "id": "organize",
-              "options": {
-                "excludeByName": {
-                  "Time": true,
-                  "Value": true
-                }
-              }
-            }
-          ]
-        },
-        {
-          "id": 7,
-          "title": "Why? Waiting Reasons (CrashLoopBackOff, ImagePullBackOff, ...)",
-          "type": "table",
-          "gridPos": {
-            "x": 0,
-            "y": 38,
-            "w": 12,
-            "h": 16
-          },
-          "datasource": {
-            "type": "prometheus",
-            "uid": "victoriametrics"
-          },
-          "targets": [
-            {
-              "refId": "A",
-              "instant": true,
-              "format": "table",
-              "expr": "max by (namespace, pod, container, reason) (kube_pod_container_status_waiting_reason{namespace=~\"$namespace\"} == 1)"
-            }
-          ],
-          "transformations": [
-            {
-              "id": "organize",
-              "options": {
-                "excludeByName": {
-                  "Time": true,
-                  "Value": true
-                }
-              }
-            }
-          ]
-        },
-        {
-          "id": 8,
-          "title": "CronJobs: Last Successful Run (age)",
-          "type": "table",
-          "gridPos": {
-            "x": 12,
-            "y": 38,
-            "w": 12,
-            "h": 16
-          },
-          "datasource": {
-            "type": "prometheus",
-            "uid": "victoriametrics"
-          },
-          "fieldConfig": {
-            "defaults": {
-              "unit": "s"
-            }
-          },
-          "targets": [
-            {
-              "refId": "A",
-              "instant": true,
-              "format": "table",
-              "expr": "max by (namespace, cronjob) (time() - kube_cronjob_status_last_successful_time{namespace=~\"$namespace\"})"
-            }
-          ],
-          "transformations": [
-            {
-              "id": "organize",
-              "options": {
-                "excludeByName": {
-                  "Time": true
-                },
-                "renameByName": {
-                  "Value": "Age"
-                }
-              }
-            }
-          ]
-        },
-        {
-          "id": 9,
-          "title": "Job Pod Logs: errors & failures (selected namespace)",
-          "type": "logs",
-          "gridPos": {
-            "x": 0,
-            "y": 62,
-            "w": 24,
-            "h": 14
-          },
-          "datasource": {
-            "type": "victoriametrics-logs-datasource",
-            "uid": "victorialogs"
-          },
-          "options": {
-            "showTime": true,
-            "showLabels": false,
-            "wrapLogMessage": true,
-            "enableLogDetails": true,
-            "sortOrder": "Descending",
-            "dedupStrategy": "none"
-          },
-          "targets": [
-            {
-              "refId": "A",
-              "queryType": "instant",
-              "maxLines": 500,
-              "expr": "kubernetes.pod_namespace:~\"^(${namespace:regex})$\" (error OR failed OR fatal OR panic OR exception OR traceback) | extract_regexp if (level:\"\") \"(?i)(?P<level>fatal|panic|crit|error|warning|warn|info|debug)\" | replace_regexp (\"(?i)^(fatal|panic|crit|err|error)$\", \"error\") at level | replace_regexp (\"(?i)^(warning|warn)$\", \"warn\") at level | replace_regexp (\"(?i)^(info|notice)$\", \"info\") at level | replace_regexp (\"(?i)^debug$\", \"debug\") at level | format \"<kubernetes.pod_namespace>/<kubernetes.pod_name> | <_msg>\""
-            }
-          ]
-        },
-        {
           "id": 14,
-          "title": "Degraded Workloads, Pending Pods & Unbound PVCs",
+          "title": "Active Failures & Degraded Workloads",
           "type": "table",
           "gridPos": {
-            "x": 0,
-            "y": 54,
+            "h": 10,
             "w": 24,
-            "h": 8
+            "x": 0,
+            "y": 4
           },
           "datasource": {
             "type": "prometheus",
@@ -1420,7 +1246,7 @@ data:
           ],
           "fieldConfig": {
             "defaults": {
-              "noValue": "All workloads & PVCs healthy"
+              "noValue": "All jobs, pods, workloads & PVCs healthy"
             },
             "overrides": [
               {
@@ -1432,6 +1258,10 @@ data:
                   {
                     "id": "custom.width",
                     "value": 90
+                  },
+                  {
+                    "id": "decimals",
+                    "value": 0
                   },
                   {
                     "id": "thresholds",
@@ -1460,7 +1290,40 @@ data:
               "refId": "A",
               "instant": true,
               "format": "table",
-              "expr": "sum by (namespace, kind, resource) (label_replace(label_replace(kube_deployment_status_replicas_unavailable > 0, \"kind\", \"Deployment (unavailable)\", \"\", \"\"), \"resource\", \"$1\", \"deployment\", \"(.*)\") or label_replace(label_replace(kube_daemonset_status_number_unavailable > 0, \"kind\", \"DaemonSet (unavailable)\", \"\", \"\"), \"resource\", \"$1\", \"daemonset\", \"(.*)\") or label_replace(label_replace((kube_statefulset_status_replicas - kube_statefulset_status_replicas_ready) > 0, \"kind\", \"StatefulSet (not ready)\", \"\", \"\"), \"resource\", \"$1\", \"statefulset\", \"(.*)\") or label_replace(label_replace(kube_pod_status_phase{phase=\"Pending\"} == 1, \"kind\", \"Pod (Pending)\", \"\", \"\"), \"resource\", \"$1\", \"pod\", \"(.*)\") or label_replace(label_replace(kube_persistentvolumeclaim_status_phase{phase!=\"Bound\"} == 1, \"kind\", \"PVC (not Bound)\", \"\", \"\"), \"resource\", \"$1\", \"persistentvolumeclaim\", \"(.*)\"))"
+              "expr": "sum by (namespace, kind, resource) (label_replace(label_replace(kube_job_status_failed{namespace=~\"^(${namespace:regex})$\"} > 0, \"kind\", \"Job (Failed)\", \"\", \"\"), \"resource\", \"$1\", \"job_name\", \"(.*)\") or label_replace(label_replace(kube_pod_container_status_waiting_reason{namespace=~\"^(${namespace:regex})$\", reason!=\"ContainerCreating\"} == 1, \"kind\", \"Pod Waiting ($1)\", \"reason\", \"(.*)\"), \"resource\", \"$1\", \"pod\", \"(.*)\") or label_replace(label_replace(kube_deployment_status_replicas_unavailable{namespace=~\"^(${namespace:regex})$\"} > 0, \"kind\", \"Deployment (unavailable)\", \"\", \"\"), \"resource\", \"$1\", \"deployment\", \"(.*)\") or label_replace(label_replace(kube_daemonset_status_number_unavailable{namespace=~\"^(${namespace:regex})$\"} > 0, \"kind\", \"DaemonSet (unavailable)\", \"\", \"\"), \"resource\", \"$1\", \"daemonset\", \"(.*)\") or label_replace(label_replace((kube_statefulset_status_replicas{namespace=~\"^(${namespace:regex})$\"} - kube_statefulset_status_replicas_ready{namespace=~\"^(${namespace:regex})$\"}) > 0, \"kind\", \"StatefulSet (not ready)\", \"\", \"\"), \"resource\", \"$1\", \"statefulset\", \"(.*)\") or label_replace(label_replace(kube_pod_status_phase{namespace=~\"^(${namespace:regex})$\", phase=\"Pending\"} == 1, \"kind\", \"Pod (Pending)\", \"\", \"\"), \"resource\", \"$1\", \"pod\", \"(.*)\") or label_replace(label_replace(kube_persistentvolumeclaim_status_phase{namespace=~\"^(${namespace:regex})$\", phase!=\"Bound\"} == 1, \"kind\", \"PVC (not Bound)\", \"\", \"\"), \"resource\", \"$1\", \"persistentvolumeclaim\", \"(.*)\"))"
+            }
+          ]
+        },
+        {
+          "id": 9,
+          "title": "Pod & Job Error Logs (Why?)",
+          "type": "logs",
+          "gridPos": {
+            "h": 22,
+            "w": 24,
+            "x": 0,
+            "y": 14
+          },
+          "datasource": {
+            "type": "victoriametrics-logs-datasource",
+            "uid": "victorialogs"
+          },
+          "options": {
+            "showTime": true,
+            "showLabels": false,
+            "showCommonLabels": false,
+            "wrapLogMessage": true,
+            "prettifyLogMessage": false,
+            "enableLogDetails": true,
+            "sortOrder": "Descending",
+            "dedupStrategy": "none"
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "queryType": "instant",
+              "maxLines": 500,
+              "expr": "-source:\"host-journald\" kubernetes.pod_namespace:~\"^(${namespace:regex})$\" (error OR failed OR fatal OR panic OR exception OR traceback) -(\"USB NVMe ASMedia\" OR \"sntasmedia\") | extract_regexp if (level:\"\") \"(?i)(?P<level>fatal|panic|crit|error|warning|warn|info|debug)\" | replace_regexp (\"(?i)^(fatal|panic|crit|err|error)$\", \"error\") at level | replace_regexp (\"(?i)^(warning|warn)$\", \"warn\") at level | replace_regexp (\"(?i)^(info|notice)$\", \"info\") at level | replace_regexp (\"(?i)^debug$\", \"debug\") at level | format \"<kubernetes.pod_namespace>/<kubernetes.pod_name> | <_msg>\""
             }
           ]
         }
