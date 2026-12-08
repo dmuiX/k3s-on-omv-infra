@@ -24,6 +24,9 @@ jobs:
     permissions:
       contents: read
       packages: write
+      id-token: write
+    outputs:
+      digest: ${{ steps.push.outputs.digest }}
     steps:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -53,6 +56,7 @@ jobs:
             type=raw,value=latest,enable={{is_default_branch}}
 
       - name: Build and push multi-arch image
+        id: push
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
           context: images/host-metrics-exporter
@@ -60,3 +64,129 @@ jobs:
           push: true
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
+
+      - name: Install Cosign
+        uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
+
+      - name: Sign published image digest with Cosign
+        env:
+          IMAGE_DIGEST: ${{ steps.push.outputs.digest }}
+          REPO_OWNER: ${{ github.repository_owner }}
+        run: |
+          set -euo pipefail
+          if [[ ! "$IMAGE_DIGEST" =~ ^sha256:[0-9a-f]{64}$ ]]; then
+            echo "::error::Invalid image digest: ${IMAGE_DIGEST}"
+            exit 1
+          fi
+          OWNER_LOWER=$(printf '%s' "$REPO_OWNER" | tr '[:upper:]' '[:lower:]')
+          cosign sign --yes "ghcr.io/${OWNER_LOWER}/host-metrics-exporter@${IMAGE_DIGEST}"
+
+  update-digest:
+    needs: build-and-push
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    env:
+      PYTHONDONTWRITEBYTECODE: "1"
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+          persist-credentials: false
+
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.15"
+
+      - name: Install PyYAML
+        run: python -m pip install PyYAML==6.0.4
+
+      - name: Install Cosign
+        uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
+
+      - name: Verify Cosign signature and update manifest
+        id: sync
+        env:
+          DIGEST: ${{ needs.build-and-push.outputs.digest }}
+          REPO_OWNER: ${{ github.repository_owner }}
+          REPO_NAME: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          TARGET="10-victoria-metrics/resources/host-metrics-exporter.yaml"
+          OWNER_LOWER=$(printf '%s' "$REPO_OWNER" | tr '[:upper:]' '[:lower:]')
+
+          if [[ ! "$DIGEST" =~ ^sha256:[0-9a-f]{64}$ ]]; then
+            echo "::error::Invalid digest from build job: ${DIGEST}"
+            exit 1
+          fi
+
+          cosign verify \
+            --certificate-identity "https://github.com/${REPO_NAME}/.github/workflows/publish-host-metrics-exporter.yml@refs/heads/main" \
+            --certificate-oidc-issuer "https://token.actions.githubusercontent.com" \
+            "ghcr.io/${OWNER_LOWER}/host-metrics-exporter@${DIGEST}" >/dev/null
+          echo "Cosign signature verified for ghcr.io/${OWNER_LOWER}/host-metrics-exporter@${DIGEST}"
+
+          python - "$TARGET" "$DIGEST" "$OWNER_LOWER" <<'PY'
+          from pathlib import Path
+          import re
+          import sys
+
+          target = Path(sys.argv[1])
+          digest = sys.argv[2]
+          owner = sys.argv[3]
+          text = target.read_text(encoding="utf-8")
+          pattern = rf'(image:\s*ghcr\.io/{re.escape(owner)}/host-metrics-exporter@)sha256:[0-9a-f]{{64}}'
+          updated, count = re.subn(pattern, rf'\g<1>{digest}', text, count=1)
+          if count != 1:
+              raise SystemExit(f"Expected 1 host-metrics-exporter image digest in {target}, found {count}")
+          target.write_text(updated, encoding="utf-8")
+          PY
+
+          if git diff --quiet "$TARGET"; then
+            echo "host-metrics-exporter digest (${DIGEST}) is already up to date."
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Run host-metrics-exporter contract tests
+        if: steps.sync.outputs.changed == 'true'
+        env:
+          PYTHONPATH: tests
+        run: python -m unittest -v tests/test_host_metrics_exporter.py
+
+      - name: Commit and push verified update to main
+        if: steps.sync.outputs.changed == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          DIGEST: ${{ needs.build-and-push.outputs.digest }}
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add 10-victoria-metrics/resources/host-metrics-exporter.yaml
+          git commit -m "chore(observability): update host-metrics-exporter digest to ${DIGEST:0:19}"
+          AUTH_HEADER=$(printf 'x-access-token:%s' "$GH_TOKEN" | base64 | tr -d '\n')
+          echo "::add-mask::${AUTH_HEADER}"
+          git -c "http.https://github.com/.extraheader=AUTHORIZATION: basic ${AUTH_HEADER}" \
+            fetch origin main
+          git rebase origin/main
+          git -c "http.https://github.com/.extraheader=AUTHORIZATION: basic ${AUTH_HEADER}" \
+            push origin HEAD:main
+
+      - name: Job summary
+        if: always()
+        env:
+          CHANGED: ${{ steps.sync.outputs.changed }}
+          DIGEST: ${{ needs.build-and-push.outputs.digest }}
+        run: |
+          {
+            echo "### host-metrics-exporter Verified Digest Sync"
+            echo ""
+            echo "- Changed: \`${CHANGED}\`"
+            echo "- Verified Digest: \`${DIGEST}\`"
+          } >> "$GITHUB_STEP_SUMMARY"
