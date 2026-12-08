@@ -2792,46 +2792,31 @@ data:
               "id": "organize",
               "options": {
                 "excludeByName": {
-                  "Time": true,
-                  "__name__": true,
-                  "container": true,
-                  "endpoint": true,
-                  "instance": true,
-                  "job": true,
-                  "namespace": true,
-                  "pod": true,
-                  "temperature_type": true,
-                  "interface": true,
-                  "protocol": true,
-                  "firmware_version": true,
-                  "serial_number": true,
-                  "prometheus": true
+                  "Time": true
                 },
                 "indexByName": {
                   "node": 0,
                   "device": 1,
-                  "model_name": 2,
-                  "Value #D": 3,
-                  "Value #A": 4,
-                  "Value #B": 5,
-                  "Value #C": 6,
-                  "Value #H": 7,
-                  "Value #E": 8,
-                  "Value #F": 9,
-                  "Value #G": 10
+                  "model": 2,
+                  "Value #A": 3,
+                  "Value #B": 4,
+                  "Value #C": 5,
+                  "Value #D": 6,
+                  "Value #E": 7,
+                  "Value #F": 8,
+                  "Value #G": 9
                 },
                 "renameByName": {
                   "node": "Node",
-                  "device": "Disk",
-                  "model_name": "Model",
-                  "Value #D": "Capacity",
-                  "Value #A": "Temp",
-                  "Value #B": "Wear",
-                  "Value #C": "Errors",
-                  "Value #E": "Power On",
-                  "Value #F": "Cycles",
-                  "Value #G": "Written",
-                  "Value #H": "+7d"
+                  "device": "Device",
+                  "model": "Model",
+                  "Value #A": "Health",
+                  "Value #B": "Temp",
+                  "Value #C": "Wear",
+                  "Value #D": "Errors",
+                  "Value #E": "+7d",
+                  "Value #F": "Power On",
+                  "Value #G": "Written"
                 }
               }
             }
@@ -2863,9 +2848,6 @@ data:
                           },
                           "raspi4": {
                             "color": "#d7005f"
-                          },
-                          "raspi4-k3s-node": {
-                            "color": "#d7005f"
                           }
                         }
                       }
@@ -2882,32 +2864,48 @@ data:
               {
                 "matcher": {
                   "id": "byName",
-                  "options": "Disk"
+                  "options": "Device"
                 },
                 "properties": [
                   {
                     "id": "custom.width",
-                    "value": 75
+                    "value": 85
                   }
                 ]
               },
               {
                 "matcher": {
                   "id": "byName",
-                  "options": "Capacity"
+                  "options": "Health"
                 },
                 "properties": [
                   {
                     "id": "custom.width",
-                    "value": 90
+                    "value": 80
                   },
                   {
-                    "id": "unit",
-                    "value": "decbytes"
+                    "id": "mappings",
+                    "value": [
+                      {
+                        "type": "value",
+                        "options": {
+                          "0": {
+                            "text": "FAIL",
+                            "color": "red"
+                          },
+                          "1": {
+                            "text": "OK",
+                            "color": "green"
+                          }
+                        }
+                      }
+                    ]
                   },
                   {
-                    "id": "decimals",
-                    "value": 1
+                    "id": "custom.cellOptions",
+                    "value": {
+                      "type": "color-background"
+                    }
                   }
                 ]
               },
@@ -2919,7 +2917,7 @@ data:
                 "properties": [
                   {
                     "id": "custom.width",
-                    "value": 75
+                    "value": 80
                   },
                   {
                     "id": "unit",
@@ -2940,7 +2938,7 @@ data:
                         },
                         {
                           "color": "yellow",
-                          "value": 50
+                          "value": 45
                         },
                         {
                           "color": "red",
@@ -2965,7 +2963,7 @@ data:
                 "properties": [
                   {
                     "id": "custom.width",
-                    "value": 70
+                    "value": 80
                   },
                   {
                     "id": "unit",
@@ -2974,6 +2972,32 @@ data:
                   {
                     "id": "decimals",
                     "value": 0
+                  },
+                  {
+                    "id": "thresholds",
+                    "value": {
+                      "mode": "absolute",
+                      "steps": [
+                        {
+                          "color": "green",
+                          "value": null
+                        },
+                        {
+                          "color": "yellow",
+                          "value": 70
+                        },
+                        {
+                          "color": "red",
+                          "value": 90
+                        }
+                      ]
+                    }
+                  },
+                  {
+                    "id": "custom.cellOptions",
+                    "value": {
+                      "type": "color-text"
+                    }
                   }
                 ]
               },
@@ -3018,68 +3042,12 @@ data:
               {
                 "matcher": {
                   "id": "byName",
-                  "options": "Power On"
-                },
-                "properties": [
-                  {
-                    "id": "custom.width",
-                    "value": 95
-                  },
-                  {
-                    "id": "unit",
-                    "value": "suffix: h"
-                  },
-                  {
-                    "id": "decimals",
-                    "value": 0
-                  }
-                ]
-              },
-              {
-                "matcher": {
-                  "id": "byName",
-                  "options": "Cycles"
-                },
-                "properties": [
-                  {
-                    "id": "custom.width",
-                    "value": 75
-                  },
-                  {
-                    "id": "decimals",
-                    "value": 0
-                  }
-                ]
-              },
-              {
-                "matcher": {
-                  "id": "byName",
-                  "options": "Written"
-                },
-                "properties": [
-                  {
-                    "id": "custom.width",
-                    "value": 95
-                  },
-                  {
-                    "id": "unit",
-                    "value": "decbytes"
-                  },
-                  {
-                    "id": "decimals",
-                    "value": 1
-                  }
-                ]
-              },
-              {
-                "matcher": {
-                  "id": "byName",
                   "options": "+7d"
                 },
                 "properties": [
                   {
                     "id": "custom.width",
-                    "value": 65
+                    "value": 70
                   },
                   {
                     "id": "decimals",
@@ -3108,6 +3076,46 @@ data:
                     }
                   }
                 ]
+              },
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "Power On"
+                },
+                "properties": [
+                  {
+                    "id": "custom.width",
+                    "value": 115
+                  },
+                  {
+                    "id": "unit",
+                    "value": "h"
+                  },
+                  {
+                    "id": "decimals",
+                    "value": 0
+                  }
+                ]
+              },
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "Written"
+                },
+                "properties": [
+                  {
+                    "id": "custom.width",
+                    "value": 110
+                  },
+                  {
+                    "id": "unit",
+                    "value": "bytes"
+                  },
+                  {
+                    "id": "decimals",
+                    "value": 2
+                  }
+                ]
               }
             ]
           },
@@ -3116,49 +3124,43 @@ data:
               "refId": "A",
               "instant": true,
               "format": "table",
-              "expr": "max by (node, device, model_name) ((max by (node, device) (smartctl_device_temperature{temperature_type=\"current\"})) * on(node, device) group_left(model_name) (0 * smartctl_device{model_name!~\"IET VIRTUAL-DISK|unknown\"} + 1))"
+              "expr": "max by (node, device, model) (max by (node, device) (host_smart_healthy) * on(node, device) group_left(model) max by (node, device, model) (host_smart_device_info))"
             },
             {
               "refId": "B",
               "instant": true,
               "format": "table",
-              "expr": "max by (node, device, model_name) ((max by (node, device) (smartctl_device_percentage_used) or (100 - max by (node, device) (smartctl_device_attribute{attribute_name=~\"Wear_Leveling_Count|Media_Wearout_Indicator\",attribute_value_type=\"value\"}))) * on(node, device) group_left(model_name) (0 * smartctl_device{model_name!~\"IET VIRTUAL-DISK|unknown\"} + 1))"
+              "expr": "max by (node, device, model) (max by (node, device) (host_smart_temperature_celsius) * on(node, device) group_left(model) max by (node, device, model) (host_smart_device_info))"
             },
             {
               "refId": "C",
               "instant": true,
               "format": "table",
-              "expr": "max by (node, device, model_name) ((sum by (node, device) (smartctl_device_attribute{attribute_name=~\"Reallocated_Sector_Ct|Current_Pending_Sector|Offline_Uncorrectable|Reported_Uncorrect\",attribute_value_type=\"raw\"}) or max by (node, device) (smartctl_device_media_errors)) * on(node, device) group_left(model_name) (0 * smartctl_device{model_name!~\"IET VIRTUAL-DISK|unknown\"} + 1))"
+              "expr": "max by (node, device, model) (max by (node, device) (host_smart_wear_percent) * on(node, device) group_left(model) max by (node, device, model) (host_smart_device_info))"
             },
             {
               "refId": "D",
               "instant": true,
               "format": "table",
-              "expr": "max by (node, device, model_name) ((max by (node, device) (smartctl_device_capacity_bytes) or max by (node, device) (smartctl_device_nvme_capacity_bytes)) * on(node, device) group_left(model_name) (0 * smartctl_device{model_name!~\"IET VIRTUAL-DISK|unknown\"} + 1))"
+              "expr": "max by (node, device, model) (max by (node, device) (host_smart_errors_total) * on(node, device) group_left(model) max by (node, device, model) (host_smart_device_info))"
             },
             {
               "refId": "E",
               "instant": true,
               "format": "table",
-              "expr": "max by (node, device, model_name) ((max by (node, device) (smartctl_device_power_on_seconds) / 3600) * on(node, device) group_left(model_name) (0 * smartctl_device{model_name!~\"IET VIRTUAL-DISK|unknown\"} + 1))"
+              "expr": "max by (node, device, model) ((max by (node, device) (max_over_time(host_smart_errors_total[7d])) - min by (node, device) (min_over_time(host_smart_errors_total[7d]))) * on(node, device) group_left(model) max by (node, device, model) (host_smart_device_info))"
             },
             {
               "refId": "F",
               "instant": true,
               "format": "table",
-              "expr": "max by (node, device, model_name) ((max by (node, device) (smartctl_device_power_cycle_count)) * on(node, device) group_left(model_name) (0 * smartctl_device{model_name!~\"IET VIRTUAL-DISK|unknown\"} + 1))"
+              "expr": "max by (node, device, model) (max by (node, device) (host_smart_power_on_hours) * on(node, device) group_left(model) max by (node, device, model) (host_smart_device_info))"
             },
             {
               "refId": "G",
               "instant": true,
               "format": "table",
-              "expr": "max by (node, device, model_name) ((max by (node, device) (smartctl_device_bytes_written) or (sum by (node, device) (smartctl_device_attribute{attribute_name=\"Total_LBAs_Written\",attribute_value_type=\"raw\"} > 1000000) * 512)) * on(node, device) group_left(model_name) (0 * smartctl_device{model_name!~\"IET VIRTUAL-DISK|unknown\"} + 1))"
-            },
-            {
-              "refId": "H",
-              "instant": true,
-              "format": "table",
-              "expr": "max by (node, device, model_name) (((sum by (node, device) (max_over_time(smartctl_device_attribute{attribute_name=~\"Reallocated_Sector_Ct|Current_Pending_Sector|Offline_Uncorrectable|Reported_Uncorrect\",attribute_value_type=\"raw\"}[7d])) - sum by (node, device) (min_over_time(smartctl_device_attribute{attribute_name=~\"Reallocated_Sector_Ct|Current_Pending_Sector|Offline_Uncorrectable|Reported_Uncorrect\",attribute_value_type=\"raw\"}[7d]))) or (max by (node, device) (max_over_time(smartctl_device_media_errors[7d])) - max by (node, device) (min_over_time(smartctl_device_media_errors[7d])))) * on(node, device) group_left(model_name) (0 * smartctl_device{model_name!~\"IET VIRTUAL-DISK|unknown\"} + 1))"
+              "expr": "max by (node, device, model) (max by (node, device) (host_smart_written_bytes) * on(node, device) group_left(model) max by (node, device, model) (host_smart_device_info))"
             }
           ]
         },
