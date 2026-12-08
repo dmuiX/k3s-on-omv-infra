@@ -29,7 +29,7 @@ spec:
         - operator: Exists
       containers:
         - name: host-metrics-exporter
-          image: ghcr.io/dmuix/host-metrics-exporter@sha256:d7cfe63445f8c65b8e5ff5b3526119176343d5f470be190fc51e5f9ef74b7528
+          image: ghcr.io/dmuix/host-metrics-exporter@sha256:67c5ddd4036b583406442e4685fac85f527b3deee50efcea906f0f8e8b623d8e
           imagePullPolicy: IfNotPresent
           env:
             - name: PORT
