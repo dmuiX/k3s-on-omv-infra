@@ -1542,3 +1542,697 @@ data:
         }
       ]
     }
+  nodes-hardware.json: |
+    {
+      "uid": "nodes-hardware",
+      "title": "Nodes & Hardware",
+      "tags": [
+        "nodes",
+        "hardware",
+        "temperatures",
+        "disks"
+      ],
+      "timezone": "browser",
+      "schemaVersion": 40,
+      "version": 1,
+      "refresh": "30s",
+      "time": {
+        "from": "now-6h",
+        "to": "now"
+      },
+      "templating": {
+        "list": [
+          {
+            "name": "node",
+            "label": "Node",
+            "type": "query",
+            "datasource": {
+              "type": "prometheus",
+              "uid": "victoriametrics"
+            },
+            "query": {
+              "query": "label_values(node_uname_info, nodename)",
+              "refId": "StandardVariableQuery"
+            },
+            "includeAll": true,
+            "allValue": ".*",
+            "multi": true,
+            "refresh": 2,
+            "sort": 1,
+            "current": {
+              "selected": true,
+              "text": "All",
+              "value": "$__all"
+            }
+          }
+        ]
+      },
+      "panels": [
+        {
+          "id": 1,
+          "title": "CPU Utilization (%)",
+          "type": "gauge",
+          "gridPos": {
+            "h": 6,
+            "w": 8,
+            "x": 0,
+            "y": 0
+          },
+          "datasource": {
+            "type": "prometheus",
+            "uid": "victoriametrics"
+          },
+          "fieldConfig": {
+            "defaults": {
+              "unit": "percent",
+              "min": 0,
+              "max": 100,
+              "decimals": 1,
+              "thresholds": {
+                "mode": "absolute",
+                "steps": [
+                  {
+                    "color": "green",
+                    "value": null
+                  },
+                  {
+                    "color": "yellow",
+                    "value": 70
+                  },
+                  {
+                    "color": "red",
+                    "value": 85
+                  }
+                ]
+              }
+            }
+          },
+          "options": {
+            "reduceOptions": {
+              "calcs": [
+                "lastNotNull"
+              ]
+            },
+            "showThresholdMarkers": true
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "instant": true,
+              "expr": "(100 - avg by (instance) (rate(node_cpu_seconds_total{mode=\"idle\"}[5m])) * 100) * on(instance) group_left(nodename) (0 * node_uname_info{nodename=~\"^(${node:regex})$\"} + 1)",
+              "legendFormat": "{{nodename}}"
+            }
+          ]
+        },
+        {
+          "id": 2,
+          "title": "Memory Used (%)",
+          "type": "gauge",
+          "gridPos": {
+            "h": 6,
+            "w": 8,
+            "x": 8,
+            "y": 0
+          },
+          "datasource": {
+            "type": "prometheus",
+            "uid": "victoriametrics"
+          },
+          "fieldConfig": {
+            "defaults": {
+              "unit": "percent",
+              "min": 0,
+              "max": 100,
+              "decimals": 1,
+              "thresholds": {
+                "mode": "absolute",
+                "steps": [
+                  {
+                    "color": "green",
+                    "value": null
+                  },
+                  {
+                    "color": "yellow",
+                    "value": 75
+                  },
+                  {
+                    "color": "red",
+                    "value": 90
+                  }
+                ]
+              }
+            }
+          },
+          "options": {
+            "reduceOptions": {
+              "calcs": [
+                "lastNotNull"
+              ]
+            },
+            "showThresholdMarkers": true
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "instant": true,
+              "expr": "((1 - (node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes)) * 100) * on(instance) group_left(nodename) (0 * node_uname_info{nodename=~\"^(${node:regex})$\"} + 1)",
+              "legendFormat": "{{nodename}}"
+            }
+          ]
+        },
+        {
+          "id": 3,
+          "title": "Uptime",
+          "type": "stat",
+          "gridPos": {
+            "h": 6,
+            "w": 8,
+            "x": 16,
+            "y": 0
+          },
+          "datasource": {
+            "type": "prometheus",
+            "uid": "victoriametrics"
+          },
+          "fieldConfig": {
+            "defaults": {
+              "unit": "s",
+              "decimals": 1,
+              "thresholds": {
+                "mode": "absolute",
+                "steps": [
+                  {
+                    "color": "yellow",
+                    "value": null
+                  },
+                  {
+                    "color": "green",
+                    "value": 3600
+                  }
+                ]
+              }
+            }
+          },
+          "options": {
+            "reduceOptions": {
+              "calcs": [
+                "lastNotNull"
+              ]
+            },
+            "colorMode": "value",
+            "graphMode": "none"
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "instant": true,
+              "expr": "(time() - node_boot_time_seconds) * on(instance) group_left(nodename) (0 * node_uname_info{nodename=~\"^(${node:regex})$\"} + 1)",
+              "legendFormat": "{{nodename}}"
+            }
+          ]
+        },
+        {
+          "id": 4,
+          "title": "System Information",
+          "type": "table",
+          "gridPos": {
+            "h": 6,
+            "w": 14,
+            "x": 0,
+            "y": 6
+          },
+          "datasource": {
+            "type": "prometheus",
+            "uid": "victoriametrics"
+          },
+          "options": {
+            "showHeader": true
+          },
+          "transformations": [
+            {
+              "id": "merge",
+              "options": {}
+            },
+            {
+              "id": "organize",
+              "options": {
+                "excludeByName": {
+                  "Time": true,
+                  "Value #A": true,
+                  "Value #B": true,
+                  "__name__": true,
+                  "domainname": true,
+                  "job": true,
+                  "sysname": true,
+                  "version": true,
+                  "build_id": true,
+                  "id": true,
+                  "id_like": true,
+                  "image_id": true,
+                  "image_version": true,
+                  "name": true,
+                  "variant": true,
+                  "variant_id": true,
+                  "version_codename": true,
+                  "version_id": true
+                },
+                "indexByName": {
+                  "nodename": 0,
+                  "pretty_name": 1,
+                  "release": 2,
+                  "machine": 3,
+                  "Value #C": 4,
+                  "Value #D": 5,
+                  "instance": 6
+                },
+                "renameByName": {
+                  "nodename": "Node",
+                  "pretty_name": "OS",
+                  "release": "Kernel",
+                  "machine": "Arch",
+                  "Value #C": "CPUs",
+                  "Value #D": "RAM",
+                  "instance": "Instance"
+                }
+              }
+            }
+          ],
+          "fieldConfig": {
+            "defaults": {},
+            "overrides": [
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "RAM"
+                },
+                "properties": [
+                  {
+                    "id": "unit",
+                    "value": "bytes"
+                  },
+                  {
+                    "id": "decimals",
+                    "value": 1
+                  }
+                ]
+              },
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "CPUs"
+                },
+                "properties": [
+                  {
+                    "id": "decimals",
+                    "value": 0
+                  }
+                ]
+              }
+            ]
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "instant": true,
+              "format": "table",
+              "expr": "node_uname_info{nodename=~\"^(${node:regex})$\"}"
+            },
+            {
+              "refId": "B",
+              "instant": true,
+              "format": "table",
+              "expr": "node_os_info * on(instance) group_left(nodename) (0 * node_uname_info{nodename=~\"^(${node:regex})$\"} + 1)"
+            },
+            {
+              "refId": "C",
+              "instant": true,
+              "format": "table",
+              "expr": "count by (instance) (node_cpu_seconds_total{mode=\"idle\"}) * on(instance) group_left(nodename) (0 * node_uname_info{nodename=~\"^(${node:regex})$\"} + 1)"
+            },
+            {
+              "refId": "D",
+              "instant": true,
+              "format": "table",
+              "expr": "node_memory_MemTotal_bytes * on(instance) group_left(nodename) (0 * node_uname_info{nodename=~\"^(${node:regex})$\"} + 1)"
+            }
+          ]
+        },
+        {
+          "id": 5,
+          "title": "Load Average (1m / 5m / 15m)",
+          "type": "bargauge",
+          "gridPos": {
+            "h": 6,
+            "w": 10,
+            "x": 14,
+            "y": 6
+          },
+          "datasource": {
+            "type": "prometheus",
+            "uid": "victoriametrics"
+          },
+          "fieldConfig": {
+            "defaults": {
+              "unit": "short",
+              "decimals": 2,
+              "min": 0,
+              "thresholds": {
+                "mode": "absolute",
+                "steps": [
+                  {
+                    "color": "green",
+                    "value": null
+                  },
+                  {
+                    "color": "yellow",
+                    "value": 4
+                  },
+                  {
+                    "color": "red",
+                    "value": 8
+                  }
+                ]
+              }
+            }
+          },
+          "options": {
+            "orientation": "horizontal",
+            "displayMode": "lcd",
+            "reduceOptions": {
+              "calcs": [
+                "lastNotNull"
+              ]
+            }
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "instant": true,
+              "expr": "node_load1 * on(instance) group_left(nodename) (0 * node_uname_info{nodename=~\"^(${node:regex})$\"} + 1)",
+              "legendFormat": "{{nodename}} (1m)"
+            },
+            {
+              "refId": "B",
+              "instant": true,
+              "expr": "node_load5 * on(instance) group_left(nodename) (0 * node_uname_info{nodename=~\"^(${node:regex})$\"} + 1)",
+              "legendFormat": "{{nodename}} (5m)"
+            },
+            {
+              "refId": "C",
+              "instant": true,
+              "expr": "node_load15 * on(instance) group_left(nodename) (0 * node_uname_info{nodename=~\"^(${node:regex})$\"} + 1)",
+              "legendFormat": "{{nodename}} (15m)"
+            }
+          ]
+        },
+        {
+          "id": 6,
+          "title": "Temperatures (°C) — CPU, Mainboard, NVMe & Disks",
+          "type": "bargauge",
+          "gridPos": {
+            "h": 8,
+            "w": 16,
+            "x": 0,
+            "y": 12
+          },
+          "datasource": {
+            "type": "prometheus",
+            "uid": "victoriametrics"
+          },
+          "fieldConfig": {
+            "defaults": {
+              "unit": "celsius",
+              "min": 0,
+              "max": 95,
+              "decimals": 1,
+              "thresholds": {
+                "mode": "absolute",
+                "steps": [
+                  {
+                    "color": "green",
+                    "value": null
+                  },
+                  {
+                    "color": "yellow",
+                    "value": 55
+                  },
+                  {
+                    "color": "red",
+                    "value": 72
+                  }
+                ]
+              }
+            }
+          },
+          "options": {
+            "orientation": "horizontal",
+            "displayMode": "lcd",
+            "reduceOptions": {
+              "calcs": [
+                "lastNotNull"
+              ]
+            }
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "instant": true,
+              "expr": "(node_hwmon_temp_celsius > 0) * on(instance, chip) group_left(chip_name) node_hwmon_chip_names * on(instance) group_left(nodename) (0 * node_uname_info{nodename=~\"^(${node:regex})$\"} + 1)",
+              "legendFormat": "{{nodename}} · {{chip_name}} ({{sensor}})"
+            }
+          ]
+        },
+        {
+          "id": 7,
+          "title": "Fans (RPM)",
+          "type": "bargauge",
+          "gridPos": {
+            "h": 8,
+            "w": 8,
+            "x": 16,
+            "y": 12
+          },
+          "datasource": {
+            "type": "prometheus",
+            "uid": "victoriametrics"
+          },
+          "fieldConfig": {
+            "defaults": {
+              "unit": "rotrpm",
+              "min": 0,
+              "max": 2500,
+              "decimals": 0,
+              "thresholds": {
+                "mode": "absolute",
+                "steps": [
+                  {
+                    "color": "green",
+                    "value": null
+                  },
+                  {
+                    "color": "yellow",
+                    "value": 1600
+                  },
+                  {
+                    "color": "red",
+                    "value": 2100
+                  }
+                ]
+              }
+            }
+          },
+          "options": {
+            "orientation": "horizontal",
+            "displayMode": "lcd",
+            "reduceOptions": {
+              "calcs": [
+                "lastNotNull"
+              ]
+            }
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "instant": true,
+              "expr": "(node_hwmon_fan_rpm > 0) * on(instance) group_left(nodename) (0 * node_uname_info{nodename=~\"^(${node:regex})$\"} + 1)",
+              "legendFormat": "{{nodename}} · {{sensor}}"
+            }
+          ]
+        },
+        {
+          "id": 8,
+          "title": "Disks & File Systems — Usage (%)",
+          "type": "bargauge",
+          "gridPos": {
+            "h": 8,
+            "w": 14,
+            "x": 0,
+            "y": 20
+          },
+          "datasource": {
+            "type": "prometheus",
+            "uid": "victoriametrics"
+          },
+          "fieldConfig": {
+            "defaults": {
+              "unit": "percent",
+              "min": 0,
+              "max": 100,
+              "decimals": 1,
+              "thresholds": {
+                "mode": "absolute",
+                "steps": [
+                  {
+                    "color": "green",
+                    "value": null
+                  },
+                  {
+                    "color": "yellow",
+                    "value": 75
+                  },
+                  {
+                    "color": "red",
+                    "value": 88
+                  }
+                ]
+              }
+            }
+          },
+          "options": {
+            "orientation": "horizontal",
+            "displayMode": "lcd",
+            "reduceOptions": {
+              "calcs": [
+                "lastNotNull"
+              ]
+            }
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "instant": true,
+              "expr": "((1 - node_filesystem_avail_bytes{fstype!~\"tmpfs|overlay|squashfs|nsfs|autofs|fuse.*|cgroup.*|proc|sysfs|devtmpfs|ramfs\",mountpoint!~\"/var/lib/kubelet.*|/run.*|/proc.*|/sys.*\"} / node_filesystem_size_bytes{fstype!~\"tmpfs|overlay|squashfs|nsfs|autofs|fuse.*|cgroup.*|proc|sysfs|devtmpfs|ramfs\",mountpoint!~\"/var/lib/kubelet.*|/run.*|/proc.*|/sys.*\"}) * 100) * on(instance) group_left(nodename) (0 * node_uname_info{nodename=~\"^(${node:regex})$\"} + 1)",
+              "legendFormat": "{{nodename}} · {{mountpoint}}"
+            }
+          ]
+        },
+        {
+          "id": 9,
+          "title": "Disks & File Systems — Free Space",
+          "type": "bargauge",
+          "gridPos": {
+            "h": 8,
+            "w": 10,
+            "x": 14,
+            "y": 20
+          },
+          "datasource": {
+            "type": "prometheus",
+            "uid": "victoriametrics"
+          },
+          "fieldConfig": {
+            "defaults": {
+              "unit": "bytes",
+              "decimals": 1,
+              "thresholds": {
+                "mode": "absolute",
+                "steps": [
+                  {
+                    "color": "red",
+                    "value": null
+                  },
+                  {
+                    "color": "yellow",
+                    "value": 10737418240
+                  },
+                  {
+                    "color": "green",
+                    "value": 32212254720
+                  }
+                ]
+              }
+            }
+          },
+          "options": {
+            "orientation": "horizontal",
+            "displayMode": "basic",
+            "reduceOptions": {
+              "calcs": [
+                "lastNotNull"
+              ]
+            }
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "instant": true,
+              "expr": "node_filesystem_avail_bytes{fstype!~\"tmpfs|overlay|squashfs|nsfs|autofs|fuse.*|cgroup.*|proc|sysfs|devtmpfs|ramfs\",mountpoint!~\"/var/lib/kubelet.*|/run.*|/proc.*|/sys.*\"} * on(instance) group_left(nodename) (0 * node_uname_info{nodename=~\"^(${node:regex})$\"} + 1)",
+              "legendFormat": "{{nodename}} · {{mountpoint}}"
+            }
+          ]
+        },
+        {
+          "id": 10,
+          "title": "Temperature History (°C)",
+          "type": "timeseries",
+          "gridPos": {
+            "h": 7,
+            "w": 12,
+            "x": 0,
+            "y": 28
+          },
+          "datasource": {
+            "type": "prometheus",
+            "uid": "victoriametrics"
+          },
+          "fieldConfig": {
+            "defaults": {
+              "unit": "celsius",
+              "decimals": 1
+            }
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "expr": "max by (nodename, chip_name) ((node_hwmon_temp_celsius > 0) * on(instance, chip) group_left(chip_name) node_hwmon_chip_names * on(instance) group_left(nodename) (0 * node_uname_info{nodename=~\"^(${node:regex})$\"} + 1))",
+              "legendFormat": "{{nodename}} · {{chip_name}}"
+            }
+          ]
+        },
+        {
+          "id": 11,
+          "title": "CPU & Memory History (%)",
+          "type": "timeseries",
+          "gridPos": {
+            "h": 7,
+            "w": 12,
+            "x": 12,
+            "y": 28
+          },
+          "datasource": {
+            "type": "prometheus",
+            "uid": "victoriametrics"
+          },
+          "fieldConfig": {
+            "defaults": {
+              "unit": "percent",
+              "min": 0,
+              "max": 100,
+              "decimals": 1
+            }
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "expr": "(100 - avg by (instance) (rate(node_cpu_seconds_total{mode=\"idle\"}[5m])) * 100) * on(instance) group_left(nodename) (0 * node_uname_info{nodename=~\"^(${node:regex})$\"} + 1)",
+              "legendFormat": "{{nodename}} CPU"
+            },
+            {
+              "refId": "B",
+              "expr": "((1 - (node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes)) * 100) * on(instance) group_left(nodename) (0 * node_uname_info{nodename=~\"^(${node:regex})$\"} + 1)",
+              "legendFormat": "{{nodename}} RAM"
+            }
+          ]
+        }
+      ]
+    }
