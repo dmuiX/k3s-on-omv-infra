@@ -98,17 +98,17 @@ data:
             "name": "severity",
             "label": "Severity",
             "type": "custom",
-            "query": "Errors : (error OR failed OR fatal OR panic OR exception OR traceback), Errors + Warnings : (error OR warn OR warning OR failed OR fatal OR panic OR exception OR traceback), All : *",
+            "query": "Errors : (error OR failed OR fatal OR panic OR exception OR traceback) -(\"USB NVMe ASMedia\" OR \"sntasmedia\"), Errors + Warnings : (error OR warn OR warning OR failed OR fatal OR panic OR exception OR traceback) -(\"USB NVMe ASMedia\" OR \"sntasmedia\"), All : *",
             "options": [
               {
                 "selected": true,
                 "text": "Errors",
-                "value": "(error OR failed OR fatal OR panic OR exception OR traceback)"
+                "value": "(error OR failed OR fatal OR panic OR exception OR traceback) -(\"USB NVMe ASMedia\" OR \"sntasmedia\")"
               },
               {
                 "selected": false,
                 "text": "Errors + Warnings",
-                "value": "(error OR warn OR warning OR failed OR fatal OR panic OR exception OR traceback)"
+                "value": "(error OR warn OR warning OR failed OR fatal OR panic OR exception OR traceback) -(\"USB NVMe ASMedia\" OR \"sntasmedia\")"
               },
               {
                 "selected": false,
@@ -119,7 +119,7 @@ data:
             "current": {
               "selected": true,
               "text": "Errors",
-              "value": "(error OR failed OR fatal OR panic OR exception OR traceback)"
+              "value": "(error OR failed OR fatal OR panic OR exception OR traceback) -(\"USB NVMe ASMedia\" OR \"sntasmedia\")"
             },
             "includeAll": false,
             "multi": false
@@ -1210,10 +1210,10 @@ data:
           "title": "Failed Jobs (namespace / job)",
           "type": "table",
           "gridPos": {
-            "h": 8,
-            "w": 12,
             "x": 0,
-            "y": 4
+            "y": 8,
+            "w": 12,
+            "h": 8
           },
           "datasource": {
             "type": "prometheus",
@@ -1244,10 +1244,10 @@ data:
           "title": "Why? Container Termination Reasons (OOMKilled, Error, ...)",
           "type": "table",
           "gridPos": {
-            "h": 8,
-            "w": 12,
             "x": 12,
-            "y": 4
+            "y": 8,
+            "w": 12,
+            "h": 8
           },
           "datasource": {
             "type": "prometheus",
@@ -1279,7 +1279,7 @@ data:
           "type": "table",
           "gridPos": {
             "x": 0,
-            "y": 12,
+            "y": 16,
             "w": 12,
             "h": 14
           },
@@ -1313,7 +1313,7 @@ data:
           "type": "table",
           "gridPos": {
             "x": 12,
-            "y": 12,
+            "y": 16,
             "w": 12,
             "h": 14
           },
@@ -1354,7 +1354,7 @@ data:
           "type": "logs",
           "gridPos": {
             "x": 0,
-            "y": 26,
+            "y": 59,
             "w": 24,
             "h": 14
           },
@@ -1376,6 +1376,407 @@ data:
               "queryType": "instant",
               "maxLines": 500,
               "expr": "kubernetes.pod_namespace:~\"^(${namespace:regex})$\" (error OR failed OR fatal OR panic OR exception OR traceback)"
+            }
+          ]
+        },
+        {
+          "id": 10,
+          "title": "HTTP 5xx (1h)",
+          "type": "stat",
+          "gridPos": {
+            "h": 4,
+            "w": 6,
+            "x": 0,
+            "y": 4
+          },
+          "datasource": {
+            "type": "prometheus",
+            "uid": "victoriametrics"
+          },
+          "options": {
+            "colorMode": "background",
+            "graphMode": "none",
+            "textMode": "value"
+          },
+          "fieldConfig": {
+            "defaults": {
+              "unit": "short",
+              "decimals": 0,
+              "thresholds": {
+                "mode": "absolute",
+                "steps": [
+                  {
+                    "color": "green",
+                    "value": null
+                  },
+                  {
+                    "color": "red",
+                    "value": 1
+                  }
+                ]
+              }
+            },
+            "overrides": []
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "expr": "round(sum(increase(istio_requests_total{response_code=~\"5..\"}[1h])) or vector(0))",
+              "instant": true
+            }
+          ]
+        },
+        {
+          "id": 11,
+          "title": "HTTP 4xx (1h)",
+          "type": "stat",
+          "gridPos": {
+            "h": 4,
+            "w": 6,
+            "x": 6,
+            "y": 4
+          },
+          "datasource": {
+            "type": "prometheus",
+            "uid": "victoriametrics"
+          },
+          "options": {
+            "colorMode": "background",
+            "graphMode": "none",
+            "textMode": "value"
+          },
+          "fieldConfig": {
+            "defaults": {
+              "unit": "short",
+              "decimals": 0,
+              "thresholds": {
+                "mode": "absolute",
+                "steps": [
+                  {
+                    "color": "green",
+                    "value": null
+                  },
+                  {
+                    "color": "yellow",
+                    "value": 10
+                  },
+                  {
+                    "color": "red",
+                    "value": 100
+                  }
+                ]
+              }
+            },
+            "overrides": []
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "expr": "round(sum(increase(istio_requests_total{response_code=~\"4..\"}[1h])) or vector(0))",
+              "instant": true
+            }
+          ]
+        },
+        {
+          "id": 12,
+          "title": "Mesh TCP Failures (1h)",
+          "type": "stat",
+          "gridPos": {
+            "h": 4,
+            "w": 6,
+            "x": 12,
+            "y": 4
+          },
+          "datasource": {
+            "type": "prometheus",
+            "uid": "victoriametrics"
+          },
+          "options": {
+            "colorMode": "background",
+            "graphMode": "none",
+            "textMode": "value"
+          },
+          "fieldConfig": {
+            "defaults": {
+              "unit": "short",
+              "decimals": 0,
+              "thresholds": {
+                "mode": "absolute",
+                "steps": [
+                  {
+                    "color": "green",
+                    "value": null
+                  },
+                  {
+                    "color": "yellow",
+                    "value": 1
+                  },
+                  {
+                    "color": "red",
+                    "value": 10
+                  }
+                ]
+              }
+            },
+            "overrides": []
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "expr": "round(sum(increase(istio_tcp_connections_failed_total[1h])) or vector(0))",
+              "instant": true
+            }
+          ]
+        },
+        {
+          "id": 13,
+          "title": "CoreDNS SERVFAIL (1h)",
+          "type": "stat",
+          "gridPos": {
+            "h": 4,
+            "w": 6,
+            "x": 18,
+            "y": 4
+          },
+          "datasource": {
+            "type": "prometheus",
+            "uid": "victoriametrics"
+          },
+          "options": {
+            "colorMode": "background",
+            "graphMode": "none",
+            "textMode": "value"
+          },
+          "fieldConfig": {
+            "defaults": {
+              "unit": "short",
+              "decimals": 0,
+              "thresholds": {
+                "mode": "absolute",
+                "steps": [
+                  {
+                    "color": "green",
+                    "value": null
+                  },
+                  {
+                    "color": "red",
+                    "value": 1
+                  }
+                ]
+              }
+            },
+            "overrides": []
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "expr": "round(sum(increase(coredns_dns_responses_total{rcode=\"SERVFAIL\"}[1h])) or vector(0))",
+              "instant": true
+            }
+          ]
+        },
+        {
+          "id": 14,
+          "title": "Degraded Workloads, Pending Pods & Unbound PVCs",
+          "type": "table",
+          "gridPos": {
+            "h": 9,
+            "w": 24,
+            "x": 0,
+            "y": 30
+          },
+          "datasource": {
+            "type": "prometheus",
+            "uid": "victoriametrics"
+          },
+          "options": {
+            "showHeader": true
+          },
+          "transformations": [
+            {
+              "id": "organize",
+              "options": {
+                "excludeByName": {
+                  "Time": true
+                },
+                "indexByName": {
+                  "namespace": 0,
+                  "kind": 1,
+                  "resource": 2,
+                  "Value": 3
+                },
+                "renameByName": {
+                  "namespace": "Namespace",
+                  "kind": "Issue",
+                  "resource": "Resource",
+                  "Value": "Count"
+                }
+              }
+            }
+          ],
+          "fieldConfig": {
+            "defaults": {
+              "noValue": "All workloads & PVCs healthy"
+            },
+            "overrides": [
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "Count"
+                },
+                "properties": [
+                  {
+                    "id": "custom.width",
+                    "value": 90
+                  },
+                  {
+                    "id": "thresholds",
+                    "value": {
+                      "mode": "absolute",
+                      "steps": [
+                        {
+                          "color": "red",
+                          "value": null
+                        }
+                      ]
+                    }
+                  },
+                  {
+                    "id": "custom.cellOptions",
+                    "value": {
+                      "type": "color-background"
+                    }
+                  }
+                ]
+              }
+            ]
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "instant": true,
+              "format": "table",
+              "expr": "sum by (namespace, kind, resource) (label_replace(label_replace(kube_deployment_status_replicas_unavailable > 0, \"kind\", \"Deployment (unavailable)\", \"\", \"\"), \"resource\", \"$1\", \"deployment\", \"(.*)\") or label_replace(label_replace(kube_daemonset_status_number_unavailable > 0, \"kind\", \"DaemonSet (unavailable)\", \"\", \"\"), \"resource\", \"$1\", \"daemonset\", \"(.*)\") or label_replace(label_replace((kube_statefulset_status_replicas - kube_statefulset_status_replicas_ready) > 0, \"kind\", \"StatefulSet (not ready)\", \"\", \"\"), \"resource\", \"$1\", \"statefulset\", \"(.*)\") or label_replace(label_replace(kube_pod_status_phase{phase=\"Pending\"} == 1, \"kind\", \"Pod (Pending)\", \"\", \"\"), \"resource\", \"$1\", \"pod\", \"(.*)\") or label_replace(label_replace(kube_persistentvolumeclaim_status_phase{phase!=\"Bound\"} == 1, \"kind\", \"PVC (not Bound)\", \"\", \"\"), \"resource\", \"$1\", \"persistentvolumeclaim\", \"(.*)\"))"
+            }
+          ]
+        },
+        {
+          "id": 15,
+          "title": "HTTP 5xx / 4xx Errors by Service (req/min)",
+          "type": "timeseries",
+          "gridPos": {
+            "h": 8,
+            "w": 12,
+            "x": 0,
+            "y": 39
+          },
+          "datasource": {
+            "type": "prometheus",
+            "uid": "victoriametrics"
+          },
+          "fieldConfig": {
+            "defaults": {
+              "unit": "reqpm",
+              "custom": {
+                "drawStyle": "bars",
+                "fillOpacity": 60
+              }
+            },
+            "overrides": []
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "expr": "sum by (destination_service_name, response_code) (rate(istio_requests_total{response_code=~\"[45]..\"}[5m])) * 60",
+              "legendFormat": "{{destination_service_name}} ({{response_code}})"
+            }
+          ]
+        },
+        {
+          "id": 16,
+          "title": "etcd p99 Request Latency (ms) & Errors",
+          "type": "timeseries",
+          "gridPos": {
+            "h": 8,
+            "w": 12,
+            "x": 12,
+            "y": 39
+          },
+          "datasource": {
+            "type": "prometheus",
+            "uid": "victoriametrics"
+          },
+          "fieldConfig": {
+            "defaults": {
+              "unit": "ms",
+              "custom": {
+                "lineWidth": 2,
+                "fillOpacity": 10
+              }
+            },
+            "overrides": [
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "etcd errors/min"
+                },
+                "properties": [
+                  {
+                    "id": "unit",
+                    "value": "short"
+                  },
+                  {
+                    "id": "color",
+                    "value": {
+                      "mode": "fixed",
+                      "fixedColor": "red"
+                    }
+                  }
+                ]
+              }
+            ]
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "expr": "histogram_quantile(0.99, sum by (le) (rate(etcd_request_duration_seconds_bucket[5m]))) * 1000",
+              "legendFormat": "etcd p99 latency"
+            },
+            {
+              "refId": "B",
+              "expr": "sum(rate(etcd_request_errors_total[5m])) * 60",
+              "legendFormat": "etcd errors/min"
+            }
+          ]
+        },
+        {
+          "id": 17,
+          "title": "Istio Mesh RBAC Denies & Gateway Upstream Errors",
+          "type": "logs",
+          "gridPos": {
+            "h": 12,
+            "w": 24,
+            "x": 0,
+            "y": 47
+          },
+          "datasource": {
+            "type": "victoriametrics-logs-datasource",
+            "uid": "victorialogs"
+          },
+          "options": {
+            "showTime": true,
+            "showLabels": true,
+            "showCommonLabels": false,
+            "wrapLogMessage": true,
+            "enableLogDetails": true,
+            "sortOrder": "Descending"
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "queryType": "instant",
+              "maxLines": 200,
+              "expr": "kubernetes.pod_namespace:~\"^(istio-system|istio-gateway)$\" (RBAC OR \"access denied\" OR \"upstream connect error\" OR \"no healthy upstream\")"
             }
           ]
         }
