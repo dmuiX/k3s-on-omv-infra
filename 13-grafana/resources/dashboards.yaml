@@ -1626,53 +1626,7 @@ data:
                 ]
               }
             },
-            "overrides": [
-              {
-                "matcher": {
-                  "id": "byRegexp",
-                  "options": "^omv"
-                },
-                "properties": [
-                  {
-                    "id": "color",
-                    "value": {
-                      "mode": "fixed",
-                      "fixedColor": "#5fafff"
-                    }
-                  }
-                ]
-              },
-              {
-                "matcher": {
-                  "id": "byRegexp",
-                  "options": "^wyse5070"
-                },
-                "properties": [
-                  {
-                    "id": "color",
-                    "value": {
-                      "mode": "fixed",
-                      "fixedColor": "#0087ff"
-                    }
-                  }
-                ]
-              },
-              {
-                "matcher": {
-                  "id": "byRegexp",
-                  "options": "^raspi4"
-                },
-                "properties": [
-                  {
-                    "id": "color",
-                    "value": {
-                      "mode": "fixed",
-                      "fixedColor": "#d7005f"
-                    }
-                  }
-                ]
-              }
-            ]
+            "overrides": []
           },
           "options": {
             "reduceOptions": {
@@ -1686,8 +1640,8 @@ data:
             {
               "refId": "A",
               "instant": true,
-              "expr": "sort_by_label((100 - avg by (instance) (rate(node_cpu_seconds_total{mode=\"idle\"}[5m])) * 100) * on(instance) group_left(nodename) (0 * node_uname_info{nodename=~\"^(${node:regex})$\"} + 1), \"nodename\")",
-              "legendFormat": "{{nodename}}"
+              "expr": "sort_by_label(label_replace(label_replace(label_replace(label_replace((100 - avg by (instance) (rate(node_cpu_seconds_total{mode=\"idle\"}[5m])) * 100) * on(instance) group_left(nodename) (0 * node_uname_info{nodename=~\"^(${node:regex})$\"} + 1), \"node_label\", \"$1\", \"nodename\", \"(.*)\"), \"node_label\", \"🩵 omv\", \"nodename\", \"^omv$\"), \"node_label\", \"🔵 wyse5070\", \"nodename\", \"^wyse5070$\"), \"node_label\", \"🩷 raspi4\", \"nodename\", \"^raspi4.*$\"), \"nodename\")",
+              "legendFormat": "{{node_label}}"
             }
           ]
         },
@@ -1729,53 +1683,7 @@ data:
                 ]
               }
             },
-            "overrides": [
-              {
-                "matcher": {
-                  "id": "byRegexp",
-                  "options": "^omv"
-                },
-                "properties": [
-                  {
-                    "id": "color",
-                    "value": {
-                      "mode": "fixed",
-                      "fixedColor": "#5fafff"
-                    }
-                  }
-                ]
-              },
-              {
-                "matcher": {
-                  "id": "byRegexp",
-                  "options": "^wyse5070"
-                },
-                "properties": [
-                  {
-                    "id": "color",
-                    "value": {
-                      "mode": "fixed",
-                      "fixedColor": "#0087ff"
-                    }
-                  }
-                ]
-              },
-              {
-                "matcher": {
-                  "id": "byRegexp",
-                  "options": "^raspi4"
-                },
-                "properties": [
-                  {
-                    "id": "color",
-                    "value": {
-                      "mode": "fixed",
-                      "fixedColor": "#d7005f"
-                    }
-                  }
-                ]
-              }
-            ]
+            "overrides": []
           },
           "options": {
             "reduceOptions": {
@@ -1789,8 +1697,8 @@ data:
             {
               "refId": "A",
               "instant": true,
-              "expr": "sort_by_label(((1 - (node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes)) * 100) * on(instance) group_left(nodename) (0 * node_uname_info{nodename=~\"^(${node:regex})$\"} + 1), \"nodename\")",
-              "legendFormat": "{{nodename}}"
+              "expr": "sort_by_label(label_replace(label_replace(label_replace(label_replace(((1 - (node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes)) * 100) * on(instance) group_left(nodename) (0 * node_uname_info{nodename=~\"^(${node:regex})$\"} + 1), \"node_label\", \"$1\", \"nodename\", \"(.*)\"), \"node_label\", \"🩵 omv\", \"nodename\", \"^omv$\"), \"node_label\", \"🔵 wyse5070\", \"nodename\", \"^wyse5070$\"), \"node_label\", \"🩷 raspi4\", \"nodename\", \"^raspi4.*$\"), \"nodename\")",
+              "legendFormat": "{{node_label}}"
             }
           ]
         },
@@ -1826,53 +1734,7 @@ data:
                 ]
               }
             },
-            "overrides": [
-              {
-                "matcher": {
-                  "id": "byRegexp",
-                  "options": "^omv"
-                },
-                "properties": [
-                  {
-                    "id": "color",
-                    "value": {
-                      "mode": "fixed",
-                      "fixedColor": "#5fafff"
-                    }
-                  }
-                ]
-              },
-              {
-                "matcher": {
-                  "id": "byRegexp",
-                  "options": "^wyse5070"
-                },
-                "properties": [
-                  {
-                    "id": "color",
-                    "value": {
-                      "mode": "fixed",
-                      "fixedColor": "#0087ff"
-                    }
-                  }
-                ]
-              },
-              {
-                "matcher": {
-                  "id": "byRegexp",
-                  "options": "^raspi4"
-                },
-                "properties": [
-                  {
-                    "id": "color",
-                    "value": {
-                      "mode": "fixed",
-                      "fixedColor": "#d7005f"
-                    }
-                  }
-                ]
-              }
-            ]
+            "overrides": []
           },
           "options": {
             "reduceOptions": {
@@ -1893,8 +1755,8 @@ data:
             {
               "refId": "A",
               "instant": true,
-              "expr": "sort_by_label((time() - node_boot_time_seconds) * on(instance) group_left(nodename) (0 * node_uname_info{nodename=~\"^(${node:regex})$\"} + 1), \"nodename\")",
-              "legendFormat": "{{nodename}}"
+              "expr": "sort_by_label(label_replace(label_replace(label_replace(label_replace((time() - node_boot_time_seconds) * on(instance) group_left(nodename) (0 * node_uname_info{nodename=~\"^(${node:regex})$\"} + 1), \"node_label\", \"$1\", \"nodename\", \"(.*)\"), \"node_label\", \"🩵 omv\", \"nodename\", \"^omv$\"), \"node_label\", \"🔵 wyse5070\", \"nodename\", \"^wyse5070$\"), \"node_label\", \"🩷 raspi4\", \"nodename\", \"^raspi4.*$\"), \"nodename\")",
+              "legendFormat": "{{node_label}}"
             }
           ]
         },
@@ -2107,53 +1969,7 @@ data:
                 ]
               }
             },
-            "overrides": [
-              {
-                "matcher": {
-                  "id": "byRegexp",
-                  "options": "^omv"
-                },
-                "properties": [
-                  {
-                    "id": "color",
-                    "value": {
-                      "mode": "fixed",
-                      "fixedColor": "#5fafff"
-                    }
-                  }
-                ]
-              },
-              {
-                "matcher": {
-                  "id": "byRegexp",
-                  "options": "^wyse5070"
-                },
-                "properties": [
-                  {
-                    "id": "color",
-                    "value": {
-                      "mode": "fixed",
-                      "fixedColor": "#0087ff"
-                    }
-                  }
-                ]
-              },
-              {
-                "matcher": {
-                  "id": "byRegexp",
-                  "options": "^raspi4"
-                },
-                "properties": [
-                  {
-                    "id": "color",
-                    "value": {
-                      "mode": "fixed",
-                      "fixedColor": "#d7005f"
-                    }
-                  }
-                ]
-              }
-            ]
+            "overrides": []
           },
           "options": {
             "orientation": "horizontal",
@@ -2168,8 +1984,8 @@ data:
             {
               "refId": "A",
               "instant": true,
-              "expr": "sort_by_label(label_replace(node_load1 * on(instance) group_left(nodename) (0 * node_uname_info{nodename=~\"^(${node:regex})$\"} + 1), \"win\", \"01m\", \"__name__\", \".*\") or label_replace(node_load5 * on(instance) group_left(nodename) (0 * node_uname_info{nodename=~\"^(${node:regex})$\"} + 1), \"win\", \"05m\", \"__name__\", \".*\") or label_replace(node_load15 * on(instance) group_left(nodename) (0 * node_uname_info{nodename=~\"^(${node:regex})$\"} + 1), \"win\", \"15m\", \"__name__\", \".*\"), \"nodename\", \"win\")",
-              "legendFormat": "{{nodename}} ({{win}})"
+              "expr": "sort_by_label(label_replace(label_replace(label_replace(label_replace((label_replace(node_load1 * on(instance) group_left(nodename) (0 * node_uname_info{nodename=~\"^(${node:regex})$\"} + 1), \"win\", \"01m\", \"__name__\", \".*\") or label_replace(node_load5 * on(instance) group_left(nodename) (0 * node_uname_info{nodename=~\"^(${node:regex})$\"} + 1), \"win\", \"05m\", \"__name__\", \".*\") or label_replace(node_load15 * on(instance) group_left(nodename) (0 * node_uname_info{nodename=~\"^(${node:regex})$\"} + 1), \"win\", \"15m\", \"__name__\", \".*\")), \"node_label\", \"$1\", \"nodename\", \"(.*)\"), \"node_label\", \"🩵 omv\", \"nodename\", \"^omv$\"), \"node_label\", \"🔵 wyse5070\", \"nodename\", \"^wyse5070$\"), \"node_label\", \"🩷 raspi4\", \"nodename\", \"^raspi4.*$\"), \"nodename\", \"win\")",
+              "legendFormat": "{{node_label}} ({{win}})"
             }
           ]
         },
@@ -2211,53 +2027,7 @@ data:
                 ]
               }
             },
-            "overrides": [
-              {
-                "matcher": {
-                  "id": "byRegexp",
-                  "options": "^omv"
-                },
-                "properties": [
-                  {
-                    "id": "color",
-                    "value": {
-                      "mode": "fixed",
-                      "fixedColor": "#5fafff"
-                    }
-                  }
-                ]
-              },
-              {
-                "matcher": {
-                  "id": "byRegexp",
-                  "options": "^wyse5070"
-                },
-                "properties": [
-                  {
-                    "id": "color",
-                    "value": {
-                      "mode": "fixed",
-                      "fixedColor": "#0087ff"
-                    }
-                  }
-                ]
-              },
-              {
-                "matcher": {
-                  "id": "byRegexp",
-                  "options": "^raspi4"
-                },
-                "properties": [
-                  {
-                    "id": "color",
-                    "value": {
-                      "mode": "fixed",
-                      "fixedColor": "#d7005f"
-                    }
-                  }
-                ]
-              }
-            ]
+            "overrides": []
           },
           "options": {
             "orientation": "horizontal",
@@ -2272,8 +2042,8 @@ data:
             {
               "refId": "A",
               "instant": true,
-              "expr": "sort_by_label(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(max by (nodename, chip_name) ((node_hwmon_temp_celsius > 0) * on(instance, chip) group_left(chip_name) node_hwmon_chip_names{chip_name!~\"acpitz|r8169.*|it8628\"} * on(instance) group_left(nodename) (0 * node_uname_info{nodename=~\"^(${node:regex})$\"} + 1)), \"sensor_name\", \"$1\", \"chip_name\", \"(.*)\"), \"sensor_name\", \"CPU\", \"chip_name\", \"^(k10temp|coretemp|cpu_thermal)$\"), \"sensor_name\", \"GPU\", \"chip_name\", \"^(amdgpu)$\"), \"sensor_name\", \"NVMe\", \"chip_name\", \"^(nvme)$\"), \"sensor_name\", \"HDDs\", \"chip_name\", \"^(drivetemp)$\"), \"sensor_name\", \"Mainboard\", \"chip_name\", \"^(gigabyte_wmi)$\"), \"nodename\", \"sensor_name\")",
-              "legendFormat": "{{nodename}} · {{sensor_name}}"
+              "expr": "sort_by_label(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(max by (nodename, chip_name) ((node_hwmon_temp_celsius > 0) * on(instance, chip) group_left(chip_name) node_hwmon_chip_names{chip_name!~\"acpitz|r8169.*|it8628\"} * on(instance) group_left(nodename) (0 * node_uname_info{nodename=~\"^(${node:regex})$\"} + 1)), \"sensor_name\", \"$1\", \"chip_name\", \"(.*)\"), \"sensor_name\", \"CPU\", \"chip_name\", \"^(k10temp|coretemp|cpu_thermal)$\"), \"sensor_name\", \"GPU\", \"chip_name\", \"^(amdgpu)$\"), \"sensor_name\", \"NVMe\", \"chip_name\", \"^(nvme)$\"), \"sensor_name\", \"HDDs\", \"chip_name\", \"^(drivetemp)$\"), \"sensor_name\", \"Mainboard\", \"chip_name\", \"^(gigabyte_wmi)$\"), \"node_label\", \"$1\", \"nodename\", \"(.*)\"), \"node_label\", \"🩵 omv\", \"nodename\", \"^omv$\"), \"node_label\", \"🔵 wyse5070\", \"nodename\", \"^wyse5070$\"), \"node_label\", \"🩷 raspi4\", \"nodename\", \"^raspi4.*$\"), \"nodename\", \"sensor_name\")",
+              "legendFormat": "{{node_label}} · {{sensor_name}}"
             }
           ]
         },
@@ -2315,53 +2085,7 @@ data:
                 ]
               }
             },
-            "overrides": [
-              {
-                "matcher": {
-                  "id": "byRegexp",
-                  "options": "^omv"
-                },
-                "properties": [
-                  {
-                    "id": "color",
-                    "value": {
-                      "mode": "fixed",
-                      "fixedColor": "#5fafff"
-                    }
-                  }
-                ]
-              },
-              {
-                "matcher": {
-                  "id": "byRegexp",
-                  "options": "^wyse5070"
-                },
-                "properties": [
-                  {
-                    "id": "color",
-                    "value": {
-                      "mode": "fixed",
-                      "fixedColor": "#0087ff"
-                    }
-                  }
-                ]
-              },
-              {
-                "matcher": {
-                  "id": "byRegexp",
-                  "options": "^raspi4"
-                },
-                "properties": [
-                  {
-                    "id": "color",
-                    "value": {
-                      "mode": "fixed",
-                      "fixedColor": "#d7005f"
-                    }
-                  }
-                ]
-              }
-            ]
+            "overrides": []
           },
           "options": {
             "orientation": "horizontal",
@@ -2381,8 +2105,8 @@ data:
             {
               "refId": "A",
               "instant": true,
-              "expr": "sort_by_label((node_hwmon_fan_rpm > 0) * on(instance) group_left(nodename) (0 * node_uname_info{nodename=~\"^(${node:regex})$\"} + 1), \"nodename\", \"sensor\")",
-              "legendFormat": "{{nodename}} · {{sensor}}"
+              "expr": "sort_by_label(label_replace(label_replace(label_replace(label_replace((node_hwmon_fan_rpm > 0) * on(instance) group_left(nodename) (0 * node_uname_info{nodename=~\"^(${node:regex})$\"} + 1), \"node_label\", \"$1\", \"nodename\", \"(.*)\"), \"node_label\", \"🩵 omv\", \"nodename\", \"^omv$\"), \"node_label\", \"🔵 wyse5070\", \"nodename\", \"^wyse5070$\"), \"node_label\", \"🩷 raspi4\", \"nodename\", \"^raspi4.*$\"), \"nodename\", \"sensor\")",
+              "legendFormat": "{{node_label}} · {{sensor}}"
             }
           ]
         },
@@ -2424,53 +2148,7 @@ data:
                 ]
               }
             },
-            "overrides": [
-              {
-                "matcher": {
-                  "id": "byRegexp",
-                  "options": "^omv"
-                },
-                "properties": [
-                  {
-                    "id": "color",
-                    "value": {
-                      "mode": "fixed",
-                      "fixedColor": "#5fafff"
-                    }
-                  }
-                ]
-              },
-              {
-                "matcher": {
-                  "id": "byRegexp",
-                  "options": "^wyse5070"
-                },
-                "properties": [
-                  {
-                    "id": "color",
-                    "value": {
-                      "mode": "fixed",
-                      "fixedColor": "#0087ff"
-                    }
-                  }
-                ]
-              },
-              {
-                "matcher": {
-                  "id": "byRegexp",
-                  "options": "^raspi4"
-                },
-                "properties": [
-                  {
-                    "id": "color",
-                    "value": {
-                      "mode": "fixed",
-                      "fixedColor": "#d7005f"
-                    }
-                  }
-                ]
-              }
-            ]
+            "overrides": []
           },
           "options": {
             "orientation": "horizontal",
@@ -2485,8 +2163,8 @@ data:
             {
               "refId": "A",
               "instant": true,
-              "expr": "sort_by_label(((1 - node_filesystem_avail_bytes{fstype!~\"tmpfs|overlay|squashfs|nsfs|autofs|fuse.*|cgroup.*|proc|sysfs|devtmpfs|ramfs\",mountpoint!~\"/var/lib/kubelet.*|/run.*|/proc.*|/sys.*|/boot.*\"} / node_filesystem_size_bytes{fstype!~\"tmpfs|overlay|squashfs|nsfs|autofs|fuse.*|cgroup.*|proc|sysfs|devtmpfs|ramfs\",mountpoint!~\"/var/lib/kubelet.*|/run.*|/proc.*|/sys.*|/boot.*\"}) * 100) * on(instance) group_left(nodename) (0 * node_uname_info{nodename=~\"^(${node:regex})$\"} + 1), \"nodename\", \"mountpoint\")",
-              "legendFormat": "{{nodename}} · {{mountpoint}}"
+              "expr": "sort_by_label(label_replace(label_replace(label_replace(label_replace(((1 - node_filesystem_avail_bytes{fstype!~\"tmpfs|overlay|squashfs|nsfs|autofs|fuse.*|cgroup.*|proc|sysfs|devtmpfs|ramfs\",mountpoint!~\"/var/lib/kubelet.*|/run.*|/proc.*|/sys.*|/boot.*\"} / node_filesystem_size_bytes{fstype!~\"tmpfs|overlay|squashfs|nsfs|autofs|fuse.*|cgroup.*|proc|sysfs|devtmpfs|ramfs\",mountpoint!~\"/var/lib/kubelet.*|/run.*|/proc.*|/sys.*|/boot.*\"}) * 100) * on(instance) group_left(nodename) (0 * node_uname_info{nodename=~\"^(${node:regex})$\"} + 1), \"node_label\", \"$1\", \"nodename\", \"(.*)\"), \"node_label\", \"🩵 omv\", \"nodename\", \"^omv$\"), \"node_label\", \"🔵 wyse5070\", \"nodename\", \"^wyse5070$\"), \"node_label\", \"🩷 raspi4\", \"nodename\", \"^raspi4.*$\"), \"nodename\", \"mountpoint\")",
+              "legendFormat": "{{node_label}} · {{mountpoint}}"
             }
           ]
         },
@@ -2526,53 +2204,7 @@ data:
                 ]
               }
             },
-            "overrides": [
-              {
-                "matcher": {
-                  "id": "byRegexp",
-                  "options": "^omv"
-                },
-                "properties": [
-                  {
-                    "id": "color",
-                    "value": {
-                      "mode": "fixed",
-                      "fixedColor": "#5fafff"
-                    }
-                  }
-                ]
-              },
-              {
-                "matcher": {
-                  "id": "byRegexp",
-                  "options": "^wyse5070"
-                },
-                "properties": [
-                  {
-                    "id": "color",
-                    "value": {
-                      "mode": "fixed",
-                      "fixedColor": "#0087ff"
-                    }
-                  }
-                ]
-              },
-              {
-                "matcher": {
-                  "id": "byRegexp",
-                  "options": "^raspi4"
-                },
-                "properties": [
-                  {
-                    "id": "color",
-                    "value": {
-                      "mode": "fixed",
-                      "fixedColor": "#d7005f"
-                    }
-                  }
-                ]
-              }
-            ]
+            "overrides": []
           },
           "options": {
             "orientation": "horizontal",
@@ -2587,8 +2219,8 @@ data:
             {
               "refId": "A",
               "instant": true,
-              "expr": "sort_by_label(node_filesystem_avail_bytes{fstype!~\"tmpfs|overlay|squashfs|nsfs|autofs|fuse.*|cgroup.*|proc|sysfs|devtmpfs|ramfs\",mountpoint!~\"/var/lib/kubelet.*|/run.*|/proc.*|/sys.*|/boot.*\"} * on(instance) group_left(nodename) (0 * node_uname_info{nodename=~\"^(${node:regex})$\"} + 1), \"nodename\", \"mountpoint\")",
-              "legendFormat": "{{nodename}} · {{mountpoint}}"
+              "expr": "sort_by_label(label_replace(label_replace(label_replace(label_replace(node_filesystem_avail_bytes{fstype!~\"tmpfs|overlay|squashfs|nsfs|autofs|fuse.*|cgroup.*|proc|sysfs|devtmpfs|ramfs\",mountpoint!~\"/var/lib/kubelet.*|/run.*|/proc.*|/sys.*|/boot.*\"} * on(instance) group_left(nodename) (0 * node_uname_info{nodename=~\"^(${node:regex})$\"} + 1), \"node_label\", \"$1\", \"nodename\", \"(.*)\"), \"node_label\", \"🩵 omv\", \"nodename\", \"^omv$\"), \"node_label\", \"🔵 wyse5070\", \"nodename\", \"^wyse5070$\"), \"node_label\", \"🩷 raspi4\", \"nodename\", \"^raspi4.*$\"), \"nodename\", \"mountpoint\")",
+              "legendFormat": "{{node_label}} · {{mountpoint}}"
             }
           ]
         },
@@ -2769,7 +2401,7 @@ data:
         },
         {
           "id": 13,
-          "title": "S.M.A.R.T. Disk Health, Temps & Wear",
+          "title": "S.M.A.R.T. Disk Details (Physical Drives)",
           "type": "table",
           "gridPos": {
             "h": 8,
@@ -2830,16 +2462,22 @@ data:
                   "Value #D": 3,
                   "Value #A": 4,
                   "Value #B": 5,
-                  "Value #C": 6
+                  "Value #C": 6,
+                  "Value #E": 7,
+                  "Value #F": 8,
+                  "Value #G": 9
                 },
                 "renameByName": {
                   "node": "Node",
                   "device": "Disk",
                   "model_name": "Model",
-                  "Value #D": "Status",
-                  "Value #A": "Temp (°C)",
-                  "Value #B": "Wear (%)",
-                  "Value #C": "Bad Sectors"
+                  "Value #D": "Capacity",
+                  "Value #A": "Temp",
+                  "Value #B": "Wear",
+                  "Value #C": "Bad Sectors",
+                  "Value #E": "Power On",
+                  "Value #F": "Cycles",
+                  "Value #G": "Written"
                 }
               }
             }
@@ -2853,6 +2491,10 @@ data:
                   "options": "Node"
                 },
                 "properties": [
+                  {
+                    "id": "custom.width",
+                    "value": 90
+                  },
                   {
                     "id": "mappings",
                     "value": [
@@ -2886,41 +2528,45 @@ data:
               {
                 "matcher": {
                   "id": "byName",
-                  "options": "Status"
+                  "options": "Disk"
                 },
                 "properties": [
                   {
-                    "id": "mappings",
-                    "value": [
-                      {
-                        "type": "value",
-                        "options": {
-                          "0": {
-                            "text": "FAILED",
-                            "color": "red"
-                          },
-                          "1": {
-                            "text": "PASSED",
-                            "color": "green"
-                          }
-                        }
-                      }
-                    ]
-                  },
-                  {
-                    "id": "custom.cellOptions",
-                    "value": {
-                      "type": "color-background"
-                    }
+                    "id": "custom.width",
+                    "value": 75
                   }
                 ]
               },
               {
                 "matcher": {
                   "id": "byName",
-                  "options": "Temp (°C)"
+                  "options": "Capacity"
                 },
                 "properties": [
+                  {
+                    "id": "custom.width",
+                    "value": 90
+                  },
+                  {
+                    "id": "unit",
+                    "value": "decbytes"
+                  },
+                  {
+                    "id": "decimals",
+                    "value": 1
+                  }
+                ]
+              },
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "Temp"
+                },
+                "properties": [
+                  {
+                    "id": "custom.width",
+                    "value": 75
+                  },
                   {
                     "id": "unit",
                     "value": "celsius"
@@ -2928,15 +2574,45 @@ data:
                   {
                     "id": "decimals",
                     "value": 0
+                  },
+                  {
+                    "id": "thresholds",
+                    "value": {
+                      "mode": "absolute",
+                      "steps": [
+                        {
+                          "color": "green",
+                          "value": null
+                        },
+                        {
+                          "color": "yellow",
+                          "value": 55
+                        },
+                        {
+                          "color": "red",
+                          "value": 70
+                        }
+                      ]
+                    }
+                  },
+                  {
+                    "id": "custom.cellOptions",
+                    "value": {
+                      "type": "color-text"
+                    }
                   }
                 ]
               },
               {
                 "matcher": {
                   "id": "byName",
-                  "options": "Wear (%)"
+                  "options": "Wear"
                 },
                 "properties": [
+                  {
+                    "id": "custom.width",
+                    "value": 70
+                  },
                   {
                     "id": "unit",
                     "value": "percent"
@@ -2953,6 +2629,10 @@ data:
                   "options": "Bad Sectors"
                 },
                 "properties": [
+                  {
+                    "id": "custom.width",
+                    "value": 95
+                  },
                   {
                     "id": "decimals",
                     "value": 0
@@ -2980,6 +2660,62 @@ data:
                     }
                   }
                 ]
+              },
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "Power On"
+                },
+                "properties": [
+                  {
+                    "id": "custom.width",
+                    "value": 95
+                  },
+                  {
+                    "id": "unit",
+                    "value": "s"
+                  },
+                  {
+                    "id": "decimals",
+                    "value": 1
+                  }
+                ]
+              },
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "Cycles"
+                },
+                "properties": [
+                  {
+                    "id": "custom.width",
+                    "value": 75
+                  },
+                  {
+                    "id": "decimals",
+                    "value": 0
+                  }
+                ]
+              },
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "Written"
+                },
+                "properties": [
+                  {
+                    "id": "custom.width",
+                    "value": 95
+                  },
+                  {
+                    "id": "unit",
+                    "value": "decbytes"
+                  },
+                  {
+                    "id": "decimals",
+                    "value": 1
+                  }
+                ]
               }
             ]
           },
@@ -2988,7 +2724,7 @@ data:
               "refId": "A",
               "instant": true,
               "format": "table",
-              "expr": "smartctl_device_temperature{temperature_type=\"current\"} * on(node, device) group_left(model_name) (0 * smartctl_device{model_name!~\"IET VIRTUAL-DISK|unknown\"} + 1)"
+              "expr": "max by (node, device) (smartctl_device_temperature) * on(node, device) group_left(model_name) (0 * smartctl_device{model_name!~\"IET VIRTUAL-DISK|unknown\"} + 1)"
             },
             {
               "refId": "B",
@@ -3006,7 +2742,25 @@ data:
               "refId": "D",
               "instant": true,
               "format": "table",
-              "expr": "smartctl_device_smart_status * on(node, device) group_left(model_name) (0 * smartctl_device{model_name!~\"IET VIRTUAL-DISK|unknown\"} + 1)"
+              "expr": "(smartctl_device_capacity_bytes or smartctl_device_nvme_capacity_bytes) * on(node, device) group_left(model_name) (0 * smartctl_device{model_name!~\"IET VIRTUAL-DISK|unknown\"} + 1)"
+            },
+            {
+              "refId": "E",
+              "instant": true,
+              "format": "table",
+              "expr": "smartctl_device_power_on_seconds * on(node, device) group_left() (0 * smartctl_device{model_name!~\"IET VIRTUAL-DISK|unknown\"} + 1)"
+            },
+            {
+              "refId": "F",
+              "instant": true,
+              "format": "table",
+              "expr": "smartctl_device_power_cycle_count * on(node, device) group_left() (0 * smartctl_device{model_name!~\"IET VIRTUAL-DISK|unknown\"} + 1)"
+            },
+            {
+              "refId": "G",
+              "instant": true,
+              "format": "table",
+              "expr": "smartctl_device_bytes_written * on(node, device) group_left() (0 * smartctl_device{model_name!~\"IET VIRTUAL-DISK|unknown\"} + 1)"
             }
           ]
         },
