@@ -2588,11 +2588,11 @@ data:
                         },
                         {
                           "color": "yellow",
-                          "value": 60
+                          "value": 50
                         },
                         {
                           "color": "red",
-                          "value": 90
+                          "value": 60
                         }
                       ]
                     }
@@ -2726,7 +2726,7 @@ data:
               "refId": "A",
               "instant": true,
               "format": "table",
-              "expr": "max by (node, device, model_name) ((max by (node, device) (smartctl_device_temperature)) * on(node, device) group_left(model_name) (0 * smartctl_device{model_name!~\"IET VIRTUAL-DISK|unknown\"} + 1))"
+              "expr": "max by (node, device, model_name) ((max by (node, device) (smartctl_device_temperature{temperature_type=\"current\"})) * on(node, device) group_left(model_name) (0 * smartctl_device{model_name!~\"IET VIRTUAL-DISK|unknown\"} + 1))"
             },
             {
               "refId": "B",
