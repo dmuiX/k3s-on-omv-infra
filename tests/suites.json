@@ -3,6 +3,7 @@
     "test_authelia",
     "test_barman_sidecar_resources",
     "test_ci_dependencies",
+    "test_host_metrics_exporter",
     "test_job_retry_cleanup",
     "test_kyverno",
     "test_longhorn_discard",
