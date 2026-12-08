@@ -1594,7 +1594,7 @@ data:
           "type": "gauge",
           "gridPos": {
             "h": 6,
-            "w": 8,
+            "w": 10,
             "x": 0,
             "y": 0
           },
@@ -1625,7 +1625,54 @@ data:
                   }
                 ]
               }
-            }
+            },
+            "overrides": [
+              {
+                "matcher": {
+                  "id": "byRegexp",
+                  "options": "^omv"
+                },
+                "properties": [
+                  {
+                    "id": "color",
+                    "value": {
+                      "mode": "fixed",
+                      "fixedColor": "#5fafff"
+                    }
+                  }
+                ]
+              },
+              {
+                "matcher": {
+                  "id": "byRegexp",
+                  "options": "^wyse5070"
+                },
+                "properties": [
+                  {
+                    "id": "color",
+                    "value": {
+                      "mode": "fixed",
+                      "fixedColor": "#0087ff"
+                    }
+                  }
+                ]
+              },
+              {
+                "matcher": {
+                  "id": "byRegexp",
+                  "options": "^raspi4"
+                },
+                "properties": [
+                  {
+                    "id": "color",
+                    "value": {
+                      "mode": "fixed",
+                      "fixedColor": "#d7005f"
+                    }
+                  }
+                ]
+              }
+            ]
           },
           "options": {
             "reduceOptions": {
@@ -1639,7 +1686,7 @@ data:
             {
               "refId": "A",
               "instant": true,
-              "expr": "(100 - avg by (instance) (rate(node_cpu_seconds_total{mode=\"idle\"}[5m])) * 100) * on(instance) group_left(nodename) (0 * node_uname_info{nodename=~\"^(${node:regex})$\"} + 1)",
+              "expr": "sort_by_label((100 - avg by (instance) (rate(node_cpu_seconds_total{mode=\"idle\"}[5m])) * 100) * on(instance) group_left(nodename) (0 * node_uname_info{nodename=~\"^(${node:regex})$\"} + 1), \"nodename\")",
               "legendFormat": "{{nodename}}"
             }
           ]
@@ -1650,8 +1697,8 @@ data:
           "type": "gauge",
           "gridPos": {
             "h": 6,
-            "w": 8,
-            "x": 8,
+            "w": 10,
+            "x": 10,
             "y": 0
           },
           "datasource": {
@@ -1681,7 +1728,54 @@ data:
                   }
                 ]
               }
-            }
+            },
+            "overrides": [
+              {
+                "matcher": {
+                  "id": "byRegexp",
+                  "options": "^omv"
+                },
+                "properties": [
+                  {
+                    "id": "color",
+                    "value": {
+                      "mode": "fixed",
+                      "fixedColor": "#5fafff"
+                    }
+                  }
+                ]
+              },
+              {
+                "matcher": {
+                  "id": "byRegexp",
+                  "options": "^wyse5070"
+                },
+                "properties": [
+                  {
+                    "id": "color",
+                    "value": {
+                      "mode": "fixed",
+                      "fixedColor": "#0087ff"
+                    }
+                  }
+                ]
+              },
+              {
+                "matcher": {
+                  "id": "byRegexp",
+                  "options": "^raspi4"
+                },
+                "properties": [
+                  {
+                    "id": "color",
+                    "value": {
+                      "mode": "fixed",
+                      "fixedColor": "#d7005f"
+                    }
+                  }
+                ]
+              }
+            ]
           },
           "options": {
             "reduceOptions": {
@@ -1695,7 +1789,7 @@ data:
             {
               "refId": "A",
               "instant": true,
-              "expr": "((1 - (node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes)) * 100) * on(instance) group_left(nodename) (0 * node_uname_info{nodename=~\"^(${node:regex})$\"} + 1)",
+              "expr": "sort_by_label(((1 - (node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes)) * 100) * on(instance) group_left(nodename) (0 * node_uname_info{nodename=~\"^(${node:regex})$\"} + 1), \"nodename\")",
               "legendFormat": "{{nodename}}"
             }
           ]
@@ -1706,8 +1800,8 @@ data:
           "type": "stat",
           "gridPos": {
             "h": 6,
-            "w": 8,
-            "x": 16,
+            "w": 4,
+            "x": 20,
             "y": 0
           },
           "datasource": {
@@ -1731,7 +1825,54 @@ data:
                   }
                 ]
               }
-            }
+            },
+            "overrides": [
+              {
+                "matcher": {
+                  "id": "byRegexp",
+                  "options": "^omv"
+                },
+                "properties": [
+                  {
+                    "id": "color",
+                    "value": {
+                      "mode": "fixed",
+                      "fixedColor": "#5fafff"
+                    }
+                  }
+                ]
+              },
+              {
+                "matcher": {
+                  "id": "byRegexp",
+                  "options": "^wyse5070"
+                },
+                "properties": [
+                  {
+                    "id": "color",
+                    "value": {
+                      "mode": "fixed",
+                      "fixedColor": "#0087ff"
+                    }
+                  }
+                ]
+              },
+              {
+                "matcher": {
+                  "id": "byRegexp",
+                  "options": "^raspi4"
+                },
+                "properties": [
+                  {
+                    "id": "color",
+                    "value": {
+                      "mode": "fixed",
+                      "fixedColor": "#d7005f"
+                    }
+                  }
+                ]
+              }
+            ]
           },
           "options": {
             "reduceOptions": {
@@ -1740,13 +1881,19 @@ data:
               ]
             },
             "colorMode": "value",
-            "graphMode": "none"
+            "graphMode": "none",
+            "orientation": "horizontal",
+            "textMode": "value_and_name",
+            "text": {
+              "titleSize": 12,
+              "valueSize": 16
+            }
           },
           "targets": [
             {
               "refId": "A",
               "instant": true,
-              "expr": "(time() - node_boot_time_seconds) * on(instance) group_left(nodename) (0 * node_uname_info{nodename=~\"^(${node:regex})$\"} + 1)",
+              "expr": "sort_by_label((time() - node_boot_time_seconds) * on(instance) group_left(nodename) (0 * node_uname_info{nodename=~\"^(${node:regex})$\"} + 1), \"nodename\")",
               "legendFormat": "{{nodename}}"
             }
           ]
@@ -1853,6 +2000,28 @@ data:
               {
                 "matcher": {
                   "id": "byName",
+                  "options": "OS"
+                },
+                "properties": [
+                  {
+                    "id": "mappings",
+                    "value": [
+                      {
+                        "type": "regex",
+                        "options": {
+                          "pattern": "^Debian GNU/Linux (\\d+).*$",
+                          "result": {
+                            "text": "Debian $1"
+                          }
+                        }
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "matcher": {
+                  "id": "byName",
                   "options": "RAM"
                 },
                 "properties": [
@@ -1885,7 +2054,7 @@ data:
               "refId": "A",
               "instant": true,
               "format": "table",
-              "expr": "node_uname_info{nodename=~\"^(${node:regex})$\"} * on(instance) group_left(pretty_name) node_os_info"
+              "expr": "sort_by_label(node_uname_info{nodename=~\"^(${node:regex})$\"} * on(instance) group_left(pretty_name) node_os_info, \"nodename\")"
             },
             {
               "refId": "B",
@@ -1937,7 +2106,54 @@ data:
                   }
                 ]
               }
-            }
+            },
+            "overrides": [
+              {
+                "matcher": {
+                  "id": "byRegexp",
+                  "options": "^omv"
+                },
+                "properties": [
+                  {
+                    "id": "color",
+                    "value": {
+                      "mode": "fixed",
+                      "fixedColor": "#5fafff"
+                    }
+                  }
+                ]
+              },
+              {
+                "matcher": {
+                  "id": "byRegexp",
+                  "options": "^wyse5070"
+                },
+                "properties": [
+                  {
+                    "id": "color",
+                    "value": {
+                      "mode": "fixed",
+                      "fixedColor": "#0087ff"
+                    }
+                  }
+                ]
+              },
+              {
+                "matcher": {
+                  "id": "byRegexp",
+                  "options": "^raspi4"
+                },
+                "properties": [
+                  {
+                    "id": "color",
+                    "value": {
+                      "mode": "fixed",
+                      "fixedColor": "#d7005f"
+                    }
+                  }
+                ]
+              }
+            ]
           },
           "options": {
             "orientation": "horizontal",
@@ -1952,20 +2168,8 @@ data:
             {
               "refId": "A",
               "instant": true,
-              "expr": "node_load1 * on(instance) group_left(nodename) (0 * node_uname_info{nodename=~\"^(${node:regex})$\"} + 1)",
-              "legendFormat": "{{nodename}} (1m)"
-            },
-            {
-              "refId": "B",
-              "instant": true,
-              "expr": "node_load5 * on(instance) group_left(nodename) (0 * node_uname_info{nodename=~\"^(${node:regex})$\"} + 1)",
-              "legendFormat": "{{nodename}} (5m)"
-            },
-            {
-              "refId": "C",
-              "instant": true,
-              "expr": "node_load15 * on(instance) group_left(nodename) (0 * node_uname_info{nodename=~\"^(${node:regex})$\"} + 1)",
-              "legendFormat": "{{nodename}} (15m)"
+              "expr": "sort_by_label(label_replace(node_load1 * on(instance) group_left(nodename) (0 * node_uname_info{nodename=~\"^(${node:regex})$\"} + 1), \"win\", \"01m\", \"__name__\", \".*\") or label_replace(node_load5 * on(instance) group_left(nodename) (0 * node_uname_info{nodename=~\"^(${node:regex})$\"} + 1), \"win\", \"05m\", \"__name__\", \".*\") or label_replace(node_load15 * on(instance) group_left(nodename) (0 * node_uname_info{nodename=~\"^(${node:regex})$\"} + 1), \"win\", \"15m\", \"__name__\", \".*\"), \"nodename\", \"win\")",
+              "legendFormat": "{{nodename}} ({{win}})"
             }
           ]
         },
@@ -2006,7 +2210,54 @@ data:
                   }
                 ]
               }
-            }
+            },
+            "overrides": [
+              {
+                "matcher": {
+                  "id": "byRegexp",
+                  "options": "^omv"
+                },
+                "properties": [
+                  {
+                    "id": "color",
+                    "value": {
+                      "mode": "fixed",
+                      "fixedColor": "#5fafff"
+                    }
+                  }
+                ]
+              },
+              {
+                "matcher": {
+                  "id": "byRegexp",
+                  "options": "^wyse5070"
+                },
+                "properties": [
+                  {
+                    "id": "color",
+                    "value": {
+                      "mode": "fixed",
+                      "fixedColor": "#0087ff"
+                    }
+                  }
+                ]
+              },
+              {
+                "matcher": {
+                  "id": "byRegexp",
+                  "options": "^raspi4"
+                },
+                "properties": [
+                  {
+                    "id": "color",
+                    "value": {
+                      "mode": "fixed",
+                      "fixedColor": "#d7005f"
+                    }
+                  }
+                ]
+              }
+            ]
           },
           "options": {
             "orientation": "horizontal",
@@ -2021,8 +2272,8 @@ data:
             {
               "refId": "A",
               "instant": true,
-              "expr": "max by (nodename, chip_name) ((node_hwmon_temp_celsius > 0) * on(instance, chip) group_left(chip_name) node_hwmon_chip_names{chip_name!~\"acpitz|r8169.*|it8628\"} * on(instance) group_left(nodename) (0 * node_uname_info{nodename=~\"^(${node:regex})$\"} + 1))",
-              "legendFormat": "{{nodename}} · {{chip_name}}"
+              "expr": "sort_by_label(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(max by (nodename, chip_name) ((node_hwmon_temp_celsius > 0) * on(instance, chip) group_left(chip_name) node_hwmon_chip_names{chip_name!~\"acpitz|r8169.*|it8628\"} * on(instance) group_left(nodename) (0 * node_uname_info{nodename=~\"^(${node:regex})$\"} + 1)), \"sensor_name\", \"$1\", \"chip_name\", \"(.*)\"), \"sensor_name\", \"CPU\", \"chip_name\", \"^(k10temp|coretemp|cpu_thermal)$\"), \"sensor_name\", \"GPU\", \"chip_name\", \"^(amdgpu)$\"), \"sensor_name\", \"NVMe\", \"chip_name\", \"^(nvme)$\"), \"sensor_name\", \"HDDs\", \"chip_name\", \"^(drivetemp)$\"), \"sensor_name\", \"Mainboard\", \"chip_name\", \"^(gigabyte_wmi)$\"), \"nodename\", \"sensor_name\")",
+              "legendFormat": "{{nodename}} · {{sensor_name}}"
             }
           ]
         },
@@ -2063,7 +2314,54 @@ data:
                   }
                 ]
               }
-            }
+            },
+            "overrides": [
+              {
+                "matcher": {
+                  "id": "byRegexp",
+                  "options": "^omv"
+                },
+                "properties": [
+                  {
+                    "id": "color",
+                    "value": {
+                      "mode": "fixed",
+                      "fixedColor": "#5fafff"
+                    }
+                  }
+                ]
+              },
+              {
+                "matcher": {
+                  "id": "byRegexp",
+                  "options": "^wyse5070"
+                },
+                "properties": [
+                  {
+                    "id": "color",
+                    "value": {
+                      "mode": "fixed",
+                      "fixedColor": "#0087ff"
+                    }
+                  }
+                ]
+              },
+              {
+                "matcher": {
+                  "id": "byRegexp",
+                  "options": "^raspi4"
+                },
+                "properties": [
+                  {
+                    "id": "color",
+                    "value": {
+                      "mode": "fixed",
+                      "fixedColor": "#d7005f"
+                    }
+                  }
+                ]
+              }
+            ]
           },
           "options": {
             "orientation": "horizontal",
@@ -2083,7 +2381,7 @@ data:
             {
               "refId": "A",
               "instant": true,
-              "expr": "(node_hwmon_fan_rpm > 0) * on(instance) group_left(nodename) (0 * node_uname_info{nodename=~\"^(${node:regex})$\"} + 1)",
+              "expr": "sort_by_label((node_hwmon_fan_rpm > 0) * on(instance) group_left(nodename) (0 * node_uname_info{nodename=~\"^(${node:regex})$\"} + 1), \"nodename\", \"sensor\")",
               "legendFormat": "{{nodename}} · {{sensor}}"
             }
           ]
@@ -2125,7 +2423,54 @@ data:
                   }
                 ]
               }
-            }
+            },
+            "overrides": [
+              {
+                "matcher": {
+                  "id": "byRegexp",
+                  "options": "^omv"
+                },
+                "properties": [
+                  {
+                    "id": "color",
+                    "value": {
+                      "mode": "fixed",
+                      "fixedColor": "#5fafff"
+                    }
+                  }
+                ]
+              },
+              {
+                "matcher": {
+                  "id": "byRegexp",
+                  "options": "^wyse5070"
+                },
+                "properties": [
+                  {
+                    "id": "color",
+                    "value": {
+                      "mode": "fixed",
+                      "fixedColor": "#0087ff"
+                    }
+                  }
+                ]
+              },
+              {
+                "matcher": {
+                  "id": "byRegexp",
+                  "options": "^raspi4"
+                },
+                "properties": [
+                  {
+                    "id": "color",
+                    "value": {
+                      "mode": "fixed",
+                      "fixedColor": "#d7005f"
+                    }
+                  }
+                ]
+              }
+            ]
           },
           "options": {
             "orientation": "horizontal",
@@ -2140,7 +2485,7 @@ data:
             {
               "refId": "A",
               "instant": true,
-              "expr": "((1 - node_filesystem_avail_bytes{fstype!~\"tmpfs|overlay|squashfs|nsfs|autofs|fuse.*|cgroup.*|proc|sysfs|devtmpfs|ramfs\",mountpoint!~\"/var/lib/kubelet.*|/run.*|/proc.*|/sys.*|/boot.*\"} / node_filesystem_size_bytes{fstype!~\"tmpfs|overlay|squashfs|nsfs|autofs|fuse.*|cgroup.*|proc|sysfs|devtmpfs|ramfs\",mountpoint!~\"/var/lib/kubelet.*|/run.*|/proc.*|/sys.*|/boot.*\"}) * 100) * on(instance) group_left(nodename) (0 * node_uname_info{nodename=~\"^(${node:regex})$\"} + 1)",
+              "expr": "sort_by_label(((1 - node_filesystem_avail_bytes{fstype!~\"tmpfs|overlay|squashfs|nsfs|autofs|fuse.*|cgroup.*|proc|sysfs|devtmpfs|ramfs\",mountpoint!~\"/var/lib/kubelet.*|/run.*|/proc.*|/sys.*|/boot.*\"} / node_filesystem_size_bytes{fstype!~\"tmpfs|overlay|squashfs|nsfs|autofs|fuse.*|cgroup.*|proc|sysfs|devtmpfs|ramfs\",mountpoint!~\"/var/lib/kubelet.*|/run.*|/proc.*|/sys.*|/boot.*\"}) * 100) * on(instance) group_left(nodename) (0 * node_uname_info{nodename=~\"^(${node:regex})$\"} + 1), \"nodename\", \"mountpoint\")",
               "legendFormat": "{{nodename}} · {{mountpoint}}"
             }
           ]
@@ -2180,7 +2525,54 @@ data:
                   }
                 ]
               }
-            }
+            },
+            "overrides": [
+              {
+                "matcher": {
+                  "id": "byRegexp",
+                  "options": "^omv"
+                },
+                "properties": [
+                  {
+                    "id": "color",
+                    "value": {
+                      "mode": "fixed",
+                      "fixedColor": "#5fafff"
+                    }
+                  }
+                ]
+              },
+              {
+                "matcher": {
+                  "id": "byRegexp",
+                  "options": "^wyse5070"
+                },
+                "properties": [
+                  {
+                    "id": "color",
+                    "value": {
+                      "mode": "fixed",
+                      "fixedColor": "#0087ff"
+                    }
+                  }
+                ]
+              },
+              {
+                "matcher": {
+                  "id": "byRegexp",
+                  "options": "^raspi4"
+                },
+                "properties": [
+                  {
+                    "id": "color",
+                    "value": {
+                      "mode": "fixed",
+                      "fixedColor": "#d7005f"
+                    }
+                  }
+                ]
+              }
+            ]
           },
           "options": {
             "orientation": "horizontal",
@@ -2195,7 +2587,7 @@ data:
             {
               "refId": "A",
               "instant": true,
-              "expr": "node_filesystem_avail_bytes{fstype!~\"tmpfs|overlay|squashfs|nsfs|autofs|fuse.*|cgroup.*|proc|sysfs|devtmpfs|ramfs\",mountpoint!~\"/var/lib/kubelet.*|/run.*|/proc.*|/sys.*|/boot.*\"} * on(instance) group_left(nodename) (0 * node_uname_info{nodename=~\"^(${node:regex})$\"} + 1)",
+              "expr": "sort_by_label(node_filesystem_avail_bytes{fstype!~\"tmpfs|overlay|squashfs|nsfs|autofs|fuse.*|cgroup.*|proc|sysfs|devtmpfs|ramfs\",mountpoint!~\"/var/lib/kubelet.*|/run.*|/proc.*|/sys.*|/boot.*\"} * on(instance) group_left(nodename) (0 * node_uname_info{nodename=~\"^(${node:regex})$\"} + 1), \"nodename\", \"mountpoint\")",
               "legendFormat": "{{nodename}} · {{mountpoint}}"
             }
           ]
@@ -2270,8 +2662,8 @@ data:
           "targets": [
             {
               "refId": "A",
-              "expr": "max by (nodename, chip_name) ((node_hwmon_temp_celsius > 0) * on(instance, chip) group_left(chip_name) node_hwmon_chip_names{chip_name=~\"k10temp|coretemp|cpu_thermal|nvme|drivetemp|amdgpu\"} * on(instance) group_left(nodename) (0 * node_uname_info{nodename=~\"^(${node:regex})$\"} + 1))",
-              "legendFormat": "{{nodename}} · {{chip_name}}"
+              "expr": "sort_by_label(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(max by (nodename, chip_name) ((node_hwmon_temp_celsius > 0) * on(instance, chip) group_left(chip_name) node_hwmon_chip_names{chip_name=~\"k10temp|coretemp|cpu_thermal|nvme|drivetemp|amdgpu\"} * on(instance) group_left(nodename) (0 * node_uname_info{nodename=~\"^(${node:regex})$\"} + 1)), \"sensor_name\", \"$1\", \"chip_name\", \"(.*)\"), \"sensor_name\", \"CPU\", \"chip_name\", \"^(k10temp|coretemp|cpu_thermal)$\"), \"sensor_name\", \"GPU\", \"chip_name\", \"^(amdgpu)$\"), \"sensor_name\", \"NVMe\", \"chip_name\", \"^(nvme)$\"), \"sensor_name\", \"HDDs\", \"chip_name\", \"^(drivetemp)$\"), \"sensor_name\", \"Mainboard\", \"chip_name\", \"^(gigabyte_wmi)$\"), \"nodename\", \"sensor_name\")",
+              "legendFormat": "{{nodename}} · {{sensor_name}}"
             }
           ]
         },
@@ -2377,11 +2769,11 @@ data:
         },
         {
           "id": 12,
-          "title": "S.M.A.R.T. Status (All Nodes & Disks)",
+          "title": "S.M.A.R.T. Summary",
           "type": "stat",
           "gridPos": {
             "h": 8,
-            "w": 12,
+            "w": 6,
             "x": 0,
             "y": 28
           },
@@ -2391,35 +2783,58 @@ data:
           },
           "fieldConfig": {
             "defaults": {
-              "mappings": [
-                {
-                  "type": "value",
-                  "options": {
-                    "0": {
-                      "text": "FAILED",
-                      "color": "red"
-                    },
-                    "1": {
-                      "text": "PASSED",
-                      "color": "green"
+              "decimals": 0
+            },
+            "overrides": [
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "PASSED"
+                },
+                "properties": [
+                  {
+                    "id": "thresholds",
+                    "value": {
+                      "mode": "absolute",
+                      "steps": [
+                        {
+                          "color": "yellow",
+                          "value": null
+                        },
+                        {
+                          "color": "green",
+                          "value": 1
+                        }
+                      ]
                     }
                   }
-                }
-              ],
-              "thresholds": {
-                "mode": "absolute",
-                "steps": [
+                ]
+              },
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "FAILED"
+                },
+                "properties": [
                   {
-                    "color": "red",
-                    "value": null
-                  },
-                  {
-                    "color": "green",
-                    "value": 1
+                    "id": "thresholds",
+                    "value": {
+                      "mode": "absolute",
+                      "steps": [
+                        {
+                          "color": "green",
+                          "value": null
+                        },
+                        {
+                          "color": "red",
+                          "value": 1
+                        }
+                      ]
+                    }
                   }
                 ]
               }
-            }
+            ]
           },
           "options": {
             "reduceOptions": {
@@ -2427,6 +2842,7 @@ data:
                 "lastNotNull"
               ]
             },
+            "orientation": "horizontal",
             "colorMode": "background",
             "graphMode": "none",
             "textMode": "value_and_name"
@@ -2435,8 +2851,14 @@ data:
             {
               "refId": "A",
               "instant": true,
-              "expr": "smartctl_device_smart_status",
-              "legendFormat": "{{node}} · /dev/{{device}}"
+              "expr": "count(smartctl_device_smart_status == 1) or vector(0)",
+              "legendFormat": "PASSED"
+            },
+            {
+              "refId": "B",
+              "instant": true,
+              "expr": "count(smartctl_device_smart_status == 0) or vector(0)",
+              "legendFormat": "FAILED"
             }
           ]
         },
@@ -2446,8 +2868,8 @@ data:
           "type": "table",
           "gridPos": {
             "h": 8,
-            "w": 12,
-            "x": 12,
+            "w": 18,
+            "x": 6,
             "y": 28
           },
           "datasource": {
@@ -2461,6 +2883,22 @@ data:
             {
               "id": "merge",
               "options": {}
+            },
+            {
+              "id": "sortBy",
+              "options": {
+                "fields": {},
+                "sort": [
+                  {
+                    "field": "node",
+                    "desc": false
+                  },
+                  {
+                    "field": "device",
+                    "desc": false
+                  }
+                ]
+              }
             },
             {
               "id": "organize",
@@ -2484,14 +2922,16 @@ data:
                   "node": 0,
                   "device": 1,
                   "model_name": 2,
-                  "Value #A": 3,
-                  "Value #B": 4,
-                  "Value #C": 5
+                  "Value #D": 3,
+                  "Value #A": 4,
+                  "Value #B": 5,
+                  "Value #C": 6
                 },
                 "renameByName": {
                   "node": "Node",
                   "device": "Disk",
                   "model_name": "Model",
+                  "Value #D": "Status",
                   "Value #A": "Temp (°C)",
                   "Value #B": "Wear (%)",
                   "Value #C": "Bad Sectors"
@@ -2534,6 +2974,38 @@ data:
                     "id": "custom.cellOptions",
                     "value": {
                       "type": "color-text"
+                    }
+                  }
+                ]
+              },
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "Status"
+                },
+                "properties": [
+                  {
+                    "id": "mappings",
+                    "value": [
+                      {
+                        "type": "value",
+                        "options": {
+                          "0": {
+                            "text": "FAILED",
+                            "color": "red"
+                          },
+                          "1": {
+                            "text": "PASSED",
+                            "color": "green"
+                          }
+                        }
+                      }
+                    ]
+                  },
+                  {
+                    "id": "custom.cellOptions",
+                    "value": {
+                      "type": "color-background"
                     }
                   }
                 ]
@@ -2611,7 +3083,7 @@ data:
               "refId": "A",
               "instant": true,
               "format": "table",
-              "expr": "smartctl_device_temperature{temperature_type=\"current\"}"
+              "expr": "smartctl_device_temperature{temperature_type=\"current\"} > 0"
             },
             {
               "refId": "B",
@@ -2624,6 +3096,12 @@ data:
               "instant": true,
               "format": "table",
               "expr": "sum by (node, device) (smartctl_device_attribute{attribute_name=~\"Reallocated_Sector_Ct|Current_Pending_Sector|Offline_Uncorrectable\",attribute_value_type=\"raw\"})"
+            },
+            {
+              "refId": "D",
+              "instant": true,
+              "format": "table",
+              "expr": "smartctl_device_smart_status"
             }
           ]
         }
