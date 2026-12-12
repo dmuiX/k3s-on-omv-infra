@@ -36,7 +36,10 @@ jobs:
                   return data
 
           rows = []
-          for chart in json.loads(pathlib.Path("tests/ci-dependencies.json").read_text())["charts"]:
+          updates = {"victoria-metrics-k8s-stack": "0.100.0", "trivy-operator": "0.39.0"}
+          charts = json.loads(pathlib.Path("tests/ci-dependencies.json").read_text())["charts"]
+          candidates = [dict(chart, version=updates[chart["chart"]], url=chart["url"].replace(chart["version"], updates[chart["chart"]]), sha256=None) for chart in charts if chart["chart"] in updates]
+          for chart in charts + candidates:
               name, version = chart["chart"], chart["version"]
               if not re.fullmatch(r"[a-zA-Z0-9._+-]+", name) or not re.fullmatch(r"[a-zA-Z0-9._+-]+", version):
                   raise ValueError("Unexpected chart identifier")
@@ -44,7 +47,8 @@ jobs:
               provenance = "not checked"
               try:
                   archive = download(chart["url"], 100 * 1024 * 1024)
-                  integrity = "match" if hashlib.sha256(archive).hexdigest() == chart["sha256"] else "MISMATCH"
+                  digest = hashlib.sha256(archive).hexdigest()
+                  integrity = ("candidate: " + digest if chart["sha256"] is None else "match" if digest == chart["sha256"] else "MISMATCH")
               except Exception:
                   integrity = "download error"
               try:
