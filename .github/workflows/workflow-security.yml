@@ -39,8 +39,8 @@ on:
         description: Pinned commit SHA of dmuiX/k3s-on-omv-infra for external callers running manifest-image-scan
         type: string
         default: ""
-  schedule:
-    - cron: "17 3 * * *"
+  #schedule:
+  #  - cron: "17 3 * * *"
   workflow_dispatch:
 
 concurrency:
