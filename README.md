@@ -1,5 +1,7 @@
 # 🏠 K3s on OpenMediaVault — GitOps infrastructure
 
+> **Note (Dec 2026):** Scheduled CI workflows and automated dependency bots are temporarily paused while hardening trust boundaries for AI-assisted CI/CD workflows (see `#415` and `#412`).
+
 [![Repository workload contracts](https://github.com/dmuiX/k3s-on-omv-infra/actions/workflows/bootstrap-order.yml/badge.svg?branch=main)](https://github.com/dmuiX/k3s-on-omv-infra/actions/workflows/bootstrap-order.yml)
 
 The public infrastructure layer of my **K3s homelab on Debian and OpenMediaVault**. Argo CD manages the platform stack (Istio Ambient, OpenBao, Authelia HA + Valkey, Crossplane, Longhorn, CloudNativePG, VictoriaMetrics/VictoriaLogs, Grafana, Kyverno, Tetragon, Trivy Operator) with minimal imperative host bootstrap.
