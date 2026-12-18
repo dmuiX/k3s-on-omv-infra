@@ -1,6 +1,6 @@
 # 🏠 K3s on OpenMediaVault — GitOps infrastructure
 
-> **Note (Dec 2026):** Scheduled CI workflows and automated dependency bots are temporarily paused while hardening trust boundaries for AI-assisted CI/CD workflows (see `#415` and `#412`).
+> **Note (Dec 2026):** Scheduled CI workflows and automated dependency bots are temporarily paused while hardening trust boundaries for AI-assisted CI/CD workflows (see `#415` and `#412`). Second Note: Most of this repo was created by me with the support of an ai agent like codex or agy. 
 
 [![Repository workload contracts](https://github.com/dmuiX/k3s-on-omv-infra/actions/workflows/bootstrap-order.yml/badge.svg?branch=main)](https://github.com/dmuiX/k3s-on-omv-infra/actions/workflows/bootstrap-order.yml)
 
